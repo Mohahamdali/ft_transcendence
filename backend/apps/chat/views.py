@@ -1,9 +1,12 @@
+from django.http import Http404
 from django.contrib.auth import get_user_model
 from rest_framework import generics, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .models import Conversation, Message
+
+from .models import Conversation
 from .serializers import ConversationSerializer, MessageSerializer
+from .services import direct_room_name, get_conversation_for_room
 
 User = get_user_model()
 
@@ -20,9 +23,10 @@ class ChatContactsListView(APIView):
 
         contacts = []
         for u in users:
-            names = sorted([request.user.username, u["username"]])
-            room_name = f"dm_{names[0]}_{names[1]}"
-            conv = Conversation.objects.filter(name=room_name).first()
+            room_name = direct_room_name(request.user.id, u["id"])
+            conv = Conversation.objects.filter(
+                name=room_name, participants=request.user
+            ).first()
 
             last_msg = None
             if conv:
@@ -65,4 +69,9 @@ class MessageListView(generics.ListAPIView):
 
     def get_queryset(self):
         room_name = self.kwargs.get("room_name", "")
-        return Message.objects.filter(conversation__name=room_name).order_by("created_at")
+        conversation = get_conversation_for_room(
+            self.request.user, room_name, create=False
+        )
+        if conversation is None:
+            raise Http404
+        return conversation.messages.select_related("sender").order_by("created_at")
