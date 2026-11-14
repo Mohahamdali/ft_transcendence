@@ -7,6 +7,7 @@ from .views.login import login_view
 from .views.logout import logout_view
 from .views.me import current_user
 from.views.csrf import csrf_token 
+from .views.test_perm import secret_view
 
 urlpatterns = [
     path("register/", register, name="register"),
@@ -14,4 +15,5 @@ urlpatterns = [
     path("logout/",logout_view, name ="logout") ,
     path("me/",current_user, name="current_user"),
     path("csrf/", csrf_token, name="csrf"),
+    path("secret/", secret_view),
 ]

@@ -32,6 +32,15 @@ INSTALLED_APPS = [
     'apps.users.apps.UsersConfig'
 ]
 
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+}
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -71,6 +80,7 @@ DATABASES = {
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
 }
+AUTH_USER_MODEL = "users.User"
 
 REDIS_URL = os.environ.get('REDIS_URL', 'redis://redis:6379/0')
 CHANNEL_LAYERS = {
