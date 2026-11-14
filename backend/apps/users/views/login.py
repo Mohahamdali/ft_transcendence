@@ -1,10 +1,12 @@
 
 from django.core.exceptions import ValidationError
-from rest_framework.decorators import api_view
+
 from ..validators import (
     validate_username,
     validate_user_password,
 )
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
 from django.http import JsonResponse
 import json
 from django.contrib.auth import authenticate
@@ -17,8 +19,9 @@ from django.views.decorators.http import require_POST
 #  Authenticate user ! hadi dartha
 #  Create secure session ! hadi dartha
 #  Return HTTP response !hadi dartha
-@require_POST
+
 @api_view(["POST"])
+@permission_classes([AllowAny])
 def login_view(request) :
     try :
         data = json.loads(request.body)

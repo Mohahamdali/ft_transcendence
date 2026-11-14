@@ -11,7 +11,6 @@ from django.db import IntegrityError
 from rest_framework.decorators import (
     api_view,
     permission_classes,
-    authentication_classes,
 )
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -19,6 +18,7 @@ from ..validators import (
     validate_username,
     validate_user_password,
 )
+
 #mat9arbch lhadchi a abkaram!!
 #register(request):
 #1. Read username and password from HTTP request#
@@ -39,7 +39,6 @@ from ..validators import (
 
 
 @api_view(["POST"])
-@authentication_classes([])
 @permission_classes([AllowAny])
 def register(request):
     if request.method != "POST":
