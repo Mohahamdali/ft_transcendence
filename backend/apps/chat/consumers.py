@@ -6,7 +6,11 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from .models import Conversation, Message
-from .services import get_conversation_for_room, other_user_id_from_room
+from .services import (
+    get_conversation_for_room,
+    other_user_id_from_room,
+    users_cannot_chat,
+)
 
 MESSAGE_LIMIT = 2000
 
@@ -101,6 +105,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
         )
 
     async def chat_message(self, event):
+        user = self.scope["user"]
+        if await self.is_blocked(user.id, self.other_user_id):
+            return
         await self.send(
             text_data=json.dumps(
                 {
@@ -163,6 +170,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
         if (
             conversation is None
             or not conversation.participants.filter(pk=other_user_id).exists()
+            or users_cannot_chat(user.pk, other_user_id)
         ):
             return None
 
@@ -175,3 +183,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             "id": message.pk,
             "created_at": message.created_at.strftime("%H:%M"),
         }
+
+    @database_sync_to_async
+    def is_blocked(self, first_user_id, second_user_id):
+        return users_cannot_chat(first_user_id, second_user_id)

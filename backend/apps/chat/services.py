@@ -1,8 +1,9 @@
 import re
 
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 
-from .models import Conversation
+from .models import ChatBlock, Conversation
 
 ROOM_NAME_PATTERN = re.compile(r"dm_(\d{1,19})_(\d{1,19})")
 MAX_USER_ID = (1 << 63) - 1
@@ -33,6 +34,13 @@ def other_user_id_from_room(room_name, user_id):
     return None
 
 
+def users_cannot_chat(first_user_id, second_user_id):
+    return ChatBlock.objects.filter(
+        Q(blocker_id=first_user_id, blocked_id=second_user_id)
+        | Q(blocker_id=second_user_id, blocked_id=first_user_id)
+    ).exists()
+
+
 def get_direct_conversation(user, other_user_id, create=True):
     if not user.is_authenticated or user.pk == other_user_id:
         return None
@@ -44,6 +52,8 @@ def get_direct_conversation(user, other_user_id, create=True):
 
     name = direct_room_name(user.pk, other_user.pk)
     conversation = Conversation.objects.filter(name=name).first()
+    if users_cannot_chat(user.pk, other_user.pk):
+        return None
     if conversation is None:
         if not create:
             return None

@@ -10,8 +10,15 @@ class MessageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Message
-        fields = ["id", "conversation", "sender_username", "content", "created_at"]
-        read_only_fields = ["id", "created_at", "sender_username"]
+        fields = [
+            "id",
+            "conversation",
+            "sender_username",
+            "content",
+            "created_at",
+            "read_at",
+        ]
+        read_only_fields = ["id", "created_at", "read_at", "sender_username"]
 
 
 class ConversationSerializer(serializers.ModelSerializer):
@@ -26,7 +33,7 @@ class ConversationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Conversation
         fields = ["id", "name", "created_at", "messages_count", "recipient_id"]
-        read_only_fields = ["id", "created_at", "messages_count"]
+        read_only_fields = ["id", "name", "created_at", "messages_count"]
 
     def validate_recipient_id(self, recipient):
         if recipient.pk == self.context["request"].user.pk:
