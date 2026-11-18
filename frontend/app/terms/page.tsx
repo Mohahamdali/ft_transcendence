@@ -1,7 +1,7 @@
 export default function TermsPage() {
   return (
-    <article lang="en" className="max-w-2xl space-y-4">
-      <h1 className="text-3xl font-bold">Terms of Service — Development Prototype</h1>
+    <article lang="en" className="mx-auto max-w-2xl space-y-4 rounded-3xl bg-white p-8 leading-relaxed text-slate-600 shadow-lg shadow-brand-900/5 ring-1 ring-brand-100 sm:p-10">
+      <h1 className="text-3xl font-bold text-brand-900">Terms of Service — Development Prototype</h1>
       <p>
         This website is an educational demonstration for the 42 curriculum, not an
         operational social network.
