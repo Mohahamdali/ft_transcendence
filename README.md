@@ -145,3 +145,55 @@ AI assistance: ChatGPT was used to draft the initial scaffold, review the v21.2 
 ## Known limitations and security warning
 
 This is a **local development prototype**, not production hardened: it has a self-signed TLS certificate, registration without sign-in, no social business endpoints and no complete GDPR/retention policy. Do not deploy it publicly or store real personal data. The two legal pages must be updated with the actual data practices and user rights before real users are enabled.
+
+## Friends & Profile module (integrated)
+
+The Friends/Profile work is integrated into the existing project without replacing the existing registration, users, core, Docker, or infrastructure files.
+
+### Backend
+
+- Django app: `backend/apps/friends/`
+- API prefix: `/api/friends/`
+- `Friendship` uses `settings.AUTH_USER_MODEL`, so it is linked to the project's custom `apps.users.User` model.
+- Authentication uses the project's existing Django session authentication. The standalone module's token-authentication setup and default Django `User` dependency were not copied.
+- States stored in PostgreSQL: `pending`, `accepted`, and `rejected`.
+- Accepting a request changes the friendship record to `accepted`; that same record is returned in the friends list for both users.
+- Rejecting a request stores `rejected`; the sender can see this state from `sent-requests/` and can send the request again later.
+
+Endpoints (all require an authenticated session except the existing user authentication endpoints):
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/friends/` | Accepted friendships for current user |
+| GET | `/api/friends/users/` | Other registered users |
+| GET | `/api/friends/requests/` | Incoming pending requests |
+| GET | `/api/friends/sent-requests/` | Sent pending and rejected requests |
+| POST | `/api/friends/send-request/` | Send or re-send `{ "receiver_id": 2 }` |
+| POST | `/api/friends/accept-request/<id>/` | Accept an incoming request |
+| POST | `/api/friends/reject-request/<id>/` | Reject an incoming request |
+| POST | `/api/friends/remove/` | Remove accepted friend with `{ "friend_id": 2 }` |
+
+### Frontend
+
+- Friends page: `/friends`
+- Profile page: `/profile/<user-id>` (current user's profile: `/profile/me`)
+- UI components and session-aware API state: `frontend/components/friends/`
+- The UI calls the existing Django API through the same HTTPS origin and obtains the CSRF cookie before POST requests.
+
+### Apply the database migration
+
+Run from the project root after starting the backend environment:
+
+```bash
+docker compose exec backend python manage.py migrate
+```
+
+The friends app is registered in `INSTALLED_APPS` and its routes are included in `backend/config/urls.py`.
+
+### Tests
+
+```bash
+docker compose exec backend python manage.py test apps.friends
+```
+
+The Friends/Profile pages require a logged-in account. Register or log in using the project's existing authentication pages/endpoints before opening `/friends`.
