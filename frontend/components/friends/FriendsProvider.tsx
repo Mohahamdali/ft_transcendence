@@ -18,6 +18,8 @@ type FriendsValue = {
   rejectRequest: (requestId: number) => Promise<void>;
   removeFriend: (id: string) => Promise<void>;
   getUser: (id: string) => Person | undefined;
+  sentRequests: { person: Person; requestId: number }[];
+  cancelRequest: (requestId: number) => Promise<void>;
 };
 
 const FriendsContext = createContext<FriendsValue | null>(null);
@@ -88,6 +90,19 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
     requestId: r.id,
   })), [incoming, getUser]);
 
+  const sentRequests = useMemo(() => sent
+  .filter((r) => r.status === "pending")
+  .map((r) => ({
+    person: getUser(String(r.receiver)) ?? {
+      id: String(r.receiver),
+      name: r.receiver_username,
+      avatar: "",
+    },
+    requestId: r.id,
+  })),
+  [sent, getUser]
+);
+
   const runAction = useCallback(async (action: () => Promise<unknown>) => {
     setError("");
     try { await action(); await refresh(); }
@@ -103,6 +118,10 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
     rejectRequest: (id) => runAction(() => post(`reject-request/${id}/`, {})),
     removeFriend: (id) => runAction(() => post("remove/", { friend_id: Number(id) })),
     getUser,
+    sentRequests,
+
+    cancelRequest: (id) =>
+    runAction(() => post(`cancel-request/${id}/`, {})),
   };
   return <FriendsContext.Provider value={value}>{children}</FriendsContext.Provider>;
 }

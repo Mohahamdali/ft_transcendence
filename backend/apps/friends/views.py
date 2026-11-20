@@ -120,3 +120,25 @@ def remove_friend(request):
     if not deleted:
         return Response({"error": "Friendship not found"}, status=404)
     return Response({"message": "Friend removed successfully"})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def cancel_friend_request(request, request_id):
+    friendship = Friendship.objects.filter(
+        pk=request_id,
+        sender=request.user,
+        status=Friendship.Status.PENDING,
+    ).first()
+
+    if friendship is None:
+        return Response(
+            {"error": "Pending friend request not found"},
+            status=404,
+        )
+
+    friendship.delete()
+
+    return Response({
+        "message": "Friend request cancelled successfully"
+    })
