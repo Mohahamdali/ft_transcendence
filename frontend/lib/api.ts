@@ -84,3 +84,31 @@ export function errorText(data: unknown): string | null {
   }
   return null;
 }
+/// added by maen-naj
+
+export async function apiDelete(
+  path: string,
+): Promise<ApiResult> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const csrfToken = await getCsrfToken(controller.signal);
+
+    const response = await fetch(path, {
+      method: "DELETE",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        "X-CSRFToken": csrfToken,
+      },
+      signal: controller.signal,
+    });
+
+    const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+
+    return { ok: response.ok, status: response.status, data };
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}

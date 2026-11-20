@@ -1,0 +1,15 @@
+from django.urls import path
+from . import views
+from .views_detail import post_detail
+
+urlpatterns = [
+    path("", views.posts_list, name="posts-list"),
+    path("<int:pk>/", post_detail, name="post-detail"),
+    path("<int:pk>/like/", views.post_like_toggle, name="post-like-toggle"),
+    path("<int:pk>/comments/", views.post_comments, name="post-comments"),
+    path(
+        "<int:pk>/comments/<int:comment_id>/",
+        views.comment_detail,
+        name="comment-detail"
+    ),
+]
