@@ -1,0 +1,563 @@
+
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { apiPost, apiDelete, type CurrentUser } from "@/lib/api";
+import styles from "./posts-feed.module.css";
+
+type Post = {
+	id: number;
+	author: string;
+	content: string;
+	created_at: string;
+	updated_at: string;
+	likes_count: number;
+	is_liked: boolean;
+};
+
+type LikeResponse = {
+	liked: boolean;
+	likes_count: number;
+};
+
+type PostsFeedProps = {
+	user: CurrentUser;
+};
+
+type Comment = {
+	id: number;
+	user: string;
+	content: string;
+	created_at: string;
+};
+
+export function PostsFeed({ user }: PostsFeedProps) {
+	const [posts, setPosts] = useState<Post[]>([]);
+	const [content, setContent] = useState("");
+	const [loadingPosts, setLoadingPosts] = useState(true);
+	const [publishing, setPublishing] = useState(false);
+	const [likingPostIds, setLikingPostIds] = useState<number[]>([]);
+	const [commentsByPost, setCommentsByPost] = useState<
+		Record<number, Comment[]>
+	>({});
+
+	const [expandedCommentPostIds, setExpandedCommentPostIds] = useState<
+		number[]
+	>([]);
+
+	const [loadingCommentPostIds, setLoadingCommentPostIds] = useState<
+		number[]
+	>([]);
+
+	const [commentContentByPost, setCommentContentByPost] = useState<
+		Record<number, string>
+	>({});
+
+	const [submittingCommentPostIds, setSubmittingCommentPostIds] = useState<
+		number[]
+	>([]);
+
+	const [deletingCommentIds, setDeletingCommentIds] = useState<number[]>([]);
+	const [error, setError] = useState<string | null>(null);
+
+	useEffect(() => {
+		const controller = new AbortController();
+
+		async function loadPosts() {
+			try {
+				const response = await fetch("/api/posts/", {
+					credentials: "same-origin",
+					cache: "no-store",
+					signal: controller.signal,
+				});
+
+				if (!response.ok) {
+					throw new Error(
+						`Failed to load posts. Status: ${response.status}`
+					);
+				}
+
+				const data: unknown = await response.json();
+
+				if (!Array.isArray(data)) {
+					throw new Error("Invalid posts response.");
+				}
+
+				setPosts(data as Post[]);
+			} catch (err) {
+				if (err instanceof Error && err.name === "AbortError") {
+					return;
+				}
+
+				setError(
+					err instanceof Error
+						? err.message
+						: "Something went wrong while loading posts."
+				);
+			} finally {
+				if (!controller.signal.aborted) {
+					setLoadingPosts(false);
+				}
+			}
+		}
+
+		loadPosts();
+
+		return () => controller.abort();
+	}, [user.id]);
+
+	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+
+		const text = content.trim();
+
+		if (!text || publishing) return;
+
+		setPublishing(true);
+		setError(null);
+
+		try {
+			const result = await apiPost<Post>("/api/posts/", {
+				content: text,
+			});
+
+			const newPost = result.data;
+
+			if (!result.ok || result.status !== 201 || !newPost) {
+				throw new Error(
+					`Failed to publish post. Status: ${result.status}`
+				);
+			}
+
+			setPosts((currentPosts) => [newPost, ...currentPosts]);
+			setContent("");
+		} catch (err) {
+			setError(
+				err instanceof Error
+					? err.message
+					: "Something went wrong while publishing."
+			);
+		} finally {
+			setPublishing(false);
+		}
+	}
+
+	async function handleLike(post: Post) {
+		if (likingPostIds.includes(post.id)) return;
+
+		setLikingPostIds((current) => [...current, post.id]);
+		setError(null);
+
+		const previousLiked = post.is_liked;
+		const previousCount = post.likes_count;
+
+		setPosts((currentPosts) =>
+			currentPosts.map((currentPost) =>
+				currentPost.id === post.id
+					? {
+						...currentPost,
+						is_liked: !previousLiked,
+						likes_count: previousCount + (previousLiked ? -1 : 1),
+					}
+					: currentPost
+			)
+		);
+
+		try {
+			const result = await apiPost<LikeResponse>(
+				`/api/posts/${post.id}/like/`,
+				{}
+			);
+
+			const data = result.data;
+
+			if (
+				!result.ok ||
+				result.status !== 200 ||
+				!data ||
+				typeof data.liked !== "boolean" ||
+				typeof data.likes_count !== "number"
+			) {
+				throw new Error(
+					`Failed to update Like. Status: ${result.status}`
+				);
+			}
+
+			setPosts((currentPosts) =>
+				currentPosts.map((currentPost) =>
+					currentPost.id === post.id
+						? {
+							...currentPost,
+							is_liked: data.liked,
+							likes_count: data.likes_count,
+						}
+						: currentPost
+				)
+			);
+		} catch (err) {
+			setPosts((currentPosts) =>
+				currentPosts.map((currentPost) =>
+					currentPost.id === post.id
+						? {
+							...currentPost,
+							is_liked: previousLiked,
+							likes_count: previousCount,
+						}
+						: currentPost
+				)
+			);
+
+			setError(
+				err instanceof Error
+					? err.message
+					: "Something went wrong while updating Like."
+			);
+		} finally {
+			setLikingPostIds((current) =>
+				current.filter((id) => id !== post.id)
+			);
+		}
+	}
+
+	async function handleToggleComments(postId: number) {
+		const isExpanded = expandedCommentPostIds.includes(postId);
+
+		if (isExpanded) {
+			setExpandedCommentPostIds((current) =>
+				current.filter((id) => id !== postId)
+			);
+			return;
+		}
+
+		setExpandedCommentPostIds((current) => [...current, postId]);
+
+		// Don't fetch again if comments are already loaded.
+		if (commentsByPost[postId] !== undefined) return;
+
+		setLoadingCommentPostIds((current) => [...current, postId]);
+		setError(null);
+
+		try {
+			const response = await fetch(
+				`/api/posts/${postId}/comments/`,
+				{
+					credentials: "same-origin",
+					cache: "no-store",
+				}
+			);
+
+			if (!response.ok) {
+				throw new Error(
+					`Failed to load comments. Status: ${response.status}`
+				);
+			}
+
+			const data: unknown = await response.json();
+
+			if (!Array.isArray(data)) {
+				throw new Error("Invalid comments response.");
+			}
+
+			setCommentsByPost((current) => ({
+				...current,
+				[postId]: data as Comment[],
+			}));
+		} catch (err) {
+			setError(
+				err instanceof Error
+					? err.message
+					: "Something went wrong while loading comments."
+			);
+		} finally {
+			setLoadingCommentPostIds((current) =>
+				current.filter((id) => id !== postId)
+			);
+		}
+	}
+
+	async function handleSubmitComment(
+		event: FormEvent<HTMLFormElement>,
+		postId: number
+	) {
+		event.preventDefault();
+
+		const content = (commentContentByPost[postId] ?? "").trim();
+
+		if (!content || submittingCommentPostIds.includes(postId)) return;
+
+		setSubmittingCommentPostIds((current) => [...current, postId]);
+		setError(null);
+
+		try {
+			const result = await apiPost<Comment>(
+				`/api/posts/${postId}/comments/`,
+				{ content }
+			);
+
+			const newComment = result.data;
+
+			if (
+				!result.ok ||
+				result.status !== 201 ||
+				!newComment
+			) {
+				throw new Error(
+					`Failed to publish comment. Status: ${result.status}`
+				);
+			}
+
+			setCommentsByPost((current) => ({
+				...current,
+				[postId]: [...(current[postId] ?? []), newComment],
+			}));
+
+			setCommentContentByPost((current) => ({
+				...current,
+				[postId]: "",
+			}));
+		} catch (err) {
+			setError(
+				err instanceof Error
+					? err.message
+					: "Something went wrong while publishing the comment."
+			);
+		} finally {
+			setSubmittingCommentPostIds((current) =>
+				current.filter((id) => id !== postId)
+			);
+		}
+	}
+
+	async function handleDeleteComment(postId: number, commentId: number) {
+		if (deletingCommentIds.includes(commentId)) return;
+
+		setDeletingCommentIds((current) => [...current, commentId]);
+		setError(null);
+
+		try {
+			const result = await apiDelete(
+				`/api/posts/${postId}/comments/${commentId}/`
+			);
+
+			if (!result.ok || result.status !== 204) {
+				throw new Error(
+					`Failed to delete comment. Status: ${result.status}`
+				);
+			}
+
+			setCommentsByPost((current) => ({
+				...current,
+				[postId]: (current[postId] ?? []).filter(
+					(comment) => comment.id !== commentId
+				),
+			}));
+		} catch (err) {
+			setError(
+				err instanceof Error
+					? err.message
+					: "Something went wrong while deleting the comment."
+			);
+		} finally {
+			setDeletingCommentIds((current) =>
+				current.filter((id) => id !== commentId)
+			);
+		}
+	}
+
+	return (
+		<section className={styles.feed}>
+    		<h2 className={styles.title}>Your Feed</h2>
+
+			<form
+				onSubmit={handleSubmit}
+				className={styles.createPostForm}
+			>
+				<textarea
+					value={content}
+					onChange={(event) => setContent(event.target.value)}
+					placeholder="What's on your mind?"
+					maxLength={5000}
+					rows={4}
+					disabled={publishing}
+					className={styles.postTextarea}
+				/>
+
+				<div className={styles.formActions}>
+					<button
+						type="submit"
+						disabled={!content.trim() || publishing}
+						className={styles.publishButton}
+					>
+						{publishing ? "Publishing..." : "Publish"}
+					</button>
+				</div>
+			</form>
+
+			{error && (
+				<p
+					role="alert"
+					className={styles.errorMessage}
+				>
+					{error}
+				</p>
+			)}
+
+			{loadingPosts ? (
+				<p className={styles.statusMessage}>
+					Loading posts...
+				</p>
+			) : posts.length === 0 ? (
+				<p className={styles.statusMessage}>
+					No posts yet. Be the first to publish!
+				</p>
+			) : (
+				<div className={styles.postsList}>
+					{posts.map((post) => (
+						<article
+							key={post.id}
+							className={styles.postCard}
+						>
+							<p className={styles.postAuthor}>{post.author}</p>
+
+							<p className={styles.postContent}>
+								{post.content}
+							</p>
+
+							<div className={styles.postActions}>
+								<button
+									type="button"
+									onClick={() => handleLike(post)}
+									disabled={likingPostIds.includes(post.id)}
+									aria-pressed={post.is_liked}
+									className={`${styles.likeButton} ${
+										post.is_liked ? styles.liked : styles.unliked
+									}`}	
+								>
+									{post.is_liked ? "♥ Liked" : "♡ Like"}
+								</button>
+
+									<span className={styles.likesCount}>
+										{post.likes_count}{" "}
+										{post.likes_count === 1 ? "Like" : "Likes"}
+									</span>	
+							</div>
+							{/* Comments button */}
+							<div className={styles.commentsToggleContainer}>
+								<button
+									type="button"
+									onClick={() => handleToggleComments(post.id)}
+									className={styles.commentsToggle}
+								>
+									{expandedCommentPostIds.includes(post.id)
+										? "Hide comments"
+										: "View comments"}
+								</button>
+							</div>
+
+							{/* Comments section */}
+							{expandedCommentPostIds.includes(post.id) && (
+								<div className={styles.commentsSection}>
+
+									{loadingCommentPostIds.includes(post.id) ? (
+										<p className="text-sm text-gray-500">
+											Loading comments...
+										</p>
+									) : (
+										<>
+											{/* Existing comments */}
+											<div className={styles.commentsList}>
+												{(commentsByPost[post.id] ?? []).length === 0 ? (
+													<p className="text-sm text-gray-500">
+														No comments yet. Start the conversation!
+													</p>
+												) : (
+													(commentsByPost[post.id] ?? []).map((comment) => (
+														<div
+															key={comment.id}
+															className={styles.commentCard}
+														>
+															<div className="flex items-center justify-between gap-3">
+																<p className={styles.commentAuthor}>
+																	{comment.user}
+																</p>	
+
+																{comment.user === user.username && (
+																	<button
+																		type="button"
+																		onClick={() =>
+																			handleDeleteComment(post.id, comment.id)
+																		}
+																		disabled={deletingCommentIds.includes(comment.id)}
+																		className={styles.deleteCommentButton}
+																	>
+																		{deletingCommentIds.includes(comment.id)
+																			? "Deleting..."
+																			: "Delete"}
+																	</button>
+																)}
+															</div>
+
+															<p className={styles.commentContent}>
+																{comment.content}
+															</p>
+
+															<p className="mt-2 text-xs text-gray-400">
+																{new Date(comment.created_at).toLocaleString()}
+															</p>
+														</div>
+													))
+												)}
+											</div>
+
+											{/* Add a comment */}
+											<form
+												onSubmit={(event) =>
+													handleSubmitComment(event, post.id)
+												}
+												className={styles.commentForm}
+											>
+												<textarea
+													value={commentContentByPost[post.id] ?? ""}
+													onChange={(event) =>
+														setCommentContentByPost((current) => ({
+															...current,
+															[post.id]: event.target.value,
+														}))
+													}
+													placeholder="Write a comment..."
+													maxLength={5000}
+													rows={2}
+													disabled={submittingCommentPostIds.includes(post.id)}
+													className={styles.commentTextarea}
+												/>
+
+												<div className={styles.formActions}>
+													<button
+														type="submit"
+														disabled={
+															!(commentContentByPost[post.id] ?? "").trim() ||
+															submittingCommentPostIds.includes(post.id)
+														}
+														className={styles.commentSubmitButton}
+													>
+														{submittingCommentPostIds.includes(post.id)
+															? "Commenting..."
+															: "Comment"}
+													</button>
+												</div>
+											</form>
+										</>
+									)}
+								</div>
+							)}
+
+							<p className={styles.postDate}>
+								{new Date(post.created_at).toLocaleString()}
+							</p>
+						</article>
+					))}
+				</div>
+			)}
+		</section>
+	);
+}
