@@ -1,13 +1,18 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
+import { LockIcon, MailIcon, UserIcon } from "@/components/icons";
+import { AuthCard, Field, Notice, SubmitButton } from "@/components/ui";
+import { apiPost, errorText } from "@/lib/api";
+
+type Feedback = { type: "success" | "error"; message: string } | null;
 
 export default function RegisterForm() {
+  const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
+  const [feedback, setFeedback] = useState<Feedback>(null);
   const requestPending = useRef(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -16,146 +21,129 @@ export default function RegisterForm() {
 
     const form = event.currentTarget;
     const fields = new FormData(form);
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 15000);
+
+    if (fields.get("password") !== fields.get("confirm")) {
+      setFeedback({ type: "error", message: "Passwords do not match." });
+      return;
+    }
 
     requestPending.current = true;
     setIsSubmitting(true);
     setFeedback(null);
 
     try {
-      // Django needs a security token and its cookie before accepting the form.
-      const csrfResponse = await fetch("/api/users/csrf/", {
-        credentials: "same-origin",
-        mode: "same-origin",
-        cache: "no-store",
-        signal: controller.signal,
-      });
-      const csrfData = await csrfResponse.json().catch(() => null);
-
-      if (!csrfResponse.ok || typeof csrfData?.csrfToken !== "string") {
-        setFeedback({
-          type: "error",
-          message: "Impossible de préparer l’inscription. Réessaie dans un instant.",
-        });
-        return;
-      }
-
-      const response = await fetch("/api/users/register/", {
-        method: "POST",
-        credentials: "same-origin",
-        mode: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": csrfData.csrfToken,
-        },
-        body: JSON.stringify({
-          username: fields.get("username"),
-          password: fields.get("password"),
-        }),
-        signal: controller.signal,
+      const { status, data } = await apiPost("/api/users/register/", {
+        username: fields.get("username"),
+        email: fields.get("email"),
+        password: fields.get("password"),
       });
 
-      if (response.status === 201) {
+      if (status === 201) {
         form.reset();
-        setFeedback({ type: "success", message: "Ton compte a bien été créé !" });
+        setFeedback({ type: "success", message: "Account created. Redirecting to log in..." });
+        window.setTimeout(() => router.push("/login?registered=1"), 900);
         return;
       }
 
-      const result = await response.json().catch(() => null);
-      let message = "L’inscription a échoué. Réessaie dans un instant.";
+      const error = errorText(data);
+      let message = "Registration failed. Please try again.";
 
-      if (response.status === 403) {
-        message = "La vérification de sécurité a échoué. Réessaie.";
-      } else if (response.status === 409) {
-        message = "Ce pseudo est déjà utilisé. Choisis-en un autre.";
-      } else if (response.status === 400 && typeof result?.error === "string") {
-        message = result.error;
+      if (status === 403) {
+        message = "Security check failed. Please refresh the page and try again.";
+      } else if (status === 409) {
+        if (error === "Email already exists") {
+          message = "This email is already registered. Try logging in instead.";
+        } else if (error === "Username already exists") {
+          message = "This username is already taken. Please choose another one.";
+        } else {
+          message = "This username or email is already in use.";
+        }
+      } else if (status === 400 && error) {
+        message = error;
       }
 
       setFeedback({ type: "error", message });
     } catch {
       setFeedback({
         type: "error",
-        message: "Impossible de joindre le serveur. Vérifie ta connexion et réessaie.",
+        message: "Can't reach the server. Check your connection and try again.",
       });
     } finally {
-      window.clearTimeout(timeout);
       requestPending.current = false;
       setIsSubmitting(false);
     }
   }
 
   return (
-    <section
-      aria-labelledby="register-title"
-      className="rounded-xl border border-slate-700 bg-slate-900 p-6"
+    <AuthCard
+      title="Create your account"
+      subtitle="Join Connecta in a few seconds"
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link href="/login" className="font-semibold text-brand-600 hover:underline">
+            Log in
+          </Link>
+        </>
+      }
     >
-      <h1 id="register-title" className="text-2xl font-semibold">
-        Créer un compte
-      </h1>
-
       <form
         method="post"
         onSubmit={handleSubmit}
-        onChange={() => setFeedback(null)}
+        onChange={() => feedback?.type === "error" && setFeedback(null)}
         aria-busy={isSubmitting}
-        aria-describedby="register-notice"
-        className="mt-6 space-y-5"
+        className="space-y-5"
       >
-        <div>
-          <label htmlFor="register-username" className="mb-2 block font-medium">
-            Pseudo
-          </label>
-          <input
-            id="register-username"
-            name="username"
-            type="text"
-            autoComplete="username"
-            maxLength={150}
-            required
-            disabled={isSubmitting}
-            className="w-full rounded-lg border border-slate-600 bg-slate-950 px-4 py-3 text-slate-100 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="register-password" className="mb-2 block font-medium">
-            Mot de passe
-          </label>
-          <input
-            id="register-password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            minLength={8}
-            required
-            disabled={isSubmitting}
-            aria-describedby="register-password-help"
-            className="w-full rounded-lg border border-slate-600 bg-slate-950 px-4 py-3 text-slate-100 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400"
-          />
-          <p id="register-password-help" className="mt-2 text-sm text-slate-400">
-            8 caractères minimum.
-          </p>
-        </div>
-
-        <button
-          type="submit"
+        <Field
+          id="register-username"
+          label="Username"
+          icon={<UserIcon />}
+          name="username"
+          type="text"
+          autoComplete="username"
+          maxLength={150}
+          required
           disabled={isSubmitting}
-          className="w-full rounded-lg bg-sky-600 px-4 py-3 font-semibold text-white hover:bg-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:ring-offset-2 focus:ring-offset-slate-900 disabled:cursor-wait disabled:opacity-60"
-        >
-          {isSubmitting ? "Création du compte…" : "S’inscrire"}
-        </button>
-        <p
-          id="register-notice"
-          role={feedback?.type === "error" ? "alert" : "status"}
-          className={`text-center text-sm ${
-            feedback?.type === "error" ? "text-red-300" : "text-green-300"
-          }`}
-        >
-          {feedback?.message}
-        </p>
+        />
+        <Field
+          id="register-email"
+          label="Email"
+          icon={<MailIcon />}
+          name="email"
+          type="email"
+          autoComplete="email"
+          maxLength={254}
+          required
+          disabled={isSubmitting}
+        />
+        <Field
+          id="register-password"
+          label="Password"
+          icon={<LockIcon />}
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          minLength={8}
+          required
+          disabled={isSubmitting}
+          hint="At least 8 characters. Avoid common or all-numeric passwords."
+        />
+        <Field
+          id="register-confirm"
+          label="Confirm password"
+          icon={<LockIcon />}
+          name="confirm"
+          type="password"
+          autoComplete="new-password"
+          minLength={8}
+          required
+          disabled={isSubmitting}
+        />
+        <Notice feedback={feedback} />
+        <SubmitButton loading={isSubmitting} loadingText="Creating account...">
+          Sign up
+        </SubmitButton>
       </form>
-    </section>
+    </AuthCard>
   );
 }

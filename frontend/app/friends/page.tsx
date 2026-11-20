@@ -1,9 +1,13 @@
 "use client";
 import { useMemo } from "react";
 import FriendCard from "@/components/friends/FriendCard";
-import { useFriends } from "@/components/friends/FriendsProvider";
+import {
+  FriendsProvider,
+  useFriends,
+} from "@/components/friends/FriendsProvider";
 
-export default function FriendsPage() {
+
+function FriendsContent() {
   const { users, friends, invitations, sentIds, loading, error, currentUser } = useFriends();
   const suggestions = useMemo(() => users.filter((u) =>
     !friends.some((f) => f.id === u.id) &&
@@ -24,4 +28,13 @@ export default function FriendsPage() {
       {friends.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">{friends.map((u) => <FriendCard key={u.id} person={u} mode="friend"/>)}</div> : <p className="rounded-lg bg-white p-6 text-center text-sm text-gray-500">Vous n’avez pas encore d’ami(e)s.</p>}
     </section>
   </main>;
+}
+
+
+export default function FriendsPage() {
+  return (
+    <FriendsProvider>
+      <FriendsContent />
+    </FriendsProvider>
+  );
 }
