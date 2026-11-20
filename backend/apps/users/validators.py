@@ -4,6 +4,25 @@ from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
+from django.core.validators import validate_email
+
+
+def validate_user_email(email):
+    if not isinstance(email, str) or not email.strip():
+        raise ValueError("Email is required")
+
+    email = email.strip().lower()
+
+    if len(email) > 254:
+        raise ValueError("Email is too long")
+
+    try:
+        validate_email(email)
+    except ValidationError:
+        raise ValueError("Invalid email format")
+
+    return email
+
 
 def validate_username(username):
     username_validator = UnicodeUsernameValidator()
