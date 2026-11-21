@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useCurrentUser } from "@/components/use-current-user";
 import { Avatar } from "@/components/ui";
+import { apiDelete, apiPost } from "@/lib/api";
 
 type Contact = {
   id: number;
@@ -14,12 +16,16 @@ type Contact = {
     time: string;
     is_me: boolean;
   } | null;
+  blocked_by_me: boolean;
+  blocked_me: boolean;
 };
 
 type ChatMsg = {
+  id: number;
   username: string;
   message: string;
   created_at?: string;
+  read_at?: string | null;
 };
 
 export default function ChatPage() {
@@ -31,8 +37,12 @@ export default function ChatPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [connected, setConnected] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [typingUsername, setTypingUsername] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingSendTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingSentRef = useRef(false);
 
   const loadContacts = async () => {
     try {
@@ -41,9 +51,9 @@ export default function ChatPage() {
         const data: Contact[] = await res.json();
         setContacts(data);
         setErrorMessage(null);
-        if (!activeContact && data.length > 0) {
-          setActiveContact(data[0]);
-        }
+        setActiveContact((current) =>
+          current ? data.find((contact) => contact.id === current.id) ?? current : data[0] ?? null
+        );
       } else {
         setErrorMessage("Impossible de charger les contacts.");
       }
@@ -69,63 +79,189 @@ export default function ChatPage() {
 
     setMessages([]);
     setConnected(false);
+    setTypingUsername(null);
+    if (activeContact.blocked_by_me || activeContact.blocked_me) return;
 
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const host = window.location.host;
-    const wsUrl = `${protocol}//${host}/ws/chat/${activeContact.room_name}/`;
+    let disposed = false;
+    let retryDelay = 1000;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
-    const ws = new WebSocket(wsUrl);
-    wsRef.current = ws;
+    const connect = () => {
+      if (disposed) return;
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(
+        `${protocol}//${window.location.host}/ws/chat/${activeContact.room_name}/`
+      );
+      wsRef.current = ws;
 
-    ws.onopen = () => setConnected(true);
-    ws.onclose = () => setConnected(false);
+      ws.onopen = () => {
+        if (disposed) return;
+        typingSentRef.current = false;
+        retryDelay = 1000;
+        setConnected(true);
+        setErrorMessage(null);
+        heartbeatTimer = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "heartbeat" }));
+          }
+        }, 25000);
+      };
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
+      ws.onclose = (event) => {
+        if (heartbeatTimer) clearInterval(heartbeatTimer);
+        if (disposed || wsRef.current !== ws) return;
+        setConnected(false);
+        wsRef.current = null;
+        if (event.code === 4401 || event.code === 4403) {
+          setErrorMessage("Vous n'avez pas accès à cette conversation.");
+          return;
+        }
+        setErrorMessage("Connexion interrompue. Nouvelle tentative...");
+        retryTimer = setTimeout(connect, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 15000);
+      };
+
+      ws.onmessage = (event) => {
+        if (wsRef.current !== ws) return;
+        let data: {
+          type?: string;
+          messages?: ChatMsg[];
+          id?: number;
+          username?: string;
+          message?: string;
+          created_at?: string;
+          message_ids?: number[];
+          is_typing?: boolean;
+        };
+        try {
+          data = JSON.parse(event.data);
+        } catch {
+          setErrorMessage("Le serveur a envoyé un message illisible.");
+          return;
+        }
+
         if (data.type === "history" && Array.isArray(data.messages)) {
           setMessages(data.messages);
-        } else if (data.type === "message") {
-          const newMsg: ChatMsg = {
+        } else if (data.type === "message" && data.id && data.username) {
+          const newMessage: ChatMsg = {
+            id: data.id,
             username: data.username,
-            message: data.message,
+            message: data.message ?? "",
             created_at: data.created_at,
+            read_at: null,
           };
-          setMessages((prev) => [...prev, newMsg]);
-
-          setContacts((prevContacts) =>
-            prevContacts.map((c) =>
-              c.id === activeContact.id
+          setMessages((previous) =>
+            previous.some((message) => message.id === newMessage.id)
+              ? previous
+              : [...previous, newMessage]
+          );
+          setContacts((previous) =>
+            previous.map((contact) =>
+              contact.id === activeContact.id
                 ? {
-                    ...c,
+                    ...contact,
                     last_message: {
-                      content: data.message,
+                      content: newMessage.message,
                       time: data.created_at || "À l'instant",
                       is_me: data.username === user.username,
                     },
                   }
-                : c
+                : contact
             )
           );
+        } else if (data.type === "read_receipt" && Array.isArray(data.message_ids)) {
+          const readIds = new Set(data.message_ids);
+          setMessages((previous) =>
+            previous.map((message) =>
+              readIds.has(message.id) && message.username === user.username
+                ? { ...message, read_at: new Date().toISOString() }
+                : message
+            )
+          );
+        } else if (data.type === "typing" && data.username !== user.username) {
+          setTypingUsername(data.is_typing ? data.username ?? null : null);
+          if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+          if (data.is_typing) {
+            typingTimeoutRef.current = setTimeout(() => setTypingUsername(null), 3000);
+          }
+        } else if (data.type === "error") {
+          setErrorMessage(data.message ?? "Le message n'a pas pu être envoyé.");
         }
-      } catch {
-        // Ignorer les trames corrompues silencieusement
-      }
+      };
     };
 
+    connect();
     return () => {
-      ws.close();
+      disposed = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      if (typingSendTimeoutRef.current) clearTimeout(typingSendTimeoutRef.current);
+      typingSentRef.current = false;
+      if (wsRef.current) wsRef.current.close();
       wsRef.current = null;
     };
-  }, [user, activeContact?.room_name]);
+  }, [
+    user,
+    activeContact?.room_name,
+    activeContact?.blocked_by_me,
+    activeContact?.blocked_me,
+  ]);
 
   const sendMessage = (e: FormEvent) => {
     e.preventDefault();
     const text = inputText.trim();
-    if (!text || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+    if (!text) return;
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      setErrorMessage("Le chat n'est pas connecté. Réessayez dans un instant.");
+      return;
+    }
 
     wsRef.current.send(JSON.stringify({ message: text }));
+    updateTyping(false);
     setInputText("");
+  };
+
+  const updateTyping = (isTyping: boolean) => {
+    const socket = wsRef.current;
+    if (
+      socket?.readyState === WebSocket.OPEN &&
+      typingSentRef.current !== isTyping
+    ) {
+      typingSentRef.current = isTyping;
+      socket.send(JSON.stringify({ type: "typing", is_typing: isTyping }));
+    }
+  };
+
+  const toggleBlock = async () => {
+    if (!activeContact) return;
+    try {
+      const path = `/api/chat/blocks/${activeContact.id}/`;
+      const result = activeContact.blocked_by_me
+        ? await apiDelete(path)
+        : await apiPost(path);
+      if (!result.ok) {
+        setErrorMessage("Impossible de modifier le blocage.");
+        return;
+      }
+      const blockedByMe = !activeContact.blocked_by_me;
+      setContacts((previous) =>
+        previous.map((contact) =>
+          contact.id === activeContact.id
+            ? { ...contact, blocked_by_me: blockedByMe }
+            : contact
+        )
+      );
+      setActiveContact((current) =>
+        current?.id === activeContact.id
+          ? { ...current, blocked_by_me: blockedByMe }
+          : current
+      );
+      setErrorMessage(null);
+    } catch {
+      setErrorMessage("Erreur de connexion au serveur.");
+    }
   };
 
   if (loading) {
@@ -258,24 +394,50 @@ export default function ChatPage() {
                     )}
                   </div>
                   <div>
-                    <h2 className="font-bold text-sm text-brand-900 leading-tight">
+                    <Link
+                      href={`/profile/${activeContact.id}`}
+                      className="font-bold text-sm text-brand-900 leading-tight hover:underline"
+                    >
                       {activeContact.username}
-                    </h2>
+                    </Link>
                     <p className="text-xs text-slate-500">
-                      {activeContact.is_online ? (
+                      {activeContact.blocked_by_me
+                        ? "Vous avez bloqué cet utilisateur"
+                        : activeContact.blocked_me
+                          ? "Cet utilisateur vous a bloqué"
+                          : activeContact.is_online ? (
                         <span className="text-emerald-600 font-medium">Actif(ve) maintenant</span>
                       ) : (
                         "Hors ligne"
                       )}
-                      {connected ? "" : " (reconnexion...)"}
+                      {!activeContact.blocked_by_me &&
+                        !activeContact.blocked_me &&
+                        (connected ? " · Connecté" : " · Connexion...")}
                     </p>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={toggleBlock}
+                  disabled={activeContact.blocked_me}
+                  className="rounded-lg px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {activeContact.blocked_by_me ? "Débloquer" : "Bloquer"}
+                </button>
               </header>
 
               {/* Messages défilants */}
               <div className="flex-1 overflow-y-auto p-6 space-y-3">
-                {messages.length === 0 ? (
+                {errorMessage && (
+                  <p role="alert" className="text-sm text-rose-600">
+                    {errorMessage}
+                  </p>
+                )}
+                {activeContact.blocked_by_me || activeContact.blocked_me ? (
+                  <div className="flex h-full items-center justify-center text-center text-sm text-slate-500">
+                    Cette conversation est indisponible tant que le blocage est actif.
+                  </div>
+                ) : messages.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center text-center">
                     <Avatar name={activeContact.username} className="h-16 w-16 text-2xl mb-2" />
                     <h3 className="font-bold text-brand-900">{activeContact.username}</h3>
@@ -284,11 +446,11 @@ export default function ChatPage() {
                     </p>
                   </div>
                 ) : (
-                  messages.map((m, idx) => {
+                  messages.map((m) => {
                     const isMe = m.username === user.username;
                     return (
                       <div
-                        key={idx}
+                        key={m.id}
                         className={`flex items-end gap-2 ${isMe ? "justify-end" : "justify-start"}`}
                       >
                         {!isMe && (
@@ -308,7 +470,7 @@ export default function ChatPage() {
                                 isMe ? "text-blue-100" : "text-slate-400"
                               }`}
                             >
-                              {m.created_at}
+                              {m.created_at}{isMe && m.read_at ? " · Vu" : ""}
                             </span>
                           )}
                         </div>
@@ -316,26 +478,47 @@ export default function ChatPage() {
                     );
                   })
                 )}
+                {typingUsername && (
+                  <p className="text-xs text-slate-500">
+                    {typingUsername} écrit...
+                  </p>
+                )}
                 <div ref={messagesEndRef} />
               </div>
 
               {/* Champ d'envoi */}
-              <form onSubmit={sendMessage} className="p-4 bg-white border-t border-slate-100 flex items-center gap-2">
-                <input
-                  type="text"
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  placeholder="Écrivez un message..."
-                  className="flex-1 rounded-full bg-slate-100 px-5 py-2.5 text-sm text-brand-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition"
-                />
-                <button
-                  type="submit"
-                  disabled={!inputText.trim()}
-                  className="rounded-full bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-brand-500/25 transition hover:bg-brand-600 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Envoyer
-                </button>
-              </form>
+              {activeContact.blocked_by_me || activeContact.blocked_me ? null : (
+                <form onSubmit={sendMessage} className="p-4 bg-white border-t border-slate-100 flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={inputText}
+                    maxLength={2000}
+                    onChange={(event) => {
+                      setInputText(event.target.value);
+                      const isTyping = Boolean(event.target.value.trim());
+                      updateTyping(isTyping);
+                      if (typingSendTimeoutRef.current) {
+                        clearTimeout(typingSendTimeoutRef.current);
+                      }
+                      if (isTyping) {
+                        typingSendTimeoutRef.current = setTimeout(
+                          () => updateTyping(false),
+                          800
+                        );
+                      }
+                    }}
+                    placeholder="Écrivez un message..."
+                    className="flex-1 rounded-full bg-slate-100 px-5 py-2.5 text-sm text-brand-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!inputText.trim() || !connected}
+                    className="rounded-full bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-brand-500/25 transition hover:bg-brand-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Envoyer
+                  </button>
+                </form>
+              )}
             </>
           ) : (
             <div className="flex h-full flex-col items-center justify-center p-8 text-center">
