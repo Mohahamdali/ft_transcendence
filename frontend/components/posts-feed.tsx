@@ -15,6 +15,13 @@ type Post = {
 	is_liked: boolean;
 };
 
+type PaginatedPosts = {
+    count: number;
+    next: string | null;
+    previous: string | null;
+    results: Post[];
+};
+
 type LikeResponse = {
 	liked: boolean;
 	likes_count: number;
@@ -33,6 +40,8 @@ type Comment = {
 
 export function PostsFeed({ user }: PostsFeedProps) {
 	const [posts, setPosts] = useState<Post[]>([]);
+	const [nextPageUrl, setNextPageUrl] = useState<string | null>(null);
+	const [loadingMore, setLoadingMore] = useState(false);
 	const [content, setContent] = useState("");
 	const [loadingPosts, setLoadingPosts] = useState(true);
 	const [publishing, setPublishing] = useState(false);
@@ -79,11 +88,19 @@ export function PostsFeed({ user }: PostsFeedProps) {
 
 				const data: unknown = await response.json();
 
-				if (!Array.isArray(data)) {
+				if (
+					typeof data !== "object" ||
+					data === null ||
+					!("results" in data) ||
+					!Array.isArray(data.results)
+				) {
 					throw new Error("Invalid posts response.");
 				}
 
-				setPosts(data as Post[]);
+				const paginatedData = data as PaginatedPosts;
+
+				setPosts(paginatedData.results);
+				setNextPageUrl(paginatedData.next);
 			} catch (err) {
 				if (err instanceof Error && err.name === "AbortError") {
 					return;
@@ -105,6 +122,43 @@ export function PostsFeed({ user }: PostsFeedProps) {
 
 		return () => controller.abort();
 	}, [user.id]);
+		async function loadMorePosts() {
+		if (!nextPageUrl || loadingMore) {
+			return;
+		}
+
+		setLoadingMore(true);
+
+		try {
+			const response = await fetch(nextPageUrl, {
+				credentials: "same-origin",
+				cache: "no-store",
+			});
+
+			if (!response.ok) {
+				throw new Error(
+					`Failed to load more posts. Status: ${response.status}`
+				);
+			}
+
+			const data: PaginatedPosts = await response.json();
+
+			setPosts((currentPosts) => [
+				...currentPosts,
+				...data.results,
+			]);
+
+			setNextPageUrl(data.next);
+		} catch (err) {
+			setError(
+				err instanceof Error
+					? err.message
+					: "Something went wrong while loading more posts."
+			);
+		} finally {
+			setLoadingMore(false);
+		}
+	}
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -459,7 +513,7 @@ export function PostsFeed({ user }: PostsFeedProps) {
 								<div className={styles.commentsSection}>
 
 									{loadingCommentPostIds.includes(post.id) ? (
-										<p className="text-sm text-gray-500">
+										<p className={styles.commentStatus}>
 											Loading comments...
 										</p>
 									) : (
@@ -467,7 +521,7 @@ export function PostsFeed({ user }: PostsFeedProps) {
 											{/* Existing comments */}
 											<div className={styles.commentsList}>
 												{(commentsByPost[post.id] ?? []).length === 0 ? (
-													<p className="text-sm text-gray-500">
+													<p className={styles.commentStatus}>
 														No comments yet. Start the conversation!
 													</p>
 												) : (
@@ -476,7 +530,7 @@ export function PostsFeed({ user }: PostsFeedProps) {
 															key={comment.id}
 															className={styles.commentCard}
 														>
-															<div className="flex items-center justify-between gap-3">
+															<div className={styles.commentHeader}>
 																<p className={styles.commentAuthor}>
 																	{comment.user}
 																</p>	
@@ -501,7 +555,7 @@ export function PostsFeed({ user }: PostsFeedProps) {
 																{comment.content}
 															</p>
 
-															<p className="mt-2 text-xs text-gray-400">
+															<p className={styles.commentDate}>
 																{new Date(comment.created_at).toLocaleString()}
 															</p>
 														</div>
@@ -556,6 +610,19 @@ export function PostsFeed({ user }: PostsFeedProps) {
 							</p>
 						</article>
 					))}
+				</div>
+			)}
+
+			{nextPageUrl && (
+				<div className={styles.formActions}>
+					<button
+						type="button"
+						onClick={loadMorePosts}
+						disabled={loadingMore}
+						className={styles.publishButton}
+					>
+						{loadingMore ? "Loading..." : "Load More"}
+					</button>
 				</div>
 			)}
 		</section>
