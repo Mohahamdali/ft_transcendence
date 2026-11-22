@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchUserProfile } from "@/lib/profile";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Friendship, Person } from "./types";
 
@@ -52,27 +53,66 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const refresh = useCallback(async () => {
-    setError("");
-    try {
-      const meResponse = await fetch("/api/users/me/", { credentials: "same-origin", cache: "no-store" });
-      if (!meResponse.ok) throw new Error("Connectez-vous pour accéder à vos amis.");
-      const me = await meResponse.json();
-      setCurrentUser({ id: String(me.id), name: me.username, avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(me.username)}&background=e7f3ff&color=0866ff` });
-      const [people, friendRows, requests, sentRows] = await Promise.all([
-        api("users/"), api(""), api("requests/"), api("sent-requests/"),
+const refresh = useCallback(async () => {
+  setError("");
+
+  try {
+    const meResponse = await fetch("/api/users/me/", {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+
+    if (!meResponse.ok) {
+      throw new Error("Connectez-vous pour accéder à vos amis.");
+    }
+
+    const me = await meResponse.json();
+
+    const [myProfile, people, friendRows, requests, sentRows] =
+      await Promise.all([
+        fetchUserProfile(me.id).catch(() => null),
+        api("users/"),
+        api(""),
+        api("requests/"),
+        api("sent-requests/"),
       ]);
-      setUsers(people.map((u: {id:number; username:string}) => ({
-        id: String(u.id), name: u.username,
-        avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(u.username)}&background=e7f3ff&color=0866ff`,
-      })));
-      setFriendships(friendRows);
-      setIncoming(requests);
-      setSent(sentRows);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Une erreur est survenue.");
-    } finally { setLoading(false); }
-  }, []);
+
+    const fallbackAvatar = (username: string) =>
+      `https://ui-avatars.com/api/?name=${encodeURIComponent(username)}&background=e7f3ff&color=0866ff`;
+
+    setCurrentUser({
+      id: String(me.id),
+      name: me.username,
+      avatar: myProfile?.avatar || fallbackAvatar(me.username),
+    });
+
+    const usersWithProfiles = await Promise.all(
+      people.map(async (u: { id: number; username: string }) => {
+        const profile = await fetchUserProfile(u.id).catch(() => null);
+
+        return {
+          id: String(u.id),
+          name: u.username,
+          avatar: profile?.avatar || fallbackAvatar(u.username),
+        };
+      })
+    );
+
+    setUsers(usersWithProfiles);
+    setFriendships(friendRows);
+    setIncoming(requests);
+    setSent(sentRows);
+
+  } catch (e) {
+    setError(
+      e instanceof Error
+        ? e.message
+        : "Une erreur est survenue."
+    );
+  } finally {
+    setLoading(false);
+  }
+}, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
 

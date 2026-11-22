@@ -29,6 +29,8 @@ services:
 
   backend:
     build: ./backend
+    volumes:
+      - media_data:/app/media
     environment:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
@@ -70,8 +72,10 @@ services:
     ports:
       - "127.0.0.1:8080:80"
       - "127.0.0.1:8443:443"
+      # ro ngnix i9dar read img mais ma Içdarch ibdlhaaa
     volumes:
       - dev_tls_certs:/etc/nginx/certs
+      - media_data:/var/www/media:ro
     depends_on:
       - frontend
       - backend
@@ -80,3 +84,4 @@ volumes:
   postgres_data:
   redis_data:
   dev_tls_certs:
+  media_data:

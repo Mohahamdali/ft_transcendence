@@ -1,7 +1,13 @@
+
 import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 DEBUG = os.environ.get('DJANGO_DEBUG', 'false').lower() == 'true'
+
+
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost').split(',')
@@ -31,6 +37,7 @@ INSTALLED_APPS = [
     'apps.core',
     'apps.users.apps.UsersConfig',
     'apps.friends.apps.FriendsConfig',
+    'apps.profiles.apps.ProfilesConfig',
 ]
 
 REST_FRAMEWORK = {
@@ -103,4 +110,6 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = 'static/'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
