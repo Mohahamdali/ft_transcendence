@@ -6,6 +6,11 @@ from rest_framework import status
 
 from .models import Post, Like, Comment
 from .serializers import PostSerializer, CommentSerializer
+from rest_framework.pagination import PageNumberPagination
+
+
+class PostsPagination(PageNumberPagination):
+    page_size = 10
 
 
 @api_view(["GET", "POST"])
@@ -13,12 +18,25 @@ from .serializers import PostSerializer, CommentSerializer
 def posts_list(request):
     if request.method == "GET":
         posts = Post.objects.all().order_by("-created_at")
+
+        paginator = PostsPagination()
+        paginated_posts = paginator.paginate_queryset(posts, request)
+
         serializer = PostSerializer(
-			posts,
-			many=True,
-			context={"request": request}
-		)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+            paginated_posts,
+            many=True,
+            context={"request": request}
+        )
+
+        return paginator.get_paginated_response(serializer.data)
+
+    serializer = PostSerializer(data=request.data)
+
+    if serializer.is_valid():
+        serializer.save(author=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     serializer = PostSerializer(data=request.data)
 
