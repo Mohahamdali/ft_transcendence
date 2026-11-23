@@ -28,6 +28,21 @@ class PostSerializer(serializers.ModelSerializer):
             "is_liked",
         ]
 
+    def validate_content(self, value):
+        content = value.strip()
+
+        if not content:
+            raise serializers.ValidationError(
+                "Post content cannot be empty."
+            )
+
+        if len(content) > 5000:
+            raise serializers.ValidationError(
+                "Post content cannot exceed 5000 characters."
+            )
+
+        return content
+
     def get_likes_count(self, obj):
         return obj.likes.count()
 
@@ -42,6 +57,21 @@ class PostSerializer(serializers.ModelSerializer):
 
 class CommentSerializer(serializers.ModelSerializer):
     user = serializers.ReadOnlyField(source="user.username")
+
+    def validate_content(self, value):
+        content = value.strip()
+
+        if not content:
+            raise serializers.ValidationError(
+                "Comment content cannot be empty."
+            )
+
+        if len(content) > 5000:
+            raise serializers.ValidationError(
+                "Comment content cannot exceed 5000 characters."
+            )
+
+        return content
 
     class Meta:
         model = Comment
