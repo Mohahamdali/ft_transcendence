@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { apiPost, apiDelete, type CurrentUser } from "@/lib/api";
+import { apiPost, apiPatch, apiDelete, type CurrentUser } from "@/lib/api";
 import styles from "./posts-feed.module.css";
 
 type Post = {
@@ -67,7 +67,11 @@ export function PostsFeed({ user }: PostsFeedProps) {
 	>([]);
 
 	const [deletingCommentIds, setDeletingCommentIds] = useState<number[]>([]);
+	const [deletingPostIds, setDeletingPostIds] = useState<number[]>([]);
 	const [error, setError] = useState<string | null>(null);
+	const [editingPostId, setEditingPostId] = useState<number | null>(null);
+	const [editContent, setEditContent] = useState("");
+	const [savingEdit, setSavingEdit] = useState(false);
 
 	useEffect(() => {
 		const controller = new AbortController();
@@ -382,6 +386,42 @@ export function PostsFeed({ user }: PostsFeedProps) {
 		}
 	}
 
+	async function handleDeletePost(postId: number) {
+        if (deletingPostIds.includes(postId)) return;
+
+        const confirmed = window.confirm(
+                "Are you sure you want to delete this post?"
+        );
+
+        if (!confirmed) return;
+
+        setDeletingPostIds((current) => [...current, postId]);
+        setError(null);
+
+        try {
+                const result = await apiDelete(`/api/posts/${postId}/`);
+
+                if (!result.ok || result.status !== 204) {
+                        throw new Error(
+                                `Failed to delete post. Status: ${result.status}`
+                        );
+                }
+
+                setPosts((current) =>
+                        current.filter((post) => post.id !== postId)
+                );
+        } catch (err) {
+                setError(
+                        err instanceof Error
+                                ? err.message
+                                : "Something went wrong while deleting the post."
+                );
+        } finally {
+                setDeletingPostIds((current) =>
+                        current.filter((id) => id !== postId)
+                );
+        }
+	}
 	async function handleDeleteComment(postId: number, commentId: number) {
 		if (deletingCommentIds.includes(commentId)) return;
 
@@ -417,7 +457,63 @@ export function PostsFeed({ user }: PostsFeedProps) {
 			);
 		}
 	}
+	function handleStartEdit(post: Post) {
+    setEditingPostId(post.id);
+    setEditContent(post.content);
+    setError(null);
+	}
+	function handleCancelEdit() {
+    setEditingPostId(null);
+    setEditContent("");
+	}
+	async function handleSaveEdit(postId: number) {
+		if (savingEdit) return;
 
+		const content = editContent.trim();
+
+		if (!content) {
+			setError("Post content cannot be empty.");
+			return;
+		}
+
+		setSavingEdit(true);
+		setError(null);
+
+		try {
+			const result = await apiPatch<Post>(
+				`/api/posts/${postId}/`,
+				{ content }
+			);
+
+			if (!result.ok || result.status !== 200 || !result.data) {
+				throw new Error(
+					`Failed to update post. Status: ${result.status}`
+				);
+			}
+
+			setPosts((current) =>
+				current.map((post) =>
+					post.id === postId
+						? {
+							...post,
+							content: result.data!.content,
+							updated_at: result.data!.updated_at,
+						}
+						: post
+				)
+			);
+
+			handleCancelEdit();
+		} catch (err) {
+			setError(
+				err instanceof Error
+					? err.message
+					: "Something went wrong while updating the post."
+			);
+		} finally {
+			setSavingEdit(false);
+		}
+	}
 	return (
 		<section className={styles.feed}>
     		<h2 className={styles.title}>Your Feed</h2>
@@ -473,9 +569,41 @@ export function PostsFeed({ user }: PostsFeedProps) {
 						>
 							<p className={styles.postAuthor}>{post.author}</p>
 
-							<p className={styles.postContent}>
-								{post.content}
-							</p>
+							{editingPostId === post.id ? (
+								<div>
+									<textarea
+										value={editContent}
+										onChange={(e) => setEditContent(e.target.value)}
+										disabled={savingEdit}
+										className={styles.postTextarea}
+										rows={4}
+									/>
+
+									<div className={styles.formActions}>
+										<button
+											type="button"
+											onClick={() => handleSaveEdit(post.id)}
+											disabled={savingEdit || !editContent.trim()}
+											className={styles.publishButton}
+										>
+											{savingEdit ? "Saving..." : "Save"}
+										</button>
+
+										<button
+											type="button"
+											onClick={handleCancelEdit}
+											disabled={savingEdit}
+											className={styles.deleteCommentButton}
+										>
+											Cancel
+										</button>
+									</div>
+								</div>
+							) : (
+								<p className={styles.postContent}>
+									{post.content}
+								</p>
+							)}
 
 							<div className={styles.postActions}>
 								<button
@@ -489,6 +617,30 @@ export function PostsFeed({ user }: PostsFeedProps) {
 								>
 									{post.is_liked ? "♥ Liked" : "♡ Like"}
 								</button>
+									{post.author === user.username && (
+										<>
+											{editingPostId !== post.id && (
+												<button
+													type="button"
+													onClick={() => handleStartEdit(post)}
+													className={styles.publishButton}
+												>
+													Edit
+												</button>
+											)}
+
+											<button
+												type="button"
+												onClick={() => handleDeletePost(post.id)}
+												disabled={deletingPostIds.includes(post.id) || editingPostId === post.id}
+												className={styles.deleteCommentButton}
+											>
+												{deletingPostIds.includes(post.id)
+													? "Deleting..."
+													: "Delete"}
+											</button>
+										</>
+									)}
 
 									<span className={styles.likesCount}>
 										{post.likes_count}{" "}

@@ -84,7 +84,7 @@ export function errorText(data: unknown): string | null {
   }
   return null;
 }
-/// added by maen-naj
+/// added by maen-naj for deleting
 
 export async function apiDelete(
   path: string,
@@ -106,6 +106,38 @@ export async function apiDelete(
     });
 
     const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+
+    return { ok: response.ok, status: response.status, data };
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+// added by maen-naj for updating hehe 
+
+export async function apiPatch<T = Record<string, unknown>>(
+  path: string,
+  body: unknown,
+): Promise<ApiResult<T>> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const csrfToken = await getCsrfToken(controller.signal);
+
+    const response = await fetch(path, {
+      method: "PATCH",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    const data = (await response.json().catch(() => null)) as T | null;
 
     return { ok: response.ok, status: response.status, data };
   } finally {
