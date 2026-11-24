@@ -56,6 +56,30 @@ export async function apiPost<T = Record<string, unknown>>(
   }
 }
 
+export async function apiPostMultipart<T = Record<string, unknown>>(
+  path: string,
+  body: FormData,
+): Promise<ApiResult<T>> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 30000);
+
+  try {
+    const csrfToken = await getCsrfToken(controller.signal);
+    const response = await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "X-CSRFToken": csrfToken },
+      body,
+      signal: controller.signal,
+    });
+    const data = (await response.json().catch(() => null)) as T | null;
+    return { ok: response.ok, status: response.status, data };
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 export async function fetchCurrentUser(): Promise<CurrentUser | null> {
   try {
     const response = await fetch("/api/users/me/", {

@@ -1,0 +1,112 @@
+"use client";
+
+import type { FormEvent } from "react";
+import { ImageIcon } from "@/components/icons";
+import { Avatar } from "@/components/ui";
+import type { CurrentUser } from "@/lib/api";
+import styles from "./post-composer.module.css";
+
+type Props = {
+	user: CurrentUser;
+	content: string;
+	files: File[];
+	publishing: boolean;
+	onContentChange: (content: string) => void;
+	onFilesChange: (files: File[]) => void;
+	onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+};
+
+export function PostComposer({
+	user,
+	content,
+	files,
+	publishing,
+	onContentChange,
+	onFilesChange,
+	onSubmit,
+}: Props) {
+	function addFiles(selectedFiles: File[]) {
+		onFilesChange([...files, ...selectedFiles]);
+	}
+
+	function removeFile(indexToRemove: number) {
+		onFilesChange(files.filter((_, index) => index !== indexToRemove));
+	}
+
+	return (
+		<form onSubmit={onSubmit} className={styles.composer}>
+			<div className={styles.heading}>
+				<Avatar name={user.username} className={styles.avatar} />
+				<div>
+					<p className={styles.title}>Create a post</p>
+					<p className={styles.hint}>Share a thought, photo, or document.</p>
+				</div>
+			</div>
+
+			<textarea
+				value={content}
+				onChange={(event) => onContentChange(event.target.value)}
+				placeholder="What's on your mind?"
+				maxLength={5000}
+				rows={4}
+				disabled={publishing}
+				className={styles.textarea}
+			/>
+
+			<div className={styles.attachmentsControl}>
+				<label className={styles.fileButton}>
+					<ImageIcon className="h-5 w-5" />
+					<span>Add photos or PDF</span>
+					<input
+						type="file"
+						multiple
+						accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
+						disabled={publishing}
+						onChange={(event) => {
+							addFiles(Array.from(event.target.files ?? []));
+							event.target.value = "";
+						}}
+						className={styles.fileInput}
+					/>
+				</label>
+				<p className={styles.attachmentHint}>Images and PDF · Up to 5 MB each</p>
+			</div>
+
+			{files.length > 0 && (
+				<ul className={styles.fileList} aria-label="Selected attachments">
+					{files.map((file, index) => (
+						<li
+							className={styles.fileChip}
+							key={`${file.name}-${file.lastModified}-${index}`}
+						>
+							<span className={styles.fileIcon} aria-hidden="true">
+								{file.type.startsWith("image/") ? "▧" : "PDF"}
+							</span>
+							<span className={styles.fileName}>{file.name}</span>
+							<button
+								type="button"
+								aria-label={`Remove ${file.name}`}
+								disabled={publishing}
+								onClick={() => removeFile(index)}
+								className={styles.removeFile}
+							>
+								×
+							</button>
+						</li>
+					))}
+				</ul>
+			)}
+
+			<div className={styles.actions}>
+				<span className={styles.characterCount}>{content.length}/5000</span>
+				<button
+					type="submit"
+					disabled={(!content.trim() && files.length === 0) || publishing}
+					className={styles.publishButton}
+				>
+					{publishing ? "Publishing..." : "Share post"}
+				</button>
+			</div>
+		</form>
+	);
+}

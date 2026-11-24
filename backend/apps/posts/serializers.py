@@ -1,12 +1,41 @@
 
+from django.db.models import Count
 from rest_framework import serializers
-from .models import Post, Comment
+
+from .models import Comment, Like, Post, PostAttachment
+
+
+ALLOWED_ATTACHMENT_TYPES = {
+    "image/jpeg",
+    "image/png",
+    "image/gif",
+    "image/webp",
+    "application/pdf",
+}
+MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024
+MAX_ATTACHMENTS_PER_POST = 10
+
+
+class PostAttachmentSerializer(serializers.ModelSerializer):
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PostAttachment
+        fields = ["id", "file_name", "file_type", "file_size", "url"]
+        read_only_fields = fields
+
+    def get_url(self, obj):
+        request = self.context.get("request")
+        if request:
+            return request.build_absolute_uri(obj.file.url)
+        return obj.file.url
 
 
 class PostSerializer(serializers.ModelSerializer):
     author = serializers.ReadOnlyField(source="author.username")
-    likes_count = serializers.SerializerMethodField()
-    is_liked = serializers.SerializerMethodField()
+    reaction_counts = serializers.SerializerMethodField()
+    my_reaction = serializers.SerializerMethodField()
+    attachments = PostAttachmentSerializer(many=True, read_only=True)
 
     class Meta:
         model = Post
@@ -16,25 +45,21 @@ class PostSerializer(serializers.ModelSerializer):
             "content",
             "created_at",
             "updated_at",
-            "likes_count",
-            "is_liked",
+            "attachments",
+            "reaction_counts",
+            "my_reaction",
         ]
         read_only_fields = [
             "id",
             "author",
             "created_at",
             "updated_at",
-            "likes_count",
-            "is_liked",
+            "reaction_counts",
+            "my_reaction",
         ]
 
     def validate_content(self, value):
         content = value.strip()
-
-        if not content:
-            raise serializers.ValidationError(
-                "Post content cannot be empty."
-            )
 
         if len(content) > 5000:
             raise serializers.ValidationError(
@@ -43,16 +68,21 @@ class PostSerializer(serializers.ModelSerializer):
 
         return content
 
-    def get_likes_count(self, obj):
-        return obj.likes.count()
+    def get_reaction_counts(self, obj):
+        counts = {reaction.value: 0 for reaction in Like.Reaction}
+        for item in obj.likes.values("reaction").annotate(count=Count("id")):
+            counts[item["reaction"]] = item["count"]
+        return counts
 
-    def get_is_liked(self, obj):
+    def get_my_reaction(self, obj):
         request = self.context.get("request")
 
         if request and request.user.is_authenticated:
-            return obj.likes.filter(user=request.user).exists()
+            return obj.likes.filter(user=request.user).values_list(
+                "reaction", flat=True
+            ).first()
 
-        return False
+        return None
 
 
 class CommentSerializer(serializers.ModelSerializer):
