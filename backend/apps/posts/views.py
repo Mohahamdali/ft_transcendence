@@ -38,15 +38,6 @@ def posts_list(request):
 
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    serializer = PostSerializer(data=request.data)
-
-    if serializer.is_valid():
-        serializer.save(author=request.user)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-
-    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def post_like_toggle(request, pk):
