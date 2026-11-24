@@ -16,11 +16,9 @@ def post_detail(request, pk):
     post = get_object_or_404(Post, pk=pk)
 
     if request.method == "GET":
-        serializer = PostSerializer(
-            post,
-            context={"request": request}
+        return Response(
+            PostSerializer(post, context={"request": request}).data
         )
-        return Response(serializer.data)
 
     check_owner(request, post)
 
@@ -29,14 +27,11 @@ def post_detail(request, pk):
             post,
             data=request.data,
             partial=True,
-            context={"request": request}
+            context={"request": request},
         )
-
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data)
-
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
     post.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)
