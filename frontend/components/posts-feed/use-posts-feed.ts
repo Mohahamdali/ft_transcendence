@@ -1,0 +1,464 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import {
+	apiDelete,
+	apiPatch,
+	apiPost,
+	apiPostMultipart,
+	type CurrentUser,
+} from "@/lib/api";
+import { REACTIONS } from "./types";
+import type {
+	Comment,
+	PaginatedPosts,
+	Post,
+	Reaction,
+	ReactionResponse,
+} from "./types";
+
+function isPaginatedPosts(value: unknown): value is PaginatedPosts {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"results" in value &&
+		Array.isArray(value.results) &&
+		"next" in value &&
+		(value.next === null || typeof value.next === "string")
+	);
+}
+
+export function usePostsFeed(user: CurrentUser) {
+	const [posts, setPosts] = useState<Post[]>([]);
+	const [nextPageUrl, setNextPageUrl] = useState<string | null>(null);
+	const [loadingPosts, setLoadingPosts] = useState(true);
+	const [loadingMore, setLoadingMore] = useState(false);
+
+	const [content, setContent] = useState("");
+	const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+	const [publishing, setPublishing] = useState(false);
+
+	const [likingPostIds, setLikingPostIds] = useState<number[]>([]);
+	const [openReactionPostId, setOpenReactionPostId] = useState<number | null>(
+		null,
+	);
+
+	const [commentsByPost, setCommentsByPost] = useState<
+		Record<number, Comment[]>
+	>({});
+	const [expandedCommentPostIds, setExpandedCommentPostIds] = useState<
+		number[]
+	>([]);
+	const [loadingCommentPostIds, setLoadingCommentPostIds] = useState<number[]>(
+		[],
+	);
+	const [commentContentByPost, setCommentContentByPost] = useState<
+		Record<number, string>
+	>({});
+	const [submittingCommentPostIds, setSubmittingCommentPostIds] = useState<
+		number[]
+	>([]);
+	const [deletingCommentIds, setDeletingCommentIds] = useState<number[]>([]);
+
+	const [deletingPostIds, setDeletingPostIds] = useState<number[]>([]);
+	const [editingPostId, setEditingPostId] = useState<number | null>(null);
+	const [editContent, setEditContent] = useState("");
+	const [savingEdit, setSavingEdit] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+
+	useEffect(() => {
+		const controller = new AbortController();
+
+		async function loadPosts() {
+			try {
+				const response = await fetch("/api/posts/", {
+					credentials: "same-origin",
+					cache: "no-store",
+					signal: controller.signal,
+				});
+				if (!response.ok) {
+					throw new Error(`Failed to load posts. Status: ${response.status}`);
+				}
+
+				const data: unknown = await response.json();
+				if (!isPaginatedPosts(data)) {
+					throw new Error("Invalid posts response.");
+				}
+
+				setPosts(data.results);
+				setNextPageUrl(data.next);
+			} catch (loadError) {
+				if (loadError instanceof Error && loadError.name === "AbortError") {
+					return;
+				}
+				setError(
+					loadError instanceof Error
+						? loadError.message
+						: "Something went wrong while loading posts.",
+				);
+			} finally {
+				if (!controller.signal.aborted) setLoadingPosts(false);
+			}
+		}
+
+		setLoadingPosts(true);
+		loadPosts();
+		return () => controller.abort();
+	}, [user.id]);
+
+	async function loadMorePosts() {
+		if (!nextPageUrl || loadingMore) return;
+
+		setLoadingMore(true);
+		setError(null);
+		try {
+			const response = await fetch(nextPageUrl, {
+				credentials: "same-origin",
+				cache: "no-store",
+			});
+			if (!response.ok) {
+				throw new Error(`Failed to load more posts. Status: ${response.status}`);
+			}
+
+			const data: unknown = await response.json();
+			if (!isPaginatedPosts(data)) {
+				throw new Error("Invalid posts response.");
+			}
+			setPosts((current) => [...current, ...data.results]);
+			setNextPageUrl(data.next);
+		} catch (loadError) {
+			setError(
+				loadError instanceof Error
+					? loadError.message
+					: "Something went wrong while loading more posts.",
+			);
+		} finally {
+			setLoadingMore(false);
+		}
+	}
+
+	async function publishPost(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		const text = content.trim();
+		if ((!text && selectedFiles.length === 0) || publishing) return;
+
+		setPublishing(true);
+		setError(null);
+		try {
+			const formData = new FormData();
+			formData.append("content", text);
+			selectedFiles.forEach((file) => formData.append("attachments", file));
+
+			const result = await apiPostMultipart<Post>("/api/posts/", formData);
+			if (!result.ok || result.status !== 201 || !result.data) {
+				throw new Error(`Failed to publish post. Status: ${result.status}`);
+			}
+
+			setPosts((current) => [result.data!, ...current]);
+			setContent("");
+			setSelectedFiles([]);
+		} catch (publishError) {
+			setError(
+				publishError instanceof Error
+					? publishError.message
+					: "Something went wrong while publishing.",
+			);
+		} finally {
+			setPublishing(false);
+		}
+	}
+
+	async function toggleReaction(post: Post, selectedReaction: Reaction) {
+		if (likingPostIds.includes(post.id)) return;
+
+		setLikingPostIds((current) => [...current, post.id]);
+		setError(null);
+		const previousReaction = post.my_reaction;
+		const previousCounts = post.reaction_counts;
+		const reaction =
+			previousReaction === selectedReaction ? null : selectedReaction;
+		const counts = { ...previousCounts };
+		if (previousReaction) counts[previousReaction] = Math.max(0, counts[previousReaction] - 1);
+		if (reaction) counts[reaction] += 1;
+
+		setPosts((current) =>
+			current.map((item) =>
+				item.id === post.id
+					? { ...item, my_reaction: reaction, reaction_counts: counts }
+					: item,
+			),
+		);
+		setOpenReactionPostId(null);
+
+		try {
+			const result = await apiPost<ReactionResponse>(
+				`/api/posts/${post.id}/like/`,
+				{ reaction },
+			);
+			const data = result.data;
+			if (
+				!result.ok ||
+				result.status !== 200 ||
+				!data ||
+				!REACTIONS.every(
+					({ value }) => typeof data.reaction_counts?.[value] === "number",
+				)
+			) {
+				throw new Error(`Failed to update reaction. Status: ${result.status}`);
+			}
+
+			setPosts((current) =>
+				current.map((item) =>
+					item.id === post.id
+						? {
+								...item,
+								my_reaction: data.reaction,
+								reaction_counts: data.reaction_counts,
+							}
+						: item,
+				),
+			);
+		} catch (reactionError) {
+			setPosts((current) =>
+				current.map((item) =>
+					item.id === post.id
+						? {
+								...item,
+								my_reaction: previousReaction,
+								reaction_counts: previousCounts,
+							}
+						: item,
+				),
+			);
+			setError(
+				reactionError instanceof Error
+					? reactionError.message
+					: "Something went wrong while updating the reaction.",
+			);
+		} finally {
+			setLikingPostIds((current) => current.filter((id) => id !== post.id));
+		}
+	}
+
+	async function toggleComments(postId: number) {
+		if (expandedCommentPostIds.includes(postId)) {
+			setExpandedCommentPostIds((current) =>
+				current.filter((id) => id !== postId),
+			);
+			return;
+		}
+
+		setExpandedCommentPostIds((current) => [...current, postId]);
+		if (commentsByPost[postId] !== undefined) return;
+
+		setLoadingCommentPostIds((current) => [...current, postId]);
+		setError(null);
+		try {
+			const response = await fetch(`/api/posts/${postId}/comments/`, {
+				credentials: "same-origin",
+				cache: "no-store",
+			});
+			if (!response.ok) {
+				throw new Error(`Failed to load comments. Status: ${response.status}`);
+			}
+			const data: unknown = await response.json();
+			if (!Array.isArray(data)) throw new Error("Invalid comments response.");
+
+			setCommentsByPost((current) => ({
+				...current,
+				[postId]: data as Comment[],
+			}));
+		} catch (loadError) {
+			setError(
+				loadError instanceof Error
+					? loadError.message
+					: "Something went wrong while loading comments.",
+			);
+		} finally {
+			setLoadingCommentPostIds((current) =>
+				current.filter((id) => id !== postId),
+			);
+		}
+	}
+
+	async function publishComment(
+		event: FormEvent<HTMLFormElement>,
+		postId: number,
+	) {
+		event.preventDefault();
+		const comment = (commentContentByPost[postId] ?? "").trim();
+		if (!comment || submittingCommentPostIds.includes(postId)) return;
+
+		setSubmittingCommentPostIds((current) => [...current, postId]);
+		setError(null);
+		try {
+			const result = await apiPost<Comment>(
+				`/api/posts/${postId}/comments/`,
+				{ content: comment },
+			);
+			if (!result.ok || result.status !== 201 || !result.data) {
+				throw new Error(`Failed to publish comment. Status: ${result.status}`);
+			}
+
+			setCommentsByPost((current) => ({
+				...current,
+				[postId]: [...(current[postId] ?? []), result.data!],
+			}));
+			setCommentContentByPost((current) => ({ ...current, [postId]: "" }));
+		} catch (publishError) {
+			setError(
+				publishError instanceof Error
+					? publishError.message
+					: "Something went wrong while publishing the comment.",
+			);
+		} finally {
+			setSubmittingCommentPostIds((current) =>
+				current.filter((id) => id !== postId),
+			);
+		}
+	}
+
+	async function deletePost(postId: number) {
+		if (deletingPostIds.includes(postId)) return;
+		if (!window.confirm("Are you sure you want to delete this post?")) return;
+
+		setDeletingPostIds((current) => [...current, postId]);
+		setError(null);
+		try {
+			const result = await apiDelete(`/api/posts/${postId}/`);
+			if (!result.ok || result.status !== 204) {
+				throw new Error(`Failed to delete post. Status: ${result.status}`);
+			}
+			setPosts((current) => current.filter((post) => post.id !== postId));
+		} catch (deleteError) {
+			setError(
+				deleteError instanceof Error
+					? deleteError.message
+					: "Something went wrong while deleting the post.",
+			);
+		} finally {
+			setDeletingPostIds((current) => current.filter((id) => id !== postId));
+		}
+	}
+
+	async function deleteComment(postId: number, commentId: number) {
+		if (deletingCommentIds.includes(commentId)) return;
+
+		setDeletingCommentIds((current) => [...current, commentId]);
+		setError(null);
+		try {
+			const result = await apiDelete(
+				`/api/posts/${postId}/comments/${commentId}/`,
+			);
+			if (!result.ok || result.status !== 204) {
+				throw new Error(`Failed to delete comment. Status: ${result.status}`);
+			}
+			setCommentsByPost((current) => ({
+				...current,
+				[postId]: (current[postId] ?? []).filter(
+					(comment) => comment.id !== commentId,
+				),
+			}));
+		} catch (deleteError) {
+			setError(
+				deleteError instanceof Error
+					? deleteError.message
+					: "Something went wrong while deleting the comment.",
+			);
+		} finally {
+			setDeletingCommentIds((current) =>
+				current.filter((id) => id !== commentId),
+			);
+		}
+	}
+
+	function startEditing(post: Post) {
+		setEditingPostId(post.id);
+		setEditContent(post.content);
+		setError(null);
+	}
+
+	function cancelEditing() {
+		setEditingPostId(null);
+		setEditContent("");
+	}
+
+	async function saveEdit(postId: number) {
+		if (savingEdit) return;
+		const updatedContent = editContent.trim();
+		if (!updatedContent) {
+			setError("Post content cannot be empty.");
+			return;
+		}
+
+		setSavingEdit(true);
+		setError(null);
+		try {
+			const result = await apiPatch<Post>(`/api/posts/${postId}/`, {
+				content: updatedContent,
+			});
+			if (!result.ok || result.status !== 200 || !result.data) {
+				throw new Error(`Failed to update post. Status: ${result.status}`);
+			}
+
+			setPosts((current) =>
+				current.map((post) =>
+					post.id === postId
+						? {
+								...post,
+								content: result.data!.content,
+								updated_at: result.data!.updated_at,
+							}
+						: post,
+				),
+			);
+			cancelEditing();
+		} catch (saveError) {
+			setError(
+				saveError instanceof Error
+					? saveError.message
+					: "Something went wrong while updating the post.",
+			);
+		} finally {
+			setSavingEdit(false);
+		}
+	}
+
+	return {
+		posts,
+		nextPageUrl,
+		loadingPosts,
+		loadingMore,
+		content,
+		selectedFiles,
+		publishing,
+		likingPostIds,
+		openReactionPostId,
+		commentsByPost,
+		expandedCommentPostIds,
+		loadingCommentPostIds,
+		commentContentByPost,
+		submittingCommentPostIds,
+		deletingCommentIds,
+		deletingPostIds,
+		editingPostId,
+		editContent,
+		savingEdit,
+		error,
+		setContent,
+		setSelectedFiles,
+		setOpenReactionPostId,
+		setCommentContentByPost,
+		setEditContent,
+		loadMorePosts,
+		publishPost,
+		toggleReaction,
+		toggleComments,
+		publishComment,
+		deletePost,
+		deleteComment,
+		startEditing,
+		cancelEditing,
+		saveEdit,
+	};
+}

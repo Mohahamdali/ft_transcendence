@@ -103,4 +103,6 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = 'static/'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.environ.get('DJANGO_MEDIA_ROOT', '/var/lib/transcendence/media')
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
