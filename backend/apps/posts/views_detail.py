@@ -16,13 +16,21 @@ def post_detail(request, pk):
     post = get_object_or_404(Post, pk=pk)
 
     if request.method == "GET":
-        serializer = PostSerializer(post)
+        serializer = PostSerializer(
+            post,
+            context={"request": request}
+        )
         return Response(serializer.data)
 
     check_owner(request, post)
 
     if request.method == "PATCH":
-        serializer = PostSerializer(post, data=request.data, partial=True)
+        serializer = PostSerializer(
+            post,
+            data=request.data,
+            partial=True,
+            context={"request": request}
+        )
 
         if serializer.is_valid():
             serializer.save()
