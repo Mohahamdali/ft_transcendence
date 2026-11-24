@@ -34,7 +34,7 @@ make help  # List all available commands.
 
 Run these commands from the repository root. `make init` creates `.env` with fresh random secrets and permissions restricted to your user. It preserves an existing `.env` unchanged; if that file was copied from `.env.example`, replace its example secrets before the first startup.
 
-Open `https://localhost:8443` in a browser and accept the **development-only self-signed certificate** warning. The same endpoint over HTTP at `http://localhost:8080` redirects to HTTPS.
+Open `https://localhost` in a browser and accept the **development-only self-signed certificate** warning. The same endpoint over HTTP at `http://localhost` redirects to HTTPS. The standard ports 80 and 443 must be available on the host.
 
 ```bash
 make health

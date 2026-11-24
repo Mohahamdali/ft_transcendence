@@ -10,7 +10,7 @@ ALLOWED_HOSTS = [
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
-        'DJANGO_CSRF_TRUSTED_ORIGINS', 'https://localhost:8443'
+        'DJANGO_CSRF_TRUSTED_ORIGINS', 'https://localhost'
     ).split(',')
     if origin.strip()
 ]
