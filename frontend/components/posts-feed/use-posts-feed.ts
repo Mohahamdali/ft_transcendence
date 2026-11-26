@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
 	apiDelete,
 	apiPatch,
@@ -29,6 +29,10 @@ function isPaginatedPosts(value: unknown): value is PaginatedPosts {
 }
 
 export function usePostsFeed(user: CurrentUser) {
+	const uploadStartedAt = useRef<number | null>(null);
+	const uploadProgressTimer = useRef<ReturnType<typeof setTimeout> | null>(
+		null,
+	);
 	const [posts, setPosts] = useState<Post[]>([]);
 	const [nextPageUrl, setNextPageUrl] = useState<string | null>(null);
 	const [loadingPosts, setLoadingPosts] = useState(true);
@@ -37,6 +41,7 @@ export function usePostsFeed(user: CurrentUser) {
 	const [content, setContent] = useState("");
 	const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
 	const [publishing, setPublishing] = useState(false);
+	const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
 	const [likingPostIds, setLikingPostIds] = useState<number[]>([]);
 	const [openReactionPostId, setOpenReactionPostId] = useState<number | null>(
@@ -65,6 +70,15 @@ export function usePostsFeed(user: CurrentUser) {
 	const [editContent, setEditContent] = useState("");
 	const [savingEdit, setSavingEdit] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+
+	useEffect(
+		() => () => {
+			if (uploadProgressTimer.current) {
+				clearTimeout(uploadProgressTimer.current);
+			}
+		},
+		[],
+	);
 
 	useEffect(() => {
 		const controller = new AbortController();
@@ -142,14 +156,25 @@ export function usePostsFeed(user: CurrentUser) {
 		const text = content.trim();
 		if ((!text && selectedFiles.length === 0) || publishing) return;
 
+		if (uploadProgressTimer.current) {
+			clearTimeout(uploadProgressTimer.current);
+			uploadProgressTimer.current = null;
+		}
+		uploadStartedAt.current =
+			selectedFiles.length > 0 ? Date.now() : null;
 		setPublishing(true);
+		setUploadProgress(selectedFiles.length > 0 ? 0 : null);
 		setError(null);
 		try {
 			const formData = new FormData();
 			formData.append("content", text);
 			selectedFiles.forEach((file) => formData.append("attachments", file));
 
-			const result = await apiPostMultipart<Post>("/api/posts/", formData);
+			const result = await apiPostMultipart<Post>(
+				"/api/posts/",
+				formData,
+				selectedFiles.length > 0 ? setUploadProgress : undefined,
+			);
 			if (!result.ok || result.status !== 201 || !result.data) {
 				throw new Error(`Failed to publish post. Status: ${result.status}`);
 			}
@@ -157,7 +182,27 @@ export function usePostsFeed(user: CurrentUser) {
 			setPosts((current) => [result.data!, ...current]);
 			setContent("");
 			setSelectedFiles([]);
+			if (uploadStartedAt.current !== null) {
+				setUploadProgress(100);
+				const elapsed = Date.now() - uploadStartedAt.current;
+				const remainingTime = Math.max(0, 3000 - elapsed);
+
+				if (remainingTime === 0) {
+					setUploadProgress(null);
+				} else {
+					uploadProgressTimer.current = setTimeout(() => {
+						setUploadProgress(null);
+						uploadProgressTimer.current = null;
+					}, remainingTime);
+				}
+			}
 		} catch (publishError) {
+			if (uploadProgressTimer.current) {
+				clearTimeout(uploadProgressTimer.current);
+				uploadProgressTimer.current = null;
+			}
+			setUploadProgress(null);
+			uploadStartedAt.current = null;
 			setError(
 				publishError instanceof Error
 					? publishError.message
@@ -432,6 +477,7 @@ export function usePostsFeed(user: CurrentUser) {
 		content,
 		selectedFiles,
 		publishing,
+		uploadProgress,
 		likingPostIds,
 		openReactionPostId,
 		commentsByPost,
