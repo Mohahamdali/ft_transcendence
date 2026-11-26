@@ -59,25 +59,56 @@ export async function apiPost<T = Record<string, unknown>>(
 export async function apiPostMultipart<T = Record<string, unknown>>(
   path: string,
   body: FormData,
+  onUploadProgress?: (progress: number) => void,
 ): Promise<ApiResult<T>> {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 30000);
-
+  const csrfController = new AbortController();
+  const csrfTimeout = window.setTimeout(() => csrfController.abort(), 15000);
+  let csrfToken: string;
   try {
-    const csrfToken = await getCsrfToken(controller.signal);
-    const response = await fetch(path, {
-      method: "POST",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: { "X-CSRFToken": csrfToken },
-      body,
-      signal: controller.signal,
-    });
-    const data = (await response.json().catch(() => null)) as T | null;
-    return { ok: response.ok, status: response.status, data };
+    csrfToken = await getCsrfToken(csrfController.signal);
   } finally {
-    window.clearTimeout(timeout);
+    window.clearTimeout(csrfTimeout);
   }
+
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", path);
+    request.withCredentials = true;
+    request.timeout = 120000;
+    request.setRequestHeader("X-CSRFToken", csrfToken);
+
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable && onUploadProgress) {
+        onUploadProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    });
+
+    request.addEventListener("load", () => {
+      let data: T | null = null;
+      try {
+        data = JSON.parse(request.responseText) as T;
+      } catch {
+        data = null;
+      }
+      resolve({
+        ok: request.status >= 200 && request.status < 300,
+        status: request.status,
+        data,
+      });
+    });
+
+    request.addEventListener("error", () => {
+      reject(new Error("Network error while uploading attachments."));
+    });
+    request.addEventListener("timeout", () => {
+      reject(new Error("Upload timed out. Please try again."));
+    });
+    request.addEventListener("abort", () => {
+      reject(new Error("Upload was cancelled."));
+    });
+
+    request.send(body);
+  });
 }
 
 export async function fetchCurrentUser(): Promise<CurrentUser | null> {

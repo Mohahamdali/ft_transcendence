@@ -11,6 +11,7 @@ type Props = {
 	content: string;
 	files: File[];
 	publishing: boolean;
+	uploadProgress: number | null;
 	onContentChange: (content: string) => void;
 	onFilesChange: (files: File[]) => void;
 	onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -21,6 +22,7 @@ export function PostComposer({
 	content,
 	files,
 	publishing,
+	uploadProgress,
 	onContentChange,
 	onFilesChange,
 	onSubmit,
@@ -95,6 +97,34 @@ export function PostComposer({
 						</li>
 					))}
 				</ul>
+			)}
+
+			{uploadProgress !== null && (
+				<div className={styles.uploadProgress}>
+					<div className={styles.uploadProgressHeader}>
+						<span>
+							{!publishing
+								? "Upload complete"
+								: uploadProgress === 100
+									? "Finishing your post..."
+									: "Uploading attachments..."}
+						</span>
+						<span>{uploadProgress}%</span>
+					</div>
+					<div
+						className={styles.progressTrack}
+						role="progressbar"
+						aria-label="Attachment upload progress"
+						aria-valuemin={0}
+						aria-valuemax={100}
+						aria-valuenow={uploadProgress}
+					>
+						<span
+							className={styles.progressBar}
+							style={{ width: `${uploadProgress}%` }}
+						/>
+					</div>
+				</div>
 			)}
 
 			<div className={styles.actions}>
