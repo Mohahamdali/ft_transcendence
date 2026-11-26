@@ -176,6 +176,41 @@
 	color: #27344a;
 }
 
+.uploadProgress {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	border: 1px solid #e5eaf4;
+	border-radius: 0.75rem;
+	padding: 0.75rem 0.85rem;
+	background: #f8faff;
+}
+
+.uploadProgressHeader {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	color: #53627a;
+	font-size: 0.78rem;
+	font-weight: 600;
+}
+
+.progressTrack {
+	height: 0.45rem;
+	overflow: hidden;
+	border-radius: 999px;
+	background: #e5eaf4;
+}
+
+.progressBar {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: linear-gradient(90deg, #526bc0, #7d8fe0);
+	transition: width 180ms ease;
+}
+
 .actions {
 	display: flex;
 	align-items: center;

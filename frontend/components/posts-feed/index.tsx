@@ -140,6 +140,7 @@ export function PostsFeed({ user }: Props) {
 						content={feed.content}
 						files={feed.selectedFiles}
 						publishing={feed.publishing}
+						uploadProgress={feed.uploadProgress}
 						onContentChange={feed.setContent}
 						onFilesChange={feed.setSelectedFiles}
 						onSubmit={feed.publishPost}
