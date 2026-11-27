@@ -9,7 +9,7 @@
   --color-brand-600: #1f4fe0;
   --color-brand-700: #1a40bd;
   --color-brand-900: #141a5c;
-  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
