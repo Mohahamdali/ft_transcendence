@@ -56,6 +56,61 @@ export async function apiPost<T = Record<string, unknown>>(
   }
 }
 
+export async function apiPostMultipart<T = Record<string, unknown>>(
+  path: string,
+  body: FormData,
+  onUploadProgress?: (progress: number) => void,
+): Promise<ApiResult<T>> {
+  const csrfController = new AbortController();
+  const csrfTimeout = window.setTimeout(() => csrfController.abort(), 15000);
+  let csrfToken: string;
+  try {
+    csrfToken = await getCsrfToken(csrfController.signal);
+  } finally {
+    window.clearTimeout(csrfTimeout);
+  }
+
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", path);
+    request.withCredentials = true;
+    request.timeout = 120000;
+    request.setRequestHeader("X-CSRFToken", csrfToken);
+
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable && onUploadProgress) {
+        onUploadProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    });
+
+    request.addEventListener("load", () => {
+      let data: T | null = null;
+      try {
+        data = JSON.parse(request.responseText) as T;
+      } catch {
+        data = null;
+      }
+      resolve({
+        ok: request.status >= 200 && request.status < 300,
+        status: request.status,
+        data,
+      });
+    });
+
+    request.addEventListener("error", () => {
+      reject(new Error("Network error while uploading attachments."));
+    });
+    request.addEventListener("timeout", () => {
+      reject(new Error("Upload timed out. Please try again."));
+    });
+    request.addEventListener("abort", () => {
+      reject(new Error("Upload was cancelled."));
+    });
+
+    request.send(body);
+  });
+}
+
 export async function fetchCurrentUser(): Promise<CurrentUser | null> {
   try {
     const response = await fetch("/api/users/me/", {

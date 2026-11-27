@@ -151,10 +151,10 @@ Entities marked *planned* are not yet in the migrations; update this table as th
 
 | # | Module | Category | Type | Pts | Owner(s) | Status |
 |---|---|---|---|---|---|---|
-| 1 | Framework for frontend and backend (Next.js + Django) | Web | Major | 2 | All (S3 validates architecture) | Planned |
+| 1 | Framework for frontend and backend (Next.js + Django) | Web | Major | 2 | All | Planned |
 | 2 | Real-time features with WebSockets | Web | Major | 2 | S3 | Planned |
 | 3 | User interaction (chat, profile, friends) | Web | Major | 2 | S3 (chat), S4 (profile, friends) | Planned |
-| 4 | Standard user management and authentication | User Management | Major | 2 | S1 (+ S4, S3) | Planned |
+| 4 | Standard user management and authentication | User Management | Major | 2 | S1 | Planned |
 | 5 | ORM for the database | Web | Minor | 1 | S2 (+ S1) | Planned |
 | 6 | Notification system | Web | Minor | 1 | S5 (+ S3) | Planned |
 | 7 | File upload and management | Web | Minor | 1 | S2 (+ S4) | Planned |
