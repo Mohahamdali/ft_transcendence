@@ -7,7 +7,7 @@ import { LogoMark } from "@/components/logo";
 import { LogoutButton } from "@/components/nav";
 import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
-import { PostsFeed } from "@/components/posts-feed"; // added by maen-naj
+import { PostsFeed } from "@/components/posts-feed";
 
 const features = [
   {
