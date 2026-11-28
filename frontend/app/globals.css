@@ -19,3 +19,16 @@
 body {
   margin: 0;
 }
+
+* {
+  box-sizing: border-box;
+}
+
+button, input, textarea, select {
+  font: inherit;
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgb(124 108 242 / 35%);
+  outline-offset: 2px;
+}
