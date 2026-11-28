@@ -32,6 +32,8 @@ INSTALLED_APPS = [
     'apps.users.apps.UsersConfig',
     'apps.posts.apps.PostsConfig',
     'apps.chat.apps.ChatConfig',
+    'apps.friends.apps.FriendsConfig',
+    'apps.profiles.apps.ProfilesConfig',
 ]
 
 REST_FRAMEWORK = {
