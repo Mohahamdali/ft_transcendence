@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { apiPost, notifyAuthChanged } from "@/lib/api";
+import { avatarSrc, fetchMyProfile } from "@/lib/profile";
 import { Logo } from "./logo";
 import { Avatar } from "./ui";
 import { useCurrentUser } from "./use-current-user";
@@ -38,6 +39,19 @@ export function LogoutButton({ className = "" }: { className?: string }) {
 
 export default function Nav() {
   const { user, loading } = useCurrentUser();
+  const pathname = usePathname();
+  const [avatar, setAvatar] = useState<string | null>(null);
+
+  // Reload the avatar after navigation so a new photo shows up right after saving.
+  useEffect(() => {
+    if (!user) {
+      setAvatar(null);
+      return;
+    }
+    fetchMyProfile()
+      .then((profile) => setAvatar(avatarSrc(profile.avatar)))
+      .catch(() => setAvatar(null));
+  }, [user?.id, pathname]);
 
   return (
     <header className="flex items-center justify-between gap-4 py-5">
@@ -45,10 +59,20 @@ export default function Nav() {
       <nav className="flex min-h-10 items-center gap-2" aria-label="Account">
         {loading ? null : user ? (
           <>
-            <span className="hidden items-center gap-2 pr-2 text-sm font-medium text-brand-900 sm:flex">
-              <Avatar name={user.username} className="h-8 w-8 text-sm ring-2" />
-              {user.username}
-            </span>
+            <Link
+              href="/friends"
+              className="rounded-xl px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-white"
+            >
+              Friends
+            </Link>
+            <Link
+              href="/profile/me"
+              aria-label={`Profile: ${user.username}`}
+              title={user.username}
+              className="rounded-full transition hover:opacity-80"
+            >
+              <Avatar name={user.username} src={avatar} className="h-9 w-9 text-sm ring-2" />
+            </Link>
             <LogoutButton />
           </>
         ) : (
