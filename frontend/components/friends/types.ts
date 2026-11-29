@@ -1,4 +1,13 @@
-export type Person = { id: string; name: string; avatar: string };
+export type Person = {
+  id: string;
+  name: string;
+  avatar: string | null;
+  cover?: string | null;
+  bio?: string;
+  location?: string;
+  dateOfBirth?: string | null;
+  mutualCount?: number;
+};
 export type Friendship = {
   id: number; sender: number; sender_username: string;
   receiver: number; receiver_username: string; status: "pending" | "accepted" | "rejected";

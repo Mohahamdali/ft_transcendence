@@ -17,7 +17,3 @@ Planned (subject to team review):
 - DeveloperApiKey(id, owner_id FK -> User, key_hash, created_at, revoked_at), store only a keyed hash, not the full key.
 
 Add database constraints, indexes, retention rules, role-based permissions and a threat model before enabling real data.
-
-## Implemented in the integrated Friends module
-
-`apps_friends_friendship` is now implemented in `backend/apps/friends/` and references the configured `AUTH_USER_MODEL` (`apps.users.User`). It stores one directed request row with `sender`, `receiver`, `status` (`pending`, `accepted`, or `rejected`), `created_at`, and `updated_at`. The database prevents duplicate sender/receiver directions and self-requests, and indexes incoming/outgoing request status lookups.

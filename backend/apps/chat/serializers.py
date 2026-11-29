@@ -1,0 +1,56 @@
+from django.contrib.auth import get_user_model
+from rest_framework import serializers
+
+from .models import Conversation, Message
+from .services import get_direct_conversation
+
+
+class MessageSerializer(serializers.ModelSerializer):
+    sender_username = serializers.CharField(source="sender.username", read_only=True)
+
+    class Meta:
+        model = Message
+        fields = [
+            "id",
+            "conversation",
+            "sender_username",
+            "content",
+            "created_at",
+            "read_at",
+        ]
+        read_only_fields = ["id", "created_at", "read_at", "sender_username"]
+
+
+class ConversationSerializer(serializers.ModelSerializer):
+    messages_count = serializers.IntegerField(source="messages.count", read_only=True)
+    recipient_id = serializers.PrimaryKeyRelatedField(
+        queryset=get_user_model().objects.all(),
+        source="recipient",
+        write_only=True,
+        required=False,
+    )
+
+    class Meta:
+        model = Conversation
+        fields = ["id", "name", "created_at", "messages_count", "recipient_id"]
+        read_only_fields = ["id", "name", "created_at", "messages_count"]
+
+    def validate_recipient_id(self, recipient):
+        if recipient.pk == self.context["request"].user.pk:
+            raise serializers.ValidationError("You cannot chat with yourself.")
+        return recipient
+
+    def create(self, validated_data):
+        recipient = validated_data.get("recipient")
+        if recipient is None:
+            raise serializers.ValidationError(
+                {"recipient_id": "This field is required."}
+            )
+        conversation = get_direct_conversation(
+            self.context["request"].user, recipient.pk
+        )
+        if conversation is None:
+            raise serializers.ValidationError(
+                {"recipient_id": "This conversation is not available."}
+            )
+        return conversation

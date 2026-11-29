@@ -1,0 +1,1 @@
+{"buildTargets":["all","build","check","clean","dbshell","docker-check","down","fclean","health","help","init","logs","makemigrations","manage","migrate","ps","re","restart","shell","stop","superuser","test","up"],"launchTargets":[],"customConfigurationProvider":{"workspaceBrowse":{"browsePath":[],"compilerArgs":[]},"fileIndex":[]}}

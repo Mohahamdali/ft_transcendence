@@ -1,6 +1,6 @@
 "use client";
 
-import { fetchUserProfile } from "@/lib/profile";
+import { avatarSrc, fetchUserProfile } from "@/lib/profile";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Friendship, Person } from "./types";
 
@@ -21,6 +21,8 @@ type FriendsValue = {
   getUser: (id: string) => Person | undefined;
   sentRequests: { person: Person; requestId: number }[];
   cancelRequest: (requestId: number) => Promise<void>;
+  dismissedIds: string[];
+  dismissSuggestion: (id: string) => void;
 };
 
 const FriendsContext = createContext<FriendsValue | null>(null);
@@ -50,6 +52,7 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
   const [friendships, setFriendships] = useState<Friendship[]>([]);
   const [incoming, setIncoming] = useState<Friendship[]>([]);
   const [sent, setSent] = useState<Friendship[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -77,23 +80,25 @@ const refresh = useCallback(async () => {
         api("sent-requests/"),
       ]);
 
-    const fallbackAvatar = (username: string) =>
-      `https://ui-avatars.com/api/?name=${encodeURIComponent(username)}&background=e7f3ff&color=0866ff`;
-
     setCurrentUser({
       id: String(me.id),
       name: me.username,
-      avatar: myProfile?.avatar || fallbackAvatar(me.username),
+      avatar: avatarSrc(myProfile?.avatar),
     });
 
     const usersWithProfiles = await Promise.all(
-      people.map(async (u: { id: number; username: string }) => {
+      people.map(async (u: { id: number; username: string; mutual_count?: number }) => {
         const profile = await fetchUserProfile(u.id).catch(() => null);
 
         return {
           id: String(u.id),
           name: u.username,
-          avatar: profile?.avatar || fallbackAvatar(u.username),
+          avatar: avatarSrc(profile?.avatar),
+          cover: avatarSrc(profile?.cover),
+          bio: profile?.bio ?? "",
+          location: profile?.location ?? "",
+          dateOfBirth: profile?.date_of_birth ?? null,
+          mutualCount: u.mutual_count ?? 0,
         };
       })
     );
@@ -116,6 +121,31 @@ const refresh = useCallback(async () => {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  useEffect(() => {
+    if (!currentUser) return;
+    try {
+      const saved = localStorage.getItem(`dismissed_suggestions_${currentUser.id}`);
+      if (saved) setDismissedIds(JSON.parse(saved));
+    } catch {
+      // ignore storage errors
+    }
+  }, [currentUser]);
+
+  const dismissSuggestion = useCallback((id: string) => {
+    setDismissedIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      if (currentUser) {
+        try {
+          localStorage.setItem(`dismissed_suggestions_${currentUser.id}`, JSON.stringify(next));
+        } catch {
+          // ignore storage errors
+        }
+      }
+      return next;
+    });
+  }, [currentUser]);
+
   const getUser = useCallback((id: string) => users.find((u) => u.id === id) ??
     (currentUser?.id === id ? currentUser : undefined), [users, currentUser]);
 
@@ -126,7 +156,7 @@ const refresh = useCallback(async () => {
   }, [friendships, currentUser, getUser]);
 
   const invitations = useMemo(() => incoming.map((r) => ({
-    person: getUser(String(r.sender)) ?? { id: String(r.sender), name: r.sender_username, avatar: "" },
+    person: getUser(String(r.sender)) ?? { id: String(r.sender), name: r.sender_username, avatar: null },
     requestId: r.id,
   })), [incoming, getUser]);
 
@@ -136,7 +166,7 @@ const refresh = useCallback(async () => {
     person: getUser(String(r.receiver)) ?? {
       id: String(r.receiver),
       name: r.receiver_username,
-      avatar: "",
+      avatar: null,
     },
     requestId: r.id,
   })),
@@ -162,6 +192,8 @@ const refresh = useCallback(async () => {
 
     cancelRequest: (id) =>
     runAction(() => post(`cancel-request/${id}/`, {})),
+    dismissedIds,
+    dismissSuggestion,
   };
   return <FriendsContext.Provider value={value}>{children}</FriendsContext.Provider>;
 }

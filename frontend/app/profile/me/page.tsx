@@ -1,21 +1,16 @@
 "use client";
 
-
-// PostgreSQL (get les donnes Profile et  User ) et apres 
-// Django Profile API (GET /api/profile/me/)
-// fetchMyProfile()  (frontend/lib/profile.ts)
-// My Profile Page (afficher liya les infos dyali ana)
-
-
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import {
-  fetchMyProfile,
-  type Profile,
-} from "@/lib/profile";
+import { useFriends } from "@/components/friends/FriendsProvider";
+import { ProfileView } from "@/components/profile/ProfileView";
+import { PageLoading } from "@/components/ui";
+import type { CurrentUser } from "@/lib/api";
+import { fetchMyProfile, type Profile } from "@/lib/profile";
 
 export default function MyProfilePage() {
+  const { currentUser, loading: friendsLoading } = useFriends();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -52,117 +47,32 @@ export default function MyProfilePage() {
     };
   }, []);
 
-  if (loading) {
-    return (
-      <main className="p-8 text-center text-gray-600">
-        Chargement de votre profil...
-      </main>
-    );
+  if (loading || friendsLoading) {
+    return <PageLoading label="Chargement de votre profil..." />;
   }
 
-  if (error) {
+  if (error || !profile) {
     return (
-      <main className="mx-auto max-w-3xl p-8">
-        <p className="rounded-lg bg-red-50 p-4 text-red-700">
-          {error}
+      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-8">
+        <p
+          role="alert"
+          className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200"
+        >
+          {error || "Profil introuvable."}
         </p>
         <Link
           href="/login"
-          className="mt-4 inline-block text-blue-600 underline"
+          className="inline-block text-sm font-semibold text-brand-600 hover:underline"
         >
           Se connecter
         </Link>
-      </main>
+      </div>
     );
   }
 
-  if (!profile) {
-    return <main className="p-8">Profil introuvable.</main>;
-  }
+  const feedUser: CurrentUser = currentUser
+    ? { id: Number(currentUser.id), username: currentUser.name }
+    : { id: profile.user_id, username: profile.username };
 
-  const birthDate = profile.date_of_birth
-    ? new Date(`${profile.date_of_birth}T00:00:00`).toLocaleDateString("fr-FR")
-    : "Non renseignée";
-
-  return (
-    <main className="mx-auto max-w-4xl p-4 text-gray-900 sm:p-8">
-
-      {/* Profile Header */}
-      <section className="rounded-xl bg-white p-6 shadow-sm">
-
-        <div className="flex flex-wrap items-center gap-5">
-
-          {profile.avatar ? (
-            <img
-              src={profile.avatar}
-              alt={`Photo de ${profile.username}`}
-              className="h-28 w-28 rounded-full border-4 border-white object-cover shadow"
-            />
-          ) : (
-            <div className="flex h-28 w-28 items-center justify-center rounded-full bg-blue-100 text-4xl font-bold text-blue-600">
-              {profile.username.charAt(0).toUpperCase()}
-            </div>
-          )}
-
-          <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-bold">
-              {profile.username}
-            </h1>
-
-            <p className="mt-1 text-sm text-gray-500">
-              Mon profil
-            </p>
-          </div>
-
-          <Link
-            href="/profile/edit"
-            className="rounded-lg bg-[#0866ff] px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
-          >
-            Modifier le profil
-          </Link>
-
-        </div>
-      </section>
-
-      {/* Profile Information */}
-      <section className="mt-5 rounded-xl bg-white p-6 shadow-sm">
-
-        <h2 className="mb-5 text-lg font-bold">
-          À propos
-        </h2>
-
-        <div className="space-y-5">
-
-          <div>
-            <h3 className="text-sm font-semibold text-gray-500">
-              Biographie
-            </h3>
-            <p className="mt-1 text-gray-800">
-              {profile.bio || "Aucune biographie renseignée."}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-sm font-semibold text-gray-500">
-              Localisation
-            </h3>
-            <p className="mt-1 text-gray-800">
-              {profile.location || "Non renseignée"}
-            </p>
-          </div>
-
-          <div>
-            <h3 className="text-sm font-semibold text-gray-500">
-              Date de naissance
-            </h3>
-            <p className="mt-1 text-gray-800">
-              {birthDate}
-            </p>
-          </div>
-
-        </div>
-      </section>
-
-    </main>
-  );
+  return <ProfileView profile={profile} feedUser={feedUser} />;
 }

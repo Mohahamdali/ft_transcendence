@@ -119,12 +119,62 @@ export function Notice({
   );
 }
 
-export function Avatar({ name, className = "h-10 w-10 text-base" }: { name: string; className?: string }) {
+export function Avatar({
+  name,
+  src,
+  className = "h-10 w-10 text-base",
+}: {
+  name: string;
+  src?: string | null;
+  className?: string;
+}) {
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt={name}
+        className={`shrink-0 rounded-full object-cover ring-4 ring-white ${className}`}
+      />
+    );
+  }
   return (
     <span
       className={`grid shrink-0 place-items-center rounded-full bg-brand-100 font-bold uppercase text-brand-600 ring-4 ring-white ${className}`}
     >
       {name.slice(0, 1)}
     </span>
+  );
+}
+
+/* Shared class names so every page uses the same Connecta look. */
+export const cardClass =
+  "rounded-2xl border border-slate-200 bg-white";
+
+export const primaryButtonClass =
+  "inline-flex items-center justify-center rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 focus:outline-none focus:ring-4 focus:ring-brand-500/30 disabled:cursor-not-allowed disabled:opacity-60";
+
+export const secondaryButtonClass =
+  "inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-brand-900 transition hover:border-brand-200 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60";
+
+export const inputClass =
+  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-brand-900 placeholder:text-slate-400 transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15 disabled:bg-brand-50 disabled:text-slate-500";
+
+export function PageLoading({ label }: { label: string }) {
+  return (
+    <div className="mx-auto flex min-h-72 w-full max-w-5xl items-center justify-center px-4">
+      <div className="flex items-center gap-3 rounded-2xl bg-white/80 px-5 py-4 text-sm font-medium text-slate-600 shadow-lg shadow-brand-900/5 ring-1 ring-brand-100">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
+        {label}
+      </div>
+    </div>
+  );
+}
+
+export function EmptyNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+      {children}
+    </p>
   );
 }

@@ -9,7 +9,7 @@
   --color-brand-600: #1f4fe0;
   --color-brand-700: #1a40bd;
   --color-brand-900: #141a5c;
-  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
@@ -18,4 +18,17 @@
 
 body {
   margin: 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button, input, textarea, select {
+  font: inherit;
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgb(124 108 242 / 35%);
+  outline-offset: 2px;
 }

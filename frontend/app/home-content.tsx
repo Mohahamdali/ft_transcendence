@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRightIcon, HeartIcon, ImageIcon, UsersIcon } from "@/components/icons";
@@ -7,6 +8,13 @@ import { LogoMark } from "@/components/logo";
 import { LogoutButton } from "@/components/nav";
 import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
+import { PostsFeed } from "@/components/posts-feed";
+import {
+  PROFILE_CHANGED_EVENT,
+  avatarSrc,
+  fetchMyProfile,
+  type Profile,
+} from "@/lib/profile";
 
 const features = [
   {
@@ -28,6 +36,32 @@ const features = [
 
 export default function HomeContent() {
   const { user, loading } = useCurrentUser();
+  const [profile, setProfile] = useState<Profile | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setProfile(null);
+      return;
+    }
+
+    let active = true;
+    const loadProfile = () => {
+      fetchMyProfile()
+        .then((data) => {
+          if (active) setProfile(data);
+        })
+        .catch(() => {
+          if (active) setProfile(null);
+        });
+    };
+
+    loadProfile();
+    window.addEventListener(PROFILE_CHANGED_EVENT, loadProfile);
+    return () => {
+      active = false;
+      window.removeEventListener(PROFILE_CHANGED_EVENT, loadProfile);
+    };
+  }, [user?.id]);
 
   if (loading) {
     return (
@@ -37,31 +71,52 @@ export default function HomeContent() {
     );
   }
 
-  if (user) {
-    return (
+if (user) {
+  const coverUrl = avatarSrc(profile?.cover);
+  const avatarUrl = avatarSrc(profile?.avatar);
+
+  return (
+    <div className="space-y-8">
       <section className="mx-auto w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-xl shadow-brand-900/10 ring-1 ring-brand-100">
         <div className="relative h-40 sm:h-48">
-          <Image
-            src="/connecta-hero.jpg"
-            alt=""
-            fill
-            sizes="(min-width: 640px) 576px, 100vw"
-            className="object-cover"
-            priority
-          />
+          {coverUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={coverUrl}
+              alt=""
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <Image
+              src="/connecta-hero.jpg"
+              alt=""
+              fill
+              sizes="(min-width: 640px) 576px, 100vw"
+              className="object-cover"
+              priority
+            />
+          )}
         </div>
+
         <div className="-mt-12 flex flex-col items-center px-8 pb-10 text-center">
-          <Avatar name={user.username} className="relative h-24 w-24 text-4xl" />
+          <Avatar name={user.username} src={avatarUrl} className="relative h-24 w-24 text-4xl" />
+
           <h1 className="mt-4 text-2xl font-bold">{user.username}</h1>
+
           <p className="text-sm text-slate-500">@{user.username}</p>
+
           <p className="mt-5 max-w-sm text-slate-600">
-            Welcome to Connecta. Your feed is empty for now. Posts and friends are coming soon.
+            Welcome to Connecta. Share what's on your mind!
           </p>
+
           <LogoutButton className="mt-8" />
         </div>
       </section>
-    );
-  }
+
+      <PostsFeed user={user} />
+    </div>
+  );
+} // modify by maen-naj
 
   return (
     <div className="space-y-20">
