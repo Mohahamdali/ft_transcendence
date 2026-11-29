@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import FriendCard from "@/components/friends/FriendCard";
 import { useFriends } from "@/components/friends/FriendsProvider";
 import type { Person } from "@/components/friends/types";
 import { EmptyNote, PageLoading, primaryButtonClass } from "@/components/ui";
 
 type Item = { person: Person; requestId?: number };
+
+const PAGE_SIZE = 4;
 
 function Section({
   id,
@@ -26,17 +28,27 @@ function Section({
   mode: "invitation" | "suggestion" | "friend" | "sent";
   items: Item[];
 }) {
-  const rowRef = useRef<HTMLDivElement | null>(null);
+  const [pageIndex, setPageIndex] = useState(0);
+
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const safePage = pageIndex >= totalPages ? 0 : pageIndex;
+
+  const pages = useMemo(() => {
+    const result: Item[][] = [];
+    for (let i = 0; i < items.length; i += PAGE_SIZE) {
+      result.push(items.slice(i, i + PAGE_SIZE));
+    }
+    return result;
+  }, [items]);
 
   const handleNext = () => {
-    const el = rowRef.current;
-    if (!el) return;
-    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 8;
-    if (atEnd) {
-      el.scrollTo({ left: 0, behavior: "smooth" });
-    } else {
-      el.scrollBy({ left: Math.max(el.clientWidth * 0.8, 240), behavior: "smooth" });
-    }
+    if (totalPages <= 1) return;
+    setPageIndex((prev) => (prev + 1 >= totalPages ? 0 : prev + 1));
+  };
+
+  const handlePrev = () => {
+    if (totalPages <= 1) return;
+    setPageIndex((prev) => (prev - 1 < 0 ? totalPages - 1 : prev - 1));
   };
 
   return (
@@ -59,31 +71,58 @@ function Section({
       </div>
 
       {items.length ? (
-        <div className="relative">
-          <div
-            ref={rowRef}
-            className="flex gap-4 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {items.map((item) => (
-              <div
-                key={`${mode}-${item.requestId ?? item.person.id}`}
-                className="w-[calc(50%-0.5rem)] shrink-0 sm:w-[calc(33.333%-0.667rem)] lg:w-[calc(25%-0.75rem)] xl:w-[calc(20%-0.8rem)]"
+        <div className="flex items-center gap-3">
+          {items.length > PAGE_SIZE && (
+            <button
+              type="button"
+              onClick={handlePrev}
+              aria-label={`Voir précédents dans ${typeof title === "string" ? title : id}`}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-brand-900 shadow-sm transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                className="h-5 w-5"
+                aria-hidden="true"
               >
-                <FriendCard
-                  person={item.person}
-                  mode={mode}
-                  requestId={item.requestId}
+                <path
+                  fillRule="evenodd"
+                  d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z"
+                  clipRule="evenodd"
                 />
-              </div>
-            ))}
+              </svg>
+            </button>
+          )}
+          <div className="flex-1 overflow-hidden">
+            <div
+              className="flex transition-transform duration-700 ease-in-out"
+              style={{ transform: `translateX(-${safePage * 100}%)` }}
+            >
+              {pages.map((pageItems, idx) => (
+                <div
+                  key={idx}
+                  className="grid w-full shrink-0 grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"
+                >
+                  {pageItems.map((item) => (
+                    <FriendCard
+                      key={`${mode}-${item.requestId ?? item.person.id}`}
+                      person={item.person}
+                      mode={mode}
+                      requestId={item.requestId}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
 
-          {items.length > 1 && (
+          {items.length > PAGE_SIZE && (
             <button
               type="button"
               onClick={handleNext}
               aria-label={`Voir plus dans ${typeof title === "string" ? title : id}`}
-              className="absolute right-1 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-brand-900 shadow-md backdrop-blur transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-brand-900 shadow-sm transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"

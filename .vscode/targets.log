@@ -6,7 +6,7 @@ make all --print-data-base --no-builtin-variables --no-builtin-rules --question
 # This is free software: you are free to change and redistribute it.
 # There is NO WARRANTY, to the extent permitted by law.
 
-# Make data base, printed on Sun Nov 29 11:54:31 2026
+# Make data base, printed on Sun Nov 29 17:13:52 2026
 
 # Variables
 
@@ -29,7 +29,7 @@ VSCODE_CRASH_REPORTER_PROCESS_TYPE = extensionHost
 # environment
 VSCODE_CWD = /goinfre/wikhamli/wiam_b
 # environment
-TERMINATOR_UUID = urn:uuid:90fc8e96-aa07-4214-ae6d-60f11cf9fcca
+TERMINATOR_UUID = urn:uuid:069ed25e-1b46-4380-8926-f49b65869f04
 # environment
 LIBVIRT_DEFAULT_URI = qemu:///system
 # environment
@@ -60,7 +60,6 @@ LSCOLORS = Gxfxcxdxbxegedabagacad
 XDG_DATA_DIRS = /app/share:/usr/share:/usr/share/runtime/share:/run/host/user-share:/run/host/share
 # environment
 OLDPWD = /home/wikhamli
- 
 # automatic
 ^D = $(patsubst %/,%,$(dir $^))
 # automatic
@@ -70,7 +69,7 @@ COMPOSE = docker compose
 # environment
 VSCODE_CODE_CACHE_PATH = /home/wikhamli/.var/app/com.visualstudio.code/config/Code/CachedData/04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1
 # environment
-XDG_SESSION_PATH = /org/freedesktop/DisplayManager/Session34
+XDG_SESSION_PATH = /org/freedesktop/DisplayManager/Session36
 # environment
 LANG = C
 # environment
@@ -118,7 +117,7 @@ ZSH = /home/wikhamli/.oh-my-zsh
 # environment
 VSCODE_PID = 22
 # environment
-KRB5CCNAME = FILE:/tmp/krb5cc_104172_JefUPs
+KRB5CCNAME = FILE:/tmp/krb5cc_104172_gaN6eq
 # environment
 XDG_SESSION_TYPE = x11
 # automatic
@@ -130,7 +129,7 @@ AT_SPI_BUS_ADDRESS = unix:path=/run/flatpak/at-spi-bus
 # environment
 XDG_DATA_HOME = /home/wikhamli/.var/app/com.visualstudio.code/data
 # environment
-SESSION_MANAGER = local/e3r2p2.1337.ma:@/tmp/.ICE-unix/1471374,unix/e3r2p2.1337.ma:/tmp/.ICE-unix/1471374
+SESSION_MANAGER = local/e3r2p2.1337.ma:@/tmp/.ICE-unix/1697533,unix/e3r2p2.1337.ma:/tmp/.ICE-unix/1697533
 # automatic
 *F = $(notdir $*)
 # environment
@@ -173,6 +172,7 @@ MAKELEVEL := 0
 MAKE = $(MAKE_COMMAND)
 # environment
 PATH = /app/bin:/app/bin:/app/bin:/usr/bin:/home/wikhamli/.var/app/com.visualstudio.code/data/node_modules/bin
+ 
 # environment
 XCURSOR_PATH = /run/host/user-share/icons:/run/host/share/icons
 # default
@@ -188,7 +188,7 @@ PYENV_VIRTUALENV_INIT = 1
 # environment
 XDG_CONFIG_HOME = /home/wikhamli/.var/app/com.visualstudio.code/config
 # environment
-INVOCATION_ID = b7cde15a91974c9696f3fa2a439104b5
+INVOCATION_ID = 860aa6a35d1b4f3ba36e1bdb1c1b3ce5
 # environment
 OLLAMA_MODELS = /opt/ollama
 # environment
@@ -224,7 +224,7 @@ GIO_LAUNCHED_DESKTOP_FILE = /usr/share/applications/terminator.desktop
 # makefile (from 'Makefile', line 2)
 .DEFAULT_GOAL := all
 # environment
-SYSTEMD_EXEC_PID = 1471397
+SYSTEMD_EXEC_PID = 1697558
 # environment
 NPM_CONFIG_GLOBALCONFIG = /app/etc/npmrc
 # environment
@@ -236,9 +236,9 @@ DISPLAY = :99.0
 # default
 MAKE_VERSION := 4.4.1
 # environment
-MANAGERPID = 1470676
+MANAGERPID = 1696854
 # environment
-GIO_LAUNCHED_DESKTOP_FILE_PID = 1472265
+GIO_LAUNCHED_DESKTOP_FILE_PID = 1698325
 # environment
 PAGER = less
 # environment
@@ -248,14 +248,13 @@ XDG_RUNTIME_DIR = /run/user/104172
 # environment
 GPG_AGENT_INFO = /run/user/104172/gnupg/S.gpg-agent:0:1
 # environment
- 
 COLORTERM = truecolor
 # environment
 PULSE_CLIENTCONFIG = /run/flatpak/pulse/config
 # environment
 FC_FONTATIONS = 1
 # environment
-JOURNAL_STREAM = 12:7982900
+JOURNAL_STREAM = 12:8993681
 # environment
 XDG_SESSION_CLASS = user
 # environment
@@ -351,6 +350,7 @@ superuser: docker-check
 Makefile:
 #  Implicit rule search has been done.
 #  File is secondary (prerequisite of .SECONDARY).
+ 
 #  Last modified 2026-11-28 12:34:25
 #  File has been updated.
 #  Successfully updated.
@@ -370,7 +370,6 @@ up: init docker-check
 #  File has been updated.
 #  Needs to be updated (-q is set).
 # variable set hash-table stats:
- 
 # Load=0/32=0%, Rehash=0, Collisions=0/3=0%
 #  recipe to execute (from 'Makefile', line 43):
 	$(COMPOSE) up --build -d
@@ -483,7 +482,6 @@ manage: docker-check
 #  File has not been updated.
 #  recipe to execute (from 'Makefile', line 92):
 	$(DJANGO) $(ARGS)
- 
 
 help:
 #  Phony target (prerequisite of .PHONY).
@@ -500,6 +498,7 @@ build: init docker-check
 #  File has not been updated.
 #  recipe to execute (from 'Makefile', line 47):
 	$(COMPOSE) build $(SERVICE)
+ 
 
 restart: docker-check
 #  Phony target (prerequisite of .PHONY).
@@ -576,7 +575,6 @@ down: docker-check
 #  File has not been updated.
 #  recipe to execute (from 'Makefile', line 50):
 	$(COMPOSE) down
- 
 
 # files hash-table stats:
 # Load=27/1024=3%, Rehash=0, Collisions=3/105=3%
@@ -592,6 +590,6 @@ down: docker-check
 # strcache performance: lookups = 117 / hit rate = 61%
 # hash-table stats:
 # Load=45/8192=1%, Rehash=0, Collisions=0/117=0%
-# Finished Make data base on Sun Nov 29 11:54:31 2026
+# Finished Make data base on Sun Nov 29 17:13:52 2026
 
  

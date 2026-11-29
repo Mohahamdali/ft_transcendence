@@ -87,7 +87,7 @@ const refresh = useCallback(async () => {
     });
 
     const usersWithProfiles = await Promise.all(
-      people.map(async (u: { id: number; username: string; mutual_count?: number }) => {
+      people.map(async (u: { id: number; username: string; mutual_count?: number; mutual_friends?: { id: number; username: string }[] }) => {
         const profile = await fetchUserProfile(u.id).catch(() => null);
 
         return {
@@ -99,6 +99,10 @@ const refresh = useCallback(async () => {
           location: profile?.location ?? "",
           dateOfBirth: profile?.date_of_birth ?? null,
           mutualCount: u.mutual_count ?? 0,
+          mutualFriends: (u.mutual_friends ?? []).map((m) => ({
+            id: String(m.id),
+            name: m.username,
+          })),
         };
       })
     );

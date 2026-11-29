@@ -1,3 +1,8 @@
+export type MutualFriend = {
+  id: string;
+  name: string;
+};
+
 export type Person = {
   id: string;
   name: string;
@@ -7,6 +12,7 @@ export type Person = {
   location?: string;
   dateOfBirth?: string | null;
   mutualCount?: number;
+  mutualFriends?: MutualFriend[];
 };
 export type Friendship = {
   id: number; sender: number; sender_username: string;

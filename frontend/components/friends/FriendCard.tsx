@@ -29,7 +29,6 @@ export default function FriendCard({
   } = useFriends();
 
   const sent = sentIds.includes(person.id);
-  const mutualCount = person.mutualCount ?? 0;
 
   return (
     <article className="group relative flex h-full flex-col items-center rounded-2xl border border-slate-200 bg-white p-5 text-center transition hover:z-20 hover:border-brand-200 hover:shadow-md">
@@ -43,50 +42,6 @@ export default function FriendCard({
       >
         {person.name}
       </Link>
-
-      <p className="mt-1 text-xs text-slate-500">
-        {mutualCount} {mutualCount === 1 ? "ami en commun" : "amis en commun"}
-      </p>
-
-      {/* Hover Profile Summary */}
-      <div
-        role="tooltip"
-        className="pointer-events-none invisible absolute left-1/2 top-full z-30 mt-2 w-64 -translate-x-1/2 overflow-hidden rounded-2xl border border-slate-200 bg-white text-left opacity-0 shadow-xl transition-all duration-200 group-hover:visible group-hover:opacity-100"
-      >
-        <div className="relative h-20 w-full bg-gradient-to-r from-brand-500 via-brand-400 to-brand-300">
-          {person.cover && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={person.cover}
-              alt={`Couverture de ${person.name}`}
-              className="h-full w-full object-cover"
-            />
-          )}
-        </div>
-        <div className="px-4 pb-4">
-          <div className="-mt-7 mb-2 flex items-end justify-between">
-            <Avatar
-              name={person.name}
-              src={person.avatar}
-              className="h-14 w-14 text-xl ring-2 ring-white"
-            />
-          </div>
-          <p className="truncate text-sm font-bold text-brand-900">{person.name}</p>
-          <p className="text-xs text-slate-500">
-            {mutualCount} {mutualCount === 1 ? "ami en commun" : "amis en commun"}
-          </p>
-          {person.location && (
-            <p className="mt-1.5 truncate text-xs text-slate-600">
-              📍 {person.location}
-            </p>
-          )}
-          {person.bio ? (
-            <p className="mt-1.5 line-clamp-2 text-xs text-slate-600">{person.bio}</p>
-          ) : (
-            <p className="mt-1.5 text-xs italic text-slate-400">Aucune bio renseignée</p>
-          )}
-        </div>
-      </div>
 
       <div className="mt-4 w-full space-y-2">
         {mode === "invitation" && (
