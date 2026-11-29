@@ -1,13 +1,7 @@
-
 import os
-from pathlib import Path
-
-BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 DEBUG = os.environ.get('DJANGO_DEBUG', 'false').lower() == 'true'
-
-
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost').split(',')
@@ -16,7 +10,7 @@ ALLOWED_HOSTS = [
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
-        'DJANGO_CSRF_TRUSTED_ORIGINS', 'https://localhost:8443'
+        'DJANGO_CSRF_TRUSTED_ORIGINS', 'https://localhost'
     ).split(',')
     if origin.strip()
 ]
@@ -36,6 +30,8 @@ INSTALLED_APPS = [
     'channels',
     'apps.core',
     'apps.users.apps.UsersConfig',
+    'apps.posts.apps.PostsConfig',
+    'apps.chat.apps.ChatConfig',
     'apps.friends.apps.FriendsConfig',
     'apps.profiles.apps.ProfilesConfig',
 ]
@@ -75,7 +71,6 @@ TEMPLATES = [
         },
     },
 ]
-WSGI_APPLICATION = 'config.wsgi.application'
 ASGI_APPLICATION = 'config.asgi.application'
 
 DATABASES = {
@@ -111,5 +106,5 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = 'static/'
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = os.environ.get('DJANGO_MEDIA_ROOT', '/var/lib/transcendence/media')
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
