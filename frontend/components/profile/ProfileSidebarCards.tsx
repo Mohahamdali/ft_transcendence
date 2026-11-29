@@ -101,9 +101,7 @@ export function ProfileFriendsCard({
   const [showAllModal, setShowAllModal] = useState(false);
   const previewFriends = friends.slice(0, 9);
 
-  const subtitle = isMe
-    ? `${friendsCount} ${friendsCount === 1 ? "friend" : "friends"}`
-    : `${friendsCount} ${friendsCount === 1 ? "friend" : "friends"} · ${mutualCount} mutual`;
+  const subtitle = `${friendsCount} ${friendsCount === 1 ? "friend" : "friends"}`;
 
   return (
     <>
@@ -175,10 +173,6 @@ export function ProfileFriendsCard({
                   <p className="mt-1.5 truncate text-xs font-semibold text-[#202b40] transition group-hover:text-[#3457c5]">
                     {friend.username}
                   </p>
-                  <p className="truncate text-[11px] text-[#8791a2]">
-                    {friend.mutual_count} mutual{" "}
-                    {friend.mutual_count === 1 ? "friend" : "friends"}
-                  </p>
                 </Link>
               );
             })}
@@ -245,10 +239,6 @@ export function ProfileFriendsCard({
                         </div>
                         <p className="mt-1.5 truncate text-xs font-semibold text-[#202b40] group-hover:text-[#3457c5]">
                           {friend.username}
-                        </p>
-                        <p className="truncate text-[11px] text-[#8791a2]">
-                          {friend.mutual_count} mutual{" "}
-                          {friend.mutual_count === 1 ? "friend" : "friends"}
                         </p>
                       </Link>
                     );

@@ -32,16 +32,32 @@ def get_users(request):
         if receiver_id in friends_by_id:
             friends_by_id[receiver_id].add(sender_id)
 
-    return Response(
-        [
+    all_mutual_ids = set()
+    for uid in user_ids:
+        all_mutual_ids |= (my_friend_ids & friends_by_id.get(uid, set()))
+    username_by_id = dict(
+        User.objects.filter(pk__in=all_mutual_ids).values_list("id", "username")
+    )
+
+    results = []
+    for user in users:
+        mutual_ids = sorted(
+            my_friend_ids & friends_by_id.get(user.pk, set()),
+            key=lambda uid: username_by_id.get(uid, "").lower(),
+        )
+        results.append(
             {
                 "id": user.pk,
                 "username": user.username,
-                "mutual_count": len(my_friend_ids & friends_by_id.get(user.pk, set())),
+                "mutual_count": len(mutual_ids),
+                "mutual_friends": [
+                    {"id": uid, "username": username_by_id.get(uid, "")}
+                    for uid in mutual_ids
+                ],
             }
-            for user in users
-        ]
-    )
+        )
+
+    return Response(results)
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
