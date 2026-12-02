@@ -45,6 +45,13 @@ REST_FRAMEWORK = {
     ],
 }
 
+FT_CLIENT_ID = os.environ.get("FT_CLIENT_ID", "")
+FT_CLIENT_SECRET = os.environ.get("FT_CLIENT_SECRET", "")
+FT_REDIRECT_URI = os.environ.get("FT_REDIRECT_URI", "")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://localhost:8443")
+
+SESSION_COOKIE_SAMESITE = "Lax"
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',

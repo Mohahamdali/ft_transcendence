@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { LockIcon, MailIcon, UserIcon } from "@/components/icons";
-import { AuthCard, Field, Notice, SubmitButton } from "@/components/ui";
+import { AuthCard, AuthDivider, Field, FortyTwoButton, Notice, SubmitButton } from "@/components/ui";
 import { apiPost, errorText } from "@/lib/api";
 
 type Feedback = { type: "success" | "error"; message: string } | null;
@@ -144,6 +144,8 @@ export default function RegisterForm() {
           Sign up
         </SubmitButton>
       </form>
+      <AuthDivider />
+      <FortyTwoButton label="Sign up with 42" disabled={isSubmitting} />
     </AuthCard>
   );
 }

@@ -4,8 +4,10 @@ from django.contrib.auth.models import AbstractUser
 # Create your models here.
 class User(AbstractUser):
     email = models.EmailField(unique=True)
+    email_verified = models.BooleanField(default=False)
     bio = models.TextField(max_length=250, blank=True)
     is_online = models.BooleanField(default=False)
     last_seen = models.DateTimeField(null=True,blank=True)
+    intra_id = models.IntegerField(unique=True, null=True, blank=True)
     def __str__(self):
         return self.username

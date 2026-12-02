@@ -23,7 +23,6 @@ def register(request):
             {"error": "Expected a JSON object"},
             status=400
         )
-
     username = data.get("username")
     password = data.get("password")
     email = data.get("email")

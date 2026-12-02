@@ -123,6 +123,17 @@ if (user) {
         </div>
       </section>
 
+      <section className="flex justify-center">
+        <Image
+          src="/connecta-community.jpg"
+          alt="Friends sharing posts and chatting on Connecta"
+          width={1536}
+          height={1024}
+          sizes="(min-width: 1024px) 896px, 100vw"
+          className="h-auto w-full max-w-4xl"
+        />
+      </section>
+
       <section id="about" className="scroll-mt-8">
         <h2 className="text-center text-3xl font-bold">More than a social network</h2>
         <p className="mx-auto mt-3 max-w-xl text-center text-slate-500">
