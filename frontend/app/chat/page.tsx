@@ -10,6 +10,7 @@ type Contact = {
   id: number;
   username: string;
   is_online: boolean;
+  last_seen?: string | null;
   room_name: string;
   last_message: {
     content: string;
@@ -27,6 +28,19 @@ type ChatMsg = {
   created_at?: string;
   read_at?: string | null;
 };
+
+function formatLastSeen(lastSeen?: string | null): string {
+  if (!lastSeen) return "Offline";
+  const diffMs = Date.now() - new Date(lastSeen).getTime();
+  if (Number.isNaN(diffMs) || diffMs < 0) return "Offline";
+  const minutes = Math.floor(diffMs / 60000);
+  if (minutes < 1) return "Offline · à l'instant";
+  if (minutes < 60) return `Offline · il y a ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Offline · il y a ${hours} h`;
+  const days = Math.floor(hours / 24);
+  return `Offline · il y a ${days} j`;
+}
 
 export default function ChatPage() {
   const { user, loading } = useCurrentUser();
@@ -415,13 +429,10 @@ export default function ChatPage() {
                         : activeContact.blocked_me
                           ? "Cet utilisateur vous a bloqué"
                           : activeContact.is_online ? (
-                        <span className="text-emerald-600 font-medium">Actif(ve) maintenant</span>
+                        <span className="text-emerald-600 font-medium">Online</span>
                       ) : (
-                        "Hors ligne"
+                        formatLastSeen(activeContact.last_seen)
                       )}
-                      {!activeContact.blocked_by_me &&
-                        !activeContact.blocked_me &&
-                        (connected ? " · Connecté" : " · Connexion...")}
                     </p>
                   </div>
                 </div>
