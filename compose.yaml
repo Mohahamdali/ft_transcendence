@@ -40,6 +40,10 @@ services:
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
+      FT_CLIENT_ID: ${FT_CLIENT_ID}
+      FT_CLIENT_SECRET: ${FT_CLIENT_SECRET}
+      FT_REDIRECT_URI: ${FT_REDIRECT_URI}
+      FRONTEND_URL: ${FRONTEND_URL:-https://localhost:8443}
     volumes:
       - media_data:/var/lib/transcendence/media
     depends_on:

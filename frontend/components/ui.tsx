@@ -147,6 +147,7 @@ export function Avatar({
   );
 }
 
+<<<<<<< HEAD
 /* Shared class names so every page uses the same Connecta look. */
 export const cardClass =
   "rounded-2xl border border-slate-200 bg-white";
@@ -167,14 +168,52 @@ export function PageLoading({ label }: { label: string }) {
         <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
         {label}
       </div>
+=======
+export const FT_LOGIN_URL = "/api/users/auth/42/login/";
+
+export function AuthDivider() {
+  return (
+    <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wide text-slate-400">
+      <span className="h-px flex-1 bg-slate-200" />
+      or
+      <span className="h-px flex-1 bg-slate-200" />
+>>>>>>> 6df92a9 (feat(users): email login, email verification, password reset emails and 42 OAuth)
     </div>
   );
 }
 
+<<<<<<< HEAD
 export function EmptyNote({ children }: { children: ReactNode }) {
   return (
     <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
       {children}
     </p>
+=======
+export function FortyTwoButton({ label = "Continue with 42", disabled = false }: { label?: string; disabled?: boolean }) {
+  const [redirecting, setRedirecting] = useState(false);
+  const inactive = disabled || redirecting;
+
+  return (
+    <a
+      href={FT_LOGIN_URL}
+      onClick={(event) => {
+        if (inactive) {
+          event.preventDefault();
+          return;
+        }
+        setRedirecting(true);
+      }}
+      aria-disabled={inactive}
+      className={`flex w-full items-center justify-center gap-3 rounded-xl border border-slate-900 bg-slate-900 px-4 py-3.5 font-semibold text-white transition hover:bg-black focus:outline-none focus:ring-4 focus:ring-slate-400/40 ${
+        inactive ? "pointer-events-none opacity-70" : ""
+      }`}
+    >
+      <svg viewBox="0 0 57 40" className="h-4 w-auto" fill="currentColor" aria-hidden>
+        <path d="M0 23.53h21.08V31.6h10.55V15.47H10.55L31.63 0H21.08L0 15.47z" />
+        <path d="M35.15 7.97 42.98 0h-7.83zM42.98 7.97 35.15 15.47v8.06h7.83v-8.06l7.83-7.5V0h-7.83zM50.81 15.47l-7.83 8.06h7.83z" />
+      </svg>
+      {redirecting ? "Redirecting to 42..." : label}
+    </a>
+>>>>>>> 6df92a9 (feat(users): email login, email verification, password reset emails and 42 OAuth)
   );
 }
