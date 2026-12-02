@@ -1,7 +1,9 @@
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import authenticate, get_user_model, login
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+
+User = get_user_model()
 
 
 @api_view(["POST"])
@@ -11,16 +13,20 @@ def login_view(request):
     if not isinstance(data, dict):
         return Response({"error": "Expected a JSON object"}, status=400)
 
-    username = data.get("username")
+    email = data.get("email")
     password = data.get("password")
 
     if (
-        not isinstance(username, str) or not username.strip()
+        not isinstance(email, str) or not email.strip()
         or not isinstance(password, str) or not password
     ):
         return Response({"error": "Invalid input"}, status=400)
 
-    user = authenticate(request, username=username.strip(), password=password)
+    email = email.strip().lower()
+    found = User.objects.filter(email=email).first()
+    login_name = found.username if found else email
+
+    user = authenticate(request, username=login_name, password=password)
     if user is None:
         return Response({"error": "Invalid credentials"}, status=401)
 

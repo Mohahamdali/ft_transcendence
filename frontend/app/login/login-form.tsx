@@ -3,18 +3,24 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { LockIcon, UserIcon } from "@/components/icons";
-import { AuthCard, Field, Notice, SubmitButton } from "@/components/ui";
+import { LockIcon, MailIcon } from "@/components/icons";
+import { AuthCard, AuthDivider, Field, FortyTwoButton, Notice, SubmitButton } from "@/components/ui";
 import { apiPost, notifyAuthChanged } from "@/lib/api";
 
 type Feedback = { type: "success" | "error"; message: string } | null;
 
 export default function LoginForm() {
   const router = useRouter();
-  const justRegistered = useSearchParams().get("registered") === "1";
+  const searchParams = useSearchParams();
+  const justRegistered = searchParams.get("registered") === "1";
+  const oauthFailed = searchParams.get("error") === "oauth";
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(
-    justRegistered ? { type: "success", message: "Your account is ready. Log in to continue." } : null,
+    oauthFailed
+      ? { type: "error", message: "42 sign-in failed. Please try again." }
+      : justRegistered
+        ? { type: "success", message: "Your account is ready. Log in to continue." }
+        : null,
   );
   const requestPending = useRef(false);
 
@@ -30,7 +36,7 @@ export default function LoginForm() {
 
     try {
       const { status } = await apiPost("/api/users/login/", {
-        username: fields.get("username"),
+        email: fields.get("email"),
         password: fields.get("password"),
       });
 
@@ -41,8 +47,8 @@ export default function LoginForm() {
       }
 
       let message = "Login failed. Please try again.";
-      if (status === 401) message = "Wrong username or password.";
-      else if (status === 400) message = "Please fill in your username and password.";
+      if (status === 401) message = "Wrong email or password.";
+      else if (status === 400) message = "Please fill in your email and password.";
       else if (status === 403) message = "Security check failed. Please refresh the page and try again.";
 
       setFeedback({ type: "error", message });
@@ -78,12 +84,12 @@ export default function LoginForm() {
         className="space-y-5"
       >
         <Field
-          id="login-username"
-          label="Username"
-          icon={<UserIcon />}
-          name="username"
-          type="text"
-          autoComplete="username"
+          id="login-email"
+          label="Email"
+          icon={<MailIcon />}
+          name="email"
+          type="email"
+          autoComplete="email"
           required
           disabled={isSubmitting}
         />
@@ -102,6 +108,8 @@ export default function LoginForm() {
           Log in
         </SubmitButton>
       </form>
+      <AuthDivider />
+      <FortyTwoButton disabled={isSubmitting} />
     </AuthCard>
   );
 }
