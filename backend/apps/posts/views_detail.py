@@ -16,19 +16,22 @@ def post_detail(request, pk):
     post = get_object_or_404(Post, pk=pk)
 
     if request.method == "GET":
-        serializer = PostSerializer(post)
-        return Response(serializer.data)
+        return Response(
+            PostSerializer(post, context={"request": request}).data
+        )
 
     check_owner(request, post)
 
     if request.method == "PATCH":
-        serializer = PostSerializer(post, data=request.data, partial=True)
-
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data)
-
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer = PostSerializer(
+            post,
+            data=request.data,
+            partial=True,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
     post.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)

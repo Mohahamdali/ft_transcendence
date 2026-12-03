@@ -11,7 +11,7 @@ from rest_framework.response import Response
 #find
 #handle
 # answer
-User =get_user_model()
+User = get_user_model()
 
 @api_view(["POST"])
 @permission_classes ([AllowAny])

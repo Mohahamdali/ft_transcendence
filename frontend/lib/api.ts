@@ -56,6 +56,61 @@ export async function apiPost<T = Record<string, unknown>>(
   }
 }
 
+export async function apiPostMultipart<T = Record<string, unknown>>(
+  path: string,
+  body: FormData,
+  onUploadProgress?: (progress: number) => void,
+): Promise<ApiResult<T>> {
+  const csrfController = new AbortController();
+  const csrfTimeout = window.setTimeout(() => csrfController.abort(), 15000);
+  let csrfToken: string;
+  try {
+    csrfToken = await getCsrfToken(csrfController.signal);
+  } finally {
+    window.clearTimeout(csrfTimeout);
+  }
+
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", path);
+    request.withCredentials = true;
+    request.timeout = 120000;
+    request.setRequestHeader("X-CSRFToken", csrfToken);
+
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable && onUploadProgress) {
+        onUploadProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    });
+
+    request.addEventListener("load", () => {
+      let data: T | null = null;
+      try {
+        data = JSON.parse(request.responseText) as T;
+      } catch {
+        data = null;
+      }
+      resolve({
+        ok: request.status >= 200 && request.status < 300,
+        status: request.status,
+        data,
+      });
+    });
+
+    request.addEventListener("error", () => {
+      reject(new Error("Network error while uploading attachments."));
+    });
+    request.addEventListener("timeout", () => {
+      reject(new Error("Upload timed out. Please try again."));
+    });
+    request.addEventListener("abort", () => {
+      reject(new Error("Upload was cancelled."));
+    });
+
+    request.send(body);
+  });
+}
+
 export async function fetchCurrentUser(): Promise<CurrentUser | null> {
   try {
     const response = await fetch("/api/users/me/", {
@@ -84,7 +139,7 @@ export function errorText(data: unknown): string | null {
   }
   return null;
 }
-/// added by maen-naj
+/// added by maen-naj for deleting
 
 export async function apiDelete(
   path: string,
@@ -106,6 +161,38 @@ export async function apiDelete(
     });
 
     const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+
+    return { ok: response.ok, status: response.status, data };
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+// added by maen-naj for updating hehe 
+
+export async function apiPatch<T = Record<string, unknown>>(
+  path: string,
+  body: unknown,
+): Promise<ApiResult<T>> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const csrfToken = await getCsrfToken(controller.signal);
+
+    const response = await fetch(path, {
+      method: "PATCH",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    const data = (await response.json().catch(() => null)) as T | null;
 
     return { ok: response.ok, status: response.status, data };
   } finally {

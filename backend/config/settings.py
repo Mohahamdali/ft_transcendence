@@ -10,7 +10,7 @@ ALLOWED_HOSTS = [
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
-        'DJANGO_CSRF_TRUSTED_ORIGINS', 'https://localhost:8443'
+        'DJANGO_CSRF_TRUSTED_ORIGINS', 'https://localhost'
     ).split(',')
     if origin.strip()
 ]
@@ -32,6 +32,8 @@ INSTALLED_APPS = [
     'apps.users.apps.UsersConfig',
     'apps.posts.apps.PostsConfig',
     'apps.chat.apps.ChatConfig',
+    'apps.friends.apps.FriendsConfig',
+    'apps.profiles.apps.ProfilesConfig',
 ]
 
 REST_FRAMEWORK = {
@@ -42,6 +44,13 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
 }
+
+FT_CLIENT_ID = os.environ.get("FT_CLIENT_ID", "")
+FT_CLIENT_SECRET = os.environ.get("FT_CLIENT_SECRET", "")
+FT_REDIRECT_URI = os.environ.get("FT_REDIRECT_URI", "")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://localhost:8443")
+
+SESSION_COOKIE_SAMESITE = "Lax"
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -103,4 +112,6 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = 'static/'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.environ.get('DJANGO_MEDIA_ROOT', '/var/lib/transcendence/media')
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
