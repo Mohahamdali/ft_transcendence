@@ -147,7 +147,6 @@ export function Avatar({
   );
 }
 
-<<<<<<< HEAD
 /* Shared class names so every page uses the same Connecta look. */
 export const cardClass =
   "rounded-2xl border border-slate-200 bg-white";
@@ -168,7 +167,18 @@ export function PageLoading({ label }: { label: string }) {
         <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
         {label}
       </div>
-=======
+    </div>
+  );
+}
+
+export function EmptyNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+      {children}
+    </p>
+  );
+}
+
 export const FT_LOGIN_URL = "/api/users/auth/42/login/";
 
 export function AuthDivider() {
@@ -177,18 +187,10 @@ export function AuthDivider() {
       <span className="h-px flex-1 bg-slate-200" />
       or
       <span className="h-px flex-1 bg-slate-200" />
->>>>>>> 6df92a9 (feat(users): email login, email verification, password reset emails and 42 OAuth)
     </div>
   );
 }
 
-<<<<<<< HEAD
-export function EmptyNote({ children }: { children: ReactNode }) {
-  return (
-    <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
-      {children}
-    </p>
-=======
 export function FortyTwoButton({ label = "Continue with 42", disabled = false }: { label?: string; disabled?: boolean }) {
   const [redirecting, setRedirecting] = useState(false);
   const inactive = disabled || redirecting;
@@ -214,6 +216,5 @@ export function FortyTwoButton({ label = "Continue with 42", disabled = false }:
       </svg>
       {redirecting ? "Redirecting to 42..." : label}
     </a>
->>>>>>> 6df92a9 (feat(users): email login, email verification, password reset emails and 42 OAuth)
   );
 }
