@@ -1,12 +1,20 @@
 
+from django.db import transaction
+from django.db.models import Count
+from rest_framework import status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework import status
 
-from .models import Post, Like, Comment
-from .serializers import PostSerializer, CommentSerializer
-from rest_framework.pagination import PageNumberPagination
+from .models import Comment, Like, Post
+from .serializers import (
+    ALLOWED_ATTACHMENT_TYPES,
+    MAX_ATTACHMENTS_PER_POST,
+    MAX_ATTACHMENT_SIZE,
+    CommentSerializer,
+    PostSerializer,
+)
 
 
 class PostsPagination(PageNumberPagination):
@@ -17,61 +25,118 @@ class PostsPagination(PageNumberPagination):
 @permission_classes([IsAuthenticated])
 def posts_list(request):
     if request.method == "GET":
-        posts = Post.objects.all().order_by("-created_at")
-
         paginator = PostsPagination()
-        paginated_posts = paginator.paginate_queryset(posts, request)
-
-        serializer = PostSerializer(
-            paginated_posts,
-            many=True,
-            context={"request": request}
+        posts = paginator.paginate_queryset(
+            Post.objects.order_by("-created_at"),
+            request,
         )
-
+        serializer = PostSerializer(
+            posts,
+            many=True,
+            context={"request": request},
+        )
         return paginator.get_paginated_response(serializer.data)
 
-    serializer = PostSerializer(data=request.data)
+    attachments = request.FILES.getlist("attachments")
+    content = request.data.get("content", "").strip()
 
-    if serializer.is_valid():
-        serializer.save(author=request.user)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    if not content and not attachments:
+        return Response(
+            {"content": "Post must contain text or at least one attachment."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
-    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    if len(attachments) > MAX_ATTACHMENTS_PER_POST:
+        return Response(
+            {"attachments": "A post supports up to 10 files."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
-    serializer = PostSerializer(data=request.data)
+    for uploaded_file in attachments:
+        if uploaded_file.content_type not in ALLOWED_ATTACHMENT_TYPES:
+            return Response(
+                {
+                    "attachments": (
+                        "Only JPEG, PNG, GIF, WebP images and PDF files are allowed."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-    if serializer.is_valid():
-        serializer.save(author=request.user)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        if uploaded_file.size > MAX_ATTACHMENT_SIZE:
+            return Response(
+                {"attachments": "Each file must be 5 MB or smaller."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    serializer = PostSerializer(
+        data={"content": content},
+        context={"request": request},
+    )
+    serializer.is_valid(raise_exception=True)
+
+    with transaction.atomic():
+        post = serializer.save(author=request.user)
+        for uploaded_file in attachments:
+            post.attachments.create(
+                file=uploaded_file,
+                file_name=uploaded_file.name,
+                file_type=uploaded_file.content_type,
+                file_size=uploaded_file.size,
+            )
+
+    return Response(
+        PostSerializer(post, context={"request": request}).data,
+        status=status.HTTP_201_CREATED,
+    )
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def post_like_toggle(request, pk):
     try:
-        post = Post.objects.get(pk=pk)
+        post = Post.objects.select_for_update().get(pk=pk)
     except Post.DoesNotExist:
         return Response(
             {"error": "Post not found."},
-            status=status.HTTP_404_NOT_FOUND
+            status=status.HTTP_404_NOT_FOUND,
         )
 
-    like, created = Like.objects.get_or_create(
-        user=request.user,
-        post=post
-    )
+    reaction = request.data.get("reaction", Like.Reaction.LIKED)
+    if reaction is not None and reaction not in Like.Reaction.values:
+        return Response(
+            {"reaction": "Choose liked, haha, sad, angry, or null."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
-    if not created:
-        like.delete()
+    like = Like.objects.filter(user=request.user, post=post).first()
+    if reaction is None or (like and like.reaction == reaction):
+        if like is not None:
+            like.delete()
+        current_reaction = None
+    elif like:
+        like.reaction = reaction
+        like.save(update_fields=["reaction"])
+        current_reaction = reaction
+    else:
+        Like.objects.create(
+            user=request.user,
+            post=post,
+            reaction=reaction,
+        )
+        current_reaction = reaction
+
+    reaction_counts = {reaction: 0 for reaction in Like.Reaction.values}
+    for item in post.likes.values("reaction").annotate(count=Count("id")):
+        reaction_counts[item["reaction"]] = item["count"]
 
     return Response(
         {
-            "liked": created,
-            "likes_count": post.likes.count()
+            "reaction": current_reaction,
+            "reaction_counts": reaction_counts,
         },
-        status=status.HTTP_200_OK
+        status=status.HTTP_200_OK,
     )
 
 
@@ -83,52 +148,34 @@ def post_comments(request, pk):
     except Post.DoesNotExist:
         return Response(
             {"error": "Post not found."},
-            status=status.HTTP_404_NOT_FOUND
+            status=status.HTTP_404_NOT_FOUND,
         )
 
     if request.method == "GET":
-        comments = Comment.objects.filter(
-            post=post
-        ).order_by("created_at")
-
-        serializer = CommentSerializer(comments, many=True)
-
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        comments = post.comments.order_by("created_at")
+        return Response(CommentSerializer(comments, many=True).data)
 
     serializer = CommentSerializer(data=request.data)
-
-    if serializer.is_valid():
-        serializer.save(user=request.user, post=post)
-
-        return Response(
-            serializer.data,
-            status=status.HTTP_201_CREATED
-        )
-
-    return Response(
-        serializer.errors,
-        status=status.HTTP_400_BAD_REQUEST
-    )
+    serializer.is_valid(raise_exception=True)
+    serializer.save(user=request.user, post=post)
+    return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def comment_detail(request, pk, comment_id):
     try:
-        comment = Comment.objects.get(
-            pk=comment_id,
-            post_id=pk
-        )
+        comment = Comment.objects.get(pk=comment_id, post_id=pk)
     except Comment.DoesNotExist:
         return Response(
             {"error": "Comment not found."},
-            status=status.HTTP_404_NOT_FOUND
+            status=status.HTTP_404_NOT_FOUND,
         )
 
     if comment.user != request.user:
         return Response(
             {"error": "You cannot delete this comment."},
-            status=status.HTTP_403_FORBIDDEN
+            status=status.HTTP_403_FORBIDDEN,
         )
 
     comment.delete()

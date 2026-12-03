@@ -119,12 +119,101 @@ export function Notice({
   );
 }
 
-export function Avatar({ name, className = "h-10 w-10 text-base" }: { name: string; className?: string }) {
+export function Avatar({
+  name,
+  src,
+  className = "h-10 w-10 text-base",
+}: {
+  name: string;
+  src?: string | null;
+  className?: string;
+}) {
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt={name}
+        className={`shrink-0 rounded-full object-cover ring-4 ring-white ${className}`}
+      />
+    );
+  }
   return (
     <span
       className={`grid shrink-0 place-items-center rounded-full bg-brand-100 font-bold uppercase text-brand-600 ring-4 ring-white ${className}`}
     >
       {name.slice(0, 1)}
     </span>
+  );
+}
+
+<<<<<<< HEAD
+/* Shared class names so every page uses the same Connecta look. */
+export const cardClass =
+  "rounded-2xl border border-slate-200 bg-white";
+
+export const primaryButtonClass =
+  "inline-flex items-center justify-center rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 focus:outline-none focus:ring-4 focus:ring-brand-500/30 disabled:cursor-not-allowed disabled:opacity-60";
+
+export const secondaryButtonClass =
+  "inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-brand-900 transition hover:border-brand-200 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60";
+
+export const inputClass =
+  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-brand-900 placeholder:text-slate-400 transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15 disabled:bg-brand-50 disabled:text-slate-500";
+
+export function PageLoading({ label }: { label: string }) {
+  return (
+    <div className="mx-auto flex min-h-72 w-full max-w-5xl items-center justify-center px-4">
+      <div className="flex items-center gap-3 rounded-2xl bg-white/80 px-5 py-4 text-sm font-medium text-slate-600 shadow-lg shadow-brand-900/5 ring-1 ring-brand-100">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
+        {label}
+      </div>
+=======
+export const FT_LOGIN_URL = "/api/users/auth/42/login/";
+
+export function AuthDivider() {
+  return (
+    <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wide text-slate-400">
+      <span className="h-px flex-1 bg-slate-200" />
+      or
+      <span className="h-px flex-1 bg-slate-200" />
+>>>>>>> 6df92a9 (feat(users): email login, email verification, password reset emails and 42 OAuth)
+    </div>
+  );
+}
+
+<<<<<<< HEAD
+export function EmptyNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+      {children}
+    </p>
+=======
+export function FortyTwoButton({ label = "Continue with 42", disabled = false }: { label?: string; disabled?: boolean }) {
+  const [redirecting, setRedirecting] = useState(false);
+  const inactive = disabled || redirecting;
+
+  return (
+    <a
+      href={FT_LOGIN_URL}
+      onClick={(event) => {
+        if (inactive) {
+          event.preventDefault();
+          return;
+        }
+        setRedirecting(true);
+      }}
+      aria-disabled={inactive}
+      className={`flex w-full items-center justify-center gap-3 rounded-xl border border-slate-900 bg-slate-900 px-4 py-3.5 font-semibold text-white transition hover:bg-black focus:outline-none focus:ring-4 focus:ring-slate-400/40 ${
+        inactive ? "pointer-events-none opacity-70" : ""
+      }`}
+    >
+      <svg viewBox="0 0 57 40" className="h-4 w-auto" fill="currentColor" aria-hidden>
+        <path d="M0 23.53h21.08V31.6h10.55V15.47H10.55L31.63 0H21.08L0 15.47z" />
+        <path d="M35.15 7.97 42.98 0h-7.83zM42.98 7.97 35.15 15.47v8.06h7.83v-8.06l7.83-7.5V0h-7.83zM50.81 15.47l-7.83 8.06h7.83z" />
+      </svg>
+      {redirecting ? "Redirecting to 42..." : label}
+    </a>
+>>>>>>> 6df92a9 (feat(users): email login, email verification, password reset emails and 42 OAuth)
   );
 }

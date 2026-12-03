@@ -292,7 +292,7 @@ export default function ChatPage() {
   return (
     <main className="mx-auto max-w-6xl p-2 sm:p-6">
       <div className="flex h-[80vh] overflow-hidden rounded-3xl bg-white shadow-2xl shadow-brand-900/10 ring-1 ring-brand-100">
-
+        
         {/* Colonne de gauche : Liste des discussions */}
         <aside
           className={`w-full sm:w-80 md:w-96 flex flex-col border-r border-slate-100 bg-white ${

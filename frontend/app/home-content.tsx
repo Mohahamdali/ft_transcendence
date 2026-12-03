@@ -7,7 +7,7 @@ import { LogoMark } from "@/components/logo";
 import { LogoutButton } from "@/components/nav";
 import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
-import { PostsFeed } from "@/components/posts-feed"; // added by maen-naj
+import { PostsFeed } from "@/components/posts-feed";
 
 const features = [
   {
@@ -121,6 +121,17 @@ if (user) {
             className="h-auto w-full"
           />
         </div>
+      </section>
+
+      <section className="flex justify-center">
+        <Image
+          src="/connecta-community.jpg"
+          alt="Friends sharing posts and chatting on Connecta"
+          width={1536}
+          height={1024}
+          sizes="(min-width: 1024px) 896px, 100vw"
+          className="h-auto w-full max-w-4xl"
+        />
       </section>
 
       <section id="about" className="scroll-mt-8">
