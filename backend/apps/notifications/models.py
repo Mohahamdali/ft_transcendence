@@ -1,0 +1,49 @@
+from django.conf import settings
+from django.db import models
+
+
+class Notification(models.Model):
+    class EventType(models.TextChoices):
+        POST_CREATED = "post_created", "Post created"
+        POST_UPDATED = "post_updated", "Post updated"
+        POST_DELETED = "post_deleted", "Post deleted"
+        POST_LIKED = "post_liked", "Post liked"
+        POST_REACTION_UPDATED = "post_reaction_updated", "Post reaction updated"
+        POST_UNLIKED = "post_unliked", "Post unliked"
+        COMMENT_CREATED = "comment_created", "Comment created"
+        COMMENT_DELETED = "comment_deleted", "Comment deleted"
+        FRIEND_REQUEST = "friend_request", "Friend request"
+        FRIEND_REQUEST_ACCEPTED = "friend_request_accepted", "Friend request accepted"
+        FRIEND_REQUEST_REJECTED = "friend_request_rejected", "Friend request rejected"
+        FRIEND_REQUEST_CANCELLED = "friend_request_cancelled", "Friend request cancelled"
+        FRIEND_REMOVED = "friend_removed", "Friend removed"
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="notifications_sent",
+    )
+    event_type = models.CharField(max_length=32, choices=EventType.choices)
+    message = models.CharField(max_length=300)
+    target_url = models.CharField(max_length=500, blank=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(
+                fields=["recipient", "is_read", "-created_at"],
+                name="notif_recipient_read_date_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Notification for {self.recipient_id}: {self.event_type}"
