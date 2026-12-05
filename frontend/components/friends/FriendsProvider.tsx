@@ -144,7 +144,14 @@ const refresh = useCallback(async () => {
       );
     };
     window.addEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
-    return () => window.removeEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
+    const onFriendsChanged = () => {
+      void refresh();
+    };
+    window.addEventListener("friends-changed", onFriendsChanged);
+    return () => {
+      window.removeEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
+      window.removeEventListener("friends-changed", onFriendsChanged);
+    };
   }, [refresh]);
 
   useEffect(() => {

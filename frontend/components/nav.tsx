@@ -83,6 +83,12 @@ export default function Nav() {
                 },
               }),
             );
+          } else if (
+            data.type === "friends.changed" &&
+            Array.isArray(data.user_ids) &&
+            data.user_ids.map(String).includes(String(user.id))
+          ) {
+            window.dispatchEvent(new CustomEvent("friends-changed"));
           }
         } catch {
           // ignore malformed messages
