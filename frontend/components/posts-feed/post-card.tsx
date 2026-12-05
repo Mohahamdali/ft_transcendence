@@ -110,14 +110,17 @@ export function PostCard({
 		setTranslateError(null);
 		setSameLanguageNote(false);
 		try {
-			const data = await apiPost<{
+			const result = await apiPost<{
 				translated_text: string;
 				same_language?: boolean;
 			}>(`/api/posts/${post.id}/translate/`, { target_lang: targetLang });
-			if (data.same_language) {
+			if (!result.ok || !result.data) {
+				throw new Error(`La traduction a échoué. Status: ${result.status}`);
+			}
+			if (result.data.same_language) {
 				setSameLanguageNote(true);
 			} else {
-				setTranslatedText(data.translated_text);
+				setTranslatedText(result.data.translated_text);
 				setShowTranslation(true);
 			}
 		} catch (err) {
