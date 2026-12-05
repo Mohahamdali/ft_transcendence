@@ -87,7 +87,7 @@ const refresh = useCallback(async () => {
     });
 
     const usersWithProfiles = await Promise.all(
-      people.map(async (u: { id: number; username: string; mutual_count?: number; mutual_friends?: { id: number; username: string }[] }) => {
+      people.map(async (u: { id: number; username: string; is_online?: boolean | null; mutual_count?: number; mutual_friends?: { id: number; username: string }[] }) => {
         const profile = await fetchUserProfile(u.id).catch(() => null);
 
         return {
@@ -98,6 +98,7 @@ const refresh = useCallback(async () => {
           bio: profile?.bio ?? "",
           location: profile?.location ?? "",
           dateOfBirth: profile?.date_of_birth ?? null,
+          isOnline: u.is_online ?? null,
           mutualCount: u.mutual_count ?? 0,
           mutualFriends: (u.mutual_friends ?? []).map((m) => ({
             id: String(m.id),
@@ -148,9 +149,22 @@ const refresh = useCallback(async () => {
       void refresh();
     };
     window.addEventListener("friends-changed", onFriendsChanged);
+    const onUserStatusChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; isOnline?: boolean }>).detail;
+      if (!detail?.userId) return;
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === detail.userId && u.isOnline !== null && u.isOnline !== undefined
+            ? { ...u, isOnline: Boolean(detail.isOnline) }
+            : u
+        )
+      );
+    };
+    window.addEventListener("user-status-changed", onUserStatusChanged);
     return () => {
       window.removeEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
       window.removeEventListener("friends-changed", onFriendsChanged);
+      window.removeEventListener("user-status-changed", onUserStatusChanged);
     };
   }, [refresh]);
 

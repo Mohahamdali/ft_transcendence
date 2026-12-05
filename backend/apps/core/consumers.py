@@ -31,3 +31,16 @@ class ProfileUpdatesConsumer(AsyncJsonWebsocketConsumer):
             'user_id': event['user_id'],
             'avatar': event.get('avatar'),
         })
+
+    async def friends_changed(self, event):
+        await self.send_json({
+            'type': 'friends.changed',
+            'user_ids': event.get('user_ids', []),
+        })
+
+    async def user_status(self, event):
+        await self.send_json({
+            'type': 'user.status',
+            'user_id': event['user_id'],
+            'is_online': event['is_online'],
+        })

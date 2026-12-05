@@ -1,7 +1,11 @@
+from datetime import timedelta
+
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -68,5 +72,22 @@ def user_profile(request, user_id):
         profile,
         context={"request": request}
     )
+    data = dict(serializer.data)
 
-    return Response(serializer.data)
+    from apps.friends.models import Friendship
+    is_friend = Friendship.objects.filter(
+        Q(sender=request.user, receiver=user)
+        | Q(sender=user, receiver=request.user),
+        status=Friendship.Status.ACCEPTED,
+    ).exists()
+    if is_friend:
+        last_seen = getattr(user, "last_seen", None)
+        data["is_online"] = bool(
+            getattr(user, "is_online", False)
+            and last_seen
+            and last_seen >= timezone.now() - timedelta(seconds=90)
+        )
+    else:
+        data["is_online"] = None
+
+    return Response(data)

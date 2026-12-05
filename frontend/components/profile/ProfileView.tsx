@@ -149,10 +149,15 @@ export function ProfileView({
   }, [profile.user_id, isMe, myFriends]);
 
   const [liveAvatar, setLiveAvatar] = useState<string | null>(avatarSrc(profile.avatar));
+  const [liveIsOnline, setLiveIsOnline] = useState<boolean | null>(profile.is_online ?? null);
 
   useEffect(() => {
     setLiveAvatar(avatarSrc(profile.avatar));
   }, [profile.avatar]);
+
+  useEffect(() => {
+    setLiveIsOnline(profile.is_online ?? null);
+  }, [profile.is_online]);
 
   useEffect(() => {
     const onProfileChanged = (event: Event) => {
@@ -170,8 +175,26 @@ export function ProfileView({
       );
     };
     window.addEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
-    return () => window.removeEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
-  }, [profile.user_id]);
+    const onUserStatusChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; isOnline?: boolean }>).detail;
+      if (!detail?.userId) return;
+      if (isFriend && detail.userId === String(profile.user_id)) {
+        setLiveIsOnline(Boolean(detail.isOnline));
+      }
+      setProfileFriends((prev) =>
+        prev.map((f) =>
+          String(f.id) === detail.userId && f.is_online !== null && f.is_online !== undefined
+            ? { ...f, is_online: Boolean(detail.isOnline) }
+            : f
+        )
+      );
+    };
+    window.addEventListener("user-status-changed", onUserStatusChanged);
+    return () => {
+      window.removeEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
+      window.removeEventListener("user-status-changed", onUserStatusChanged);
+    };
+  }, [profile.user_id, isFriend]);
 
   useEffect(() => {
     void loadFriends();
@@ -301,11 +324,21 @@ export function ProfileView({
         </div>
 
         <div className="-mt-12 flex flex-col items-center px-6 pb-8 text-center sm:px-8">
-          <Avatar
-            name={profile.username}
-            src={liveAvatar}
-            className="relative h-24 w-24 text-4xl"
-          />
+          <div className="relative inline-block">
+            <Avatar
+              name={profile.username}
+              src={liveAvatar}
+              className="relative h-24 w-24 text-4xl"
+            />
+            {isFriend && liveIsOnline !== null && liveIsOnline !== undefined && (
+              <span
+                title={liveIsOnline ? "Online" : "Offline"}
+                className={`absolute bottom-1 right-1 h-4 w-4 rounded-full ring-2 ring-white ${
+                  liveIsOnline ? "bg-emerald-500" : "bg-slate-400"
+                }`}
+              />
+            )}
+          </div>
 
           <h1 className="mt-4 text-2xl font-bold text-brand-900">
             {profile.username}

@@ -32,8 +32,16 @@ export default function FriendCard({
 
   return (
     <article className="group relative flex h-full flex-col items-center rounded-2xl border border-slate-200 bg-white p-5 text-center transition hover:z-20 hover:border-brand-200 hover:shadow-md">
-      <Link href={`/profile/${person.id}`} aria-label={`Profil de ${person.name}`}>
+      <Link href={`/profile/${person.id}`} aria-label={`Profil de ${person.name}`} className="relative inline-block">
         <Avatar name={person.name} src={person.avatar} className="h-20 w-20 text-3xl ring-0" />
+        {mode === "friend" && person.isOnline !== null && person.isOnline !== undefined && (
+          <span
+            title={person.isOnline ? "Online" : "Offline"}
+            className={`absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-white ${
+              person.isOnline ? "bg-emerald-500" : "bg-slate-400"
+            }`}
+          />
+        )}
       </Link>
 
       <Link
