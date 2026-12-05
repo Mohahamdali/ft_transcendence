@@ -6,7 +6,7 @@ make all --print-data-base --no-builtin-variables --no-builtin-rules --question
 # This is free software: you are free to change and redistribute it.
 # There is NO WARRANTY, to the extent permitted by law.
 
-# Make data base, printed on Sat Dec  5 12:38:20 2026
+# Make data base, printed on Sat Dec  5 17:37:26 2026
 
 # Variables
 
@@ -14,6 +14,7 @@ make all --print-data-base --no-builtin-variables --no-builtin-rules --question
 GDK_BACKEND = x11
 # environment
 LC_ALL = C
+ 
 # environment
 SSH_AGENT_LAUNCHER = gnome-keyring
 # environment
@@ -29,7 +30,7 @@ VSCODE_CRASH_REPORTER_PROCESS_TYPE = extensionHost
 # environment
 VSCODE_CWD = /goinfre/wikhamli/wiam_b
 # environment
-TERMINATOR_UUID = urn:uuid:dee9e7a0-b716-4934-859e-5006bf948310
+TERMINATOR_UUID = urn:uuid:59895490-4413-4513-9386-da8c4b97047a
 # environment
 LIBVIRT_DEFAULT_URI = qemu:///system
 # environment
@@ -69,7 +70,7 @@ COMPOSE = docker compose
 # environment
 VSCODE_CODE_CACHE_PATH = /home/wikhamli/.var/app/com.visualstudio.code/config/Code/CachedData/04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1
 # environment
-XDG_SESSION_PATH = /org/freedesktop/DisplayManager/Session53
+XDG_SESSION_PATH = /org/freedesktop/DisplayManager/Session55
 # environment
 LANG = C
 # environment
@@ -117,7 +118,7 @@ ZSH = /home/wikhamli/.oh-my-zsh
 # environment
 VSCODE_PID = 22
 # environment
-KRB5CCNAME = FILE:/tmp/krb5cc_104172_FKpyzY
+KRB5CCNAME = FILE:/tmp/krb5cc_104172_4W8CGL
 # environment
 XDG_SESSION_TYPE = x11
 # automatic
@@ -129,7 +130,7 @@ AT_SPI_BUS_ADDRESS = unix:path=/run/flatpak/at-spi-bus
 # environment
 XDG_DATA_HOME = /home/wikhamli/.var/app/com.visualstudio.code/data
 # environment
-SESSION_MANAGER = local/e3r2p2.1337.ma:@/tmp/.ICE-unix/2608374,unix/e3r2p2.1337.ma:/tmp/.ICE-unix/2608374
+SESSION_MANAGER = local/e3r2p2.1337.ma:@/tmp/.ICE-unix/2718714,unix/e3r2p2.1337.ma:/tmp/.ICE-unix/2718714
 # automatic
 *F = $(notdir $*)
 # environment
@@ -170,7 +171,6 @@ ARGS =
 MAKELEVEL := 0
 # default
 MAKE = $(MAKE_COMMAND)
- 
 # environment
 PATH = /app/bin:/app/bin:/app/bin:/usr/bin:/home/wikhamli/.var/app/com.visualstudio.code/data/node_modules/bin
 # environment
@@ -188,7 +188,7 @@ PYENV_VIRTUALENV_INIT = 1
 # environment
 XDG_CONFIG_HOME = /home/wikhamli/.var/app/com.visualstudio.code/config
 # environment
-INVOCATION_ID = 32972bec8a4843b1bcbc95abd939b383
+INVOCATION_ID = 23d6972e88ec4f9980d3d562d7a65006
 # environment
 OLLAMA_MODELS = /opt/ollama
 # environment
@@ -204,6 +204,7 @@ LS_COLORS = rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:
 # automatic
 +F = $(notdir $+)
 # environment
+ 
 XDG_SEAT_PATH = /org/freedesktop/DisplayManager/Seat0
 # environment
 LESS = -R
@@ -224,7 +225,7 @@ GIO_LAUNCHED_DESKTOP_FILE = /usr/share/applications/terminator.desktop
 # makefile (from 'Makefile', line 2)
 .DEFAULT_GOAL := all
 # environment
-SYSTEMD_EXEC_PID = 2608400
+SYSTEMD_EXEC_PID = 2718737
 # environment
 NPM_CONFIG_GLOBALCONFIG = /app/etc/npmrc
 # environment
@@ -236,9 +237,9 @@ DISPLAY = :99.0
 # default
 MAKE_VERSION := 4.4.1
 # environment
-MANAGERPID = 2607721
+MANAGERPID = 2718058
 # environment
-GIO_LAUNCHED_DESKTOP_FILE_PID = 2608931
+GIO_LAUNCHED_DESKTOP_FILE_PID = 2719538
 # environment
 PAGER = less
 # environment
@@ -254,7 +255,7 @@ PULSE_CLIENTCONFIG = /run/flatpak/pulse/config
 # environment
 FC_FONTATIONS = 1
 # environment
-JOURNAL_STREAM = 12:14226272
+JOURNAL_STREAM = 12:14699259
 # environment
 XDG_SESSION_CLASS = user
 # environment
@@ -340,7 +341,6 @@ docker-check:
 
 superuser: docker-check
 #  Phony target (prerequisite of .PHONY).
- 
 #  Implicit rule search has not been done.
 #  File does not exist.
 #  File has not been updated.
@@ -352,6 +352,7 @@ Makefile:
 #  Implicit rule search has been done.
 #  File is secondary (prerequisite of .SECONDARY).
 #  Last modified 2026-11-28 12:34:25
+ 
 #  File has been updated.
 #  Successfully updated.
 
@@ -420,7 +421,6 @@ init:
 #  File has been updated.
 #  Needs to be updated (-q is set).
 # automatic
- 
 # @ := init
 # automatic
 # * := 
@@ -489,6 +489,7 @@ help:
 #  Implicit rule search has not been done.
 #  File does not exist.
 #  File has not been updated.
+ 
 #  recipe to execute (from 'Makefile', line 17):
 	@awk 'BEGIN {FS = ":.*## "; print "Usage : make [commande] [SERVICE=backend] [ARGS=...]\n"} /^[a-zA-Z_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
@@ -546,7 +547,6 @@ dbshell: docker-check
 #  Implicit rule search has not been done.
 #  File does not exist.
 #  File has not been updated.
- 
 #  recipe to execute (from 'Makefile', line 98):
 	$(COMPOSE) exec db sh -c 'exec psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
@@ -591,6 +591,6 @@ down: docker-check
 # strcache performance: lookups = 117 / hit rate = 61%
 # hash-table stats:
 # Load=45/8192=1%, Rehash=0, Collisions=0/117=0%
-# Finished Make data base on Sat Dec  5 12:38:20 2026
+# Finished Make data base on Sat Dec  5 17:37:26 2026
 
  
