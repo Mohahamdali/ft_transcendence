@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model, login
 from django.shortcuts import redirect
 from django.views.decorators.http import require_GET
-
+from .two_factor import start_two_factor
 User = get_user_model()
 
 AUTHORIZE_URL = "https://api.intra.42.fr/oauth/authorize"
@@ -99,6 +99,8 @@ def ft_callback(request):
             )
             user.set_unusable_password()
             user.save()
-
+    if user.two_factor_enabled:
+        start_two_factor(request, user)
+        return redirect(f"{settings.FRONTEND_URL}/login?step=2fa")
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return redirect(f"{settings.FRONTEND_URL}/")
