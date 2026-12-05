@@ -11,6 +11,7 @@ import styles from "./posts-feed.module.css";
 
 type Props = {
 	user: CurrentUser;
+	avatarUrl?: string | null;
 };
 
 function LoadingPosts() {
@@ -39,7 +40,7 @@ function EmptyFeed() {
 	);
 }
 
-export function PostsFeed({ user }: Props) {
+export function PostsFeed({ user, avatarUrl }: Props) {
 	const feed = usePostsFeed(user);
 
 	function toggleReactionPicker(postId: number) {
@@ -107,7 +108,7 @@ export function PostsFeed({ user }: Props) {
 				<aside className={styles.sidebar}>
 					<section className={styles.profileCard} aria-label="Your profile">
 						<div className={styles.profileAccent} />
-						<Avatar name={user.username} className={styles.profileAvatar} />
+						<Avatar name={user.username} src={avatarUrl} className={styles.profileAvatar} />
 						<p className={styles.profileName}>{user.username}</p>
 						<p className={styles.profileHandle}>Your Connecta space</p>
 						<div className={styles.profileDivider} />
@@ -137,6 +138,7 @@ export function PostsFeed({ user }: Props) {
 				<div className={styles.feedColumn}>
 					<PostComposer
 						user={user}
+						avatarUrl={avatarUrl}
 						content={feed.content}
 						files={feed.selectedFiles}
 						publishing={feed.publishing}

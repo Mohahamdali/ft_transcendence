@@ -113,7 +113,7 @@ if (user) {
         </div>
       </section>
 
-      <PostsFeed user={user} />
+      <PostsFeed user={user} avatarUrl={avatarUrl} />
     </div>
   );
 } // modify by maen-naj

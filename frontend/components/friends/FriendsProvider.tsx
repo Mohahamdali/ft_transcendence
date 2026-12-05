@@ -1,6 +1,6 @@
 "use client";
 
-import { avatarSrc, fetchUserProfile } from "@/lib/profile";
+import { PROFILE_CHANGED_EVENT, avatarSrc, fetchUserProfile } from "@/lib/profile";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Friendship, Person } from "./types";
 
@@ -124,6 +124,28 @@ const refresh = useCallback(async () => {
 }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    const onProfileChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; avatar?: string | null }>).detail;
+      if (!detail?.userId) {
+        void refresh();
+        return;
+      }
+      const rawAvatar = avatarSrc(detail.avatar);
+      const nextAvatar = rawAvatar
+        ? `${rawAvatar}${rawAvatar.includes("?") ? "&" : "?"}v=${Date.now()}`
+        : null;
+      setCurrentUser((prev) =>
+        prev && prev.id === detail.userId ? { ...prev, avatar: nextAvatar } : prev
+      );
+      setUsers((prev) =>
+        prev.map((u) => (u.id === detail.userId ? { ...u, avatar: nextAvatar } : u))
+      );
+    };
+    window.addEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
+    return () => window.removeEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
+  }, [refresh]);
 
   useEffect(() => {
     if (!currentUser) return;

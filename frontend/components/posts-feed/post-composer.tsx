@@ -8,6 +8,7 @@ import styles from "./post-composer.module.css";
 
 type Props = {
 	user: CurrentUser;
+	avatarUrl?: string | null;
 	content: string;
 	files: File[];
 	publishing: boolean;
@@ -19,6 +20,7 @@ type Props = {
 
 export function PostComposer({
 	user,
+	avatarUrl,
 	content,
 	files,
 	publishing,
@@ -38,7 +40,7 @@ export function PostComposer({
 	return (
 		<form onSubmit={onSubmit} className={styles.composer}>
 			<div className={styles.heading}>
-				<Avatar name={user.username} className={styles.avatar} />
+				<Avatar name={user.username} src={avatarUrl} className={styles.avatar} />
 				<div>
 					<p className={styles.title}>Create a post</p>
 					<p className={styles.hint}>Share a thought, photo, or document.</p>
