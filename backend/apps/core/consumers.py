@@ -11,3 +11,23 @@ class PingConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json({'type': 'pong'})
         else:
             await self.send_json({'type': 'error', 'message': 'Send {"type":"ping"}'})
+
+
+class ProfileUpdatesConsumer(AsyncJsonWebsocketConsumer):
+    """Broadcasts profile avatar updates to connected clients."""
+
+    GROUP_NAME = 'profile_updates'
+
+    async def connect(self):
+        await self.channel_layer.group_add(self.GROUP_NAME, self.channel_name)
+        await self.accept()
+
+    async def disconnect(self, close_code):
+        await self.channel_layer.group_discard(self.GROUP_NAME, self.channel_name)
+
+    async def profile_updated(self, event):
+        await self.send_json({
+            'type': 'profile_updated',
+            'user_id': event['user_id'],
+            'avatar': event.get('avatar'),
+        })

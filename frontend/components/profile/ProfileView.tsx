@@ -23,6 +23,7 @@ import {
 } from "@/components/ui";
 import type { CurrentUser } from "@/lib/api";
 import {
+  PROFILE_CHANGED_EVENT,
   avatarSrc,
   fetchUserFriends,
   fetchUserPhotos,
@@ -146,6 +147,31 @@ export function ProfileView({
       setLoadingProfileFriends(false);
     }
   }, [profile.user_id, isMe, myFriends]);
+
+  const [liveAvatar, setLiveAvatar] = useState<string | null>(avatarSrc(profile.avatar));
+
+  useEffect(() => {
+    setLiveAvatar(avatarSrc(profile.avatar));
+  }, [profile.avatar]);
+
+  useEffect(() => {
+    const onProfileChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; avatar?: string | null }>).detail;
+      if (!detail?.userId) return;
+      const rawAvatar = avatarSrc(detail.avatar);
+      const nextAvatar = rawAvatar
+        ? `${rawAvatar}${rawAvatar.includes("?") ? "&" : "?"}v=${Date.now()}`
+        : null;
+      if (detail.userId === String(profile.user_id)) {
+        setLiveAvatar(nextAvatar);
+      }
+      setProfileFriends((prev) =>
+        prev.map((f) => (String(f.id) === detail.userId ? { ...f, avatar: nextAvatar } : f))
+      );
+    };
+    window.addEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
+    return () => window.removeEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
+  }, [profile.user_id]);
 
   useEffect(() => {
     void loadFriends();
@@ -277,7 +303,7 @@ export function ProfileView({
         <div className="-mt-12 flex flex-col items-center px-6 pb-8 text-center sm:px-8">
           <Avatar
             name={profile.username}
-            src={avatar}
+            src={liveAvatar}
             className="relative h-24 w-24 text-4xl"
           />
 

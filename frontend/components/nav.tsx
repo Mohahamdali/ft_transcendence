@@ -60,6 +60,49 @@ export default function Nav() {
     };
   }, [user?.id, pathname]);
 
+  // Single shared WebSocket listener for real-time profile avatar updates.
+  useEffect(() => {
+    if (!user) return;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let closed = false;
+
+    const connect = () => {
+      if (closed) return;
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${protocol}//${window.location.host}/ws/profile-updates/`);
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === "profile_updated" && data.user_id) {
+            window.dispatchEvent(
+              new CustomEvent(PROFILE_CHANGED_EVENT, {
+                detail: {
+                  userId: String(data.user_id),
+                  avatar: data.avatar ?? null,
+                },
+              }),
+            );
+          }
+        } catch {
+          // ignore malformed messages
+        }
+      };
+      ws.onclose = () => {
+        if (!closed) {
+          reconnectTimer = setTimeout(connect, 3000);
+        }
+      };
+    };
+
+    connect();
+    return () => {
+      closed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      ws?.close();
+    };
+  }, [user?.id]);
+
   return (
     <header className="flex items-center justify-between gap-4 py-5">
       <Logo />

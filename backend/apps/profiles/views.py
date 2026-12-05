@@ -1,3 +1,5 @@
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 
@@ -37,6 +39,16 @@ def my_profile(request):
 
     if serializer.is_valid():
         serializer.save()
+        channel_layer = get_channel_layer()
+        if channel_layer is not None:
+            async_to_sync(channel_layer.group_send)(
+                "profile_updates",
+                {
+                    "type": "profile_updated",
+                    "user_id": request.user.id,
+                    "avatar": serializer.data.get("avatar"),
+                },
+            )
         return Response(serializer.data)
 
     return Response(
