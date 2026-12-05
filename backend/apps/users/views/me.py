@@ -13,7 +13,8 @@ def current_user(request):
         {
             "id": request.user.id,
             "username": request.user.username,
-            "is_authenticated": True
+            "is_authenticated": True,
+            "two_factor_enabled": request.user.two_factor_enabled,
         },
         status=200
     )

@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { LockIcon, MailIcon } from "@/components/icons";
 import { AuthCard, AuthDivider, Field, FortyTwoButton, Notice, SubmitButton } from "@/components/ui";
-import { apiPost, notifyAuthChanged } from "@/lib/api";
+import { apiPost, errorText, notifyAuthChanged } from "@/lib/api";
+import { TwoFactorCodeInput } from "@/components/two-factor-code-input";
 
 type Feedback = { type: "success" | "error"; message: string } | null;
 
@@ -14,11 +15,18 @@ export default function LoginForm() {
   const searchParams = useSearchParams();
   const justRegistered = searchParams.get("registered") === "1";
   const oauthFailed = searchParams.get("error") === "oauth";
+  const accountDeleted = searchParams.get("deleted") === "1";
+  const [step, setStep] = useState<"password" | "code">(
+    searchParams.get("step") === "2fa" ? "code" : "password",
+  );
+  const [code, setCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(
     oauthFailed
       ? { type: "error", message: "42 sign-in failed. Please try again." }
-      : justRegistered
+      : accountDeleted
+        ? { type: "success", message: "Your account was deleted. Goodbye!" }
+        : justRegistered
         ? { type: "success", message: "Your account is ready. Log in to continue." }
         : null,
   );
@@ -35,10 +43,16 @@ export default function LoginForm() {
     setFeedback(null);
 
     try {
-      const { status } = await apiPost("/api/users/login/", {
+      const { status, data } = await apiPost<{ two_factor_required?: boolean }>("/api/users/login/", {
         email: fields.get("email"),
         password: fields.get("password"),
       });
+
+      if (status === 200 && data?.two_factor_required === true) {
+        setStep("code");
+        setCode("");
+        return;
+      }
 
       if (status === 200) {
         notifyAuthChanged();
@@ -61,6 +75,96 @@ export default function LoginForm() {
       requestPending.current = false;
       setIsSubmitting(false);
     }
+  }
+
+  async function handleVerify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (requestPending.current) return;
+    if (code.length !== 6) {
+      setFeedback({ type: "error", message: "Enter the 6-digit code from your authenticator app." });
+      return;
+    }
+
+    requestPending.current = true;
+    setIsSubmitting(true);
+    setFeedback(null);
+
+    try {
+      const { status, data } = await apiPost("/api/users/2fa/verify/", { code });
+
+      if (status === 200) {
+        notifyAuthChanged();
+        router.push("/");
+        return;
+      }
+
+      if (status === 401) {
+        // Pending login expired or too many attempts: back to the password step.
+        setStep("password");
+        setCode("");
+        setFeedback({
+          type: "error",
+          message: errorText(data) === "Too many attempts. Login again"
+            ? "Too many wrong codes. Please log in again."
+            : "Your verification expired. Please log in again.",
+        });
+        return;
+      }
+
+      let message = "Verification failed. Please try again.";
+      if (status === 400) message = "That code is not correct. Check your app and try again.";
+      else if (status === 403) message = "Security check failed. Please refresh the page and try again.";
+      setCode("");
+      setFeedback({ type: "error", message });
+    } catch {
+      setFeedback({
+        type: "error",
+        message: "Can't reach the server. Check your connection and try again.",
+      });
+    } finally {
+      requestPending.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  if (step === "code") {
+    return (
+      <AuthCard
+        title="Two-factor authentication"
+        subtitle="Enter the 6-digit code from your authenticator app"
+        footer={
+          <button
+            type="button"
+            onClick={() => {
+              setStep("password");
+              setCode("");
+              setFeedback(null);
+              router.replace("/login");
+            }}
+            className="font-semibold text-brand-600 hover:underline"
+          >
+            Back to log in
+          </button>
+        }
+      >
+        <form onSubmit={handleVerify} aria-busy={isSubmitting} className="space-y-5">
+          <TwoFactorCodeInput
+            id="login-2fa-code"
+            value={code}
+            onChange={(value) => {
+              setCode(value);
+              if (feedback?.type === "error") setFeedback(null);
+            }}
+            disabled={isSubmitting}
+            autoFocus
+          />
+          <Notice feedback={feedback} />
+          <SubmitButton loading={isSubmitting} loadingText="Verifying...">
+            Verify
+          </SubmitButton>
+        </form>
+      </AuthCard>
+    );
   }
 
   return (

@@ -2,7 +2,7 @@ from django.contrib.auth import authenticate, get_user_model, login
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-
+from .two_factor import start_two_factor
 User = get_user_model()
 
 
@@ -29,7 +29,9 @@ def login_view(request):
     user = authenticate(request, username=login_name, password=password)
     if user is None:
         return Response({"error": "Invalid credentials"}, status=401)
-
+    if user.two_factor_enabled:
+        start_two_factor(request, user)
+        return Response({"two_factor_required": True}, status=200)
     login(request, user)
     return Response(
         {
