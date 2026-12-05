@@ -1,7 +1,10 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Q # bach n9dar nbdir OR ola AND fi DB
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status #HTTP Status Codes ex : HTTP_404_NOT_FOUND
 from rest_framework.decorators import api_view, permission_classes
 # fun -> api o  qui defini had permission_classes les permission necessaire pour acceder a had API
@@ -45,10 +48,20 @@ def get_users(request):
             my_friend_ids & friends_by_id.get(user.pk, set()),
             key=lambda uid: username_by_id.get(uid, "").lower(),
         )
+        is_friend = user.pk in my_friend_ids
+        is_online = None
+        if is_friend:
+            last_seen = getattr(user, "last_seen", None)
+            is_online = bool(
+                getattr(user, "is_online", False)
+                and last_seen
+                and last_seen >= timezone.now() - timedelta(seconds=90)
+            )
         results.append(
             {
                 "id": user.pk,
                 "username": user.username,
+                "is_online": is_online,
                 "mutual_count": len(mutual_ids),
                 "mutual_friends": [
                     {"id": uid, "username": username_by_id.get(uid, "")}
@@ -236,11 +249,20 @@ def get_user_friends(request, user_id):
         if profile and profile.avatar:
             avatar_url = request.build_absolute_uri(profile.avatar.url)
         mutual_count = len(my_friend_ids & friends_by_id.get(friend.pk, set()))
+        is_online = None
+        if friend.pk in my_friend_ids:
+            last_seen = getattr(friend, "last_seen", None)
+            is_online = bool(
+                getattr(friend, "is_online", False)
+                and last_seen
+                and last_seen >= timezone.now() - timedelta(seconds=90)
+            )
         results.append(
             {
                 "id": friend.pk,
                 "username": friend.username,
                 "avatar": avatar_url,
+                "is_online": is_online,
                 "mutual_count": mutual_count,
             }
         )

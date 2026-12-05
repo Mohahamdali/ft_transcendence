@@ -89,6 +89,15 @@ export default function Nav() {
             data.user_ids.map(String).includes(String(user.id))
           ) {
             window.dispatchEvent(new CustomEvent("friends-changed"));
+          } else if (data.type === "user.status" && data.user_id) {
+            window.dispatchEvent(
+              new CustomEvent("user-status-changed", {
+                detail: {
+                  userId: String(data.user_id),
+                  isOnline: Boolean(data.is_online),
+                },
+              }),
+            );
           }
         } catch {
           // ignore malformed messages

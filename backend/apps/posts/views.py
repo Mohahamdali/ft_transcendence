@@ -214,3 +214,52 @@ def user_photos(request, user_id):
         context={"request": request},
     )
     return Response(serializer.data)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def post_translate(request, pk):
+    import json
+    import urllib.parse
+    import urllib.request
+
+    post = get_object_or_404(Post, pk=pk)
+    text = (post.content or "").strip()
+    if not text:
+        return Response({"error": "Aucun texte à traduire."}, status=400)
+
+    raw_lang = str(request.data.get("target_lang") or "fr").strip().lower()
+    target_lang = raw_lang.split("-")[0] or "fr"
+
+    url = (
+        "https://translate.googleapis.com/translate_a/single?"
+        + urllib.parse.urlencode(
+            {
+                "client": "gtx",
+                "sl": "auto",
+                "tl": target_lang,
+                "dt": "t",
+                "q": text,
+            }
+        )
+    )
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        translated_parts = [part[0] for part in (payload[0] or []) if part and part[0]]
+        translated_text = "".join(translated_parts)
+        source_lang = payload[2] if len(payload) > 2 and isinstance(payload[2], str) else "auto"
+        return Response(
+            {
+                "translated_text": translated_text,
+                "source_lang": source_lang,
+                "target_lang": target_lang,
+                "same_language": source_lang.split("-")[0].lower() == target_lang,
+            }
+        )
+    except Exception:
+        return Response(
+            {"error": "La traduction est temporairement indisponible."},
+            status=502,
+        )

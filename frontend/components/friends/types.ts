@@ -13,6 +13,7 @@ export type Person = {
   dateOfBirth?: string | null;
   mutualCount?: number;
   mutualFriends?: MutualFriend[];
+  isOnline?: boolean | null;
 };
 export type Friendship = {
   id: number; sender: number; sender_username: string;

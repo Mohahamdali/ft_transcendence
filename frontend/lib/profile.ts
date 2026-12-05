@@ -9,6 +9,7 @@ export type Profile = {
   cover: string | null;
   date_of_birth: string | null;
   location: string;
+  is_online?: boolean | null;
 };
 
 export const ALLOWED_PROFILE_IMAGE_TYPES = [
@@ -211,6 +212,7 @@ export type UserFriend = {
   id: number;
   username: string;
   avatar: string | null;
+  is_online?: boolean | null;
   mutual_count: number;
 };
 
