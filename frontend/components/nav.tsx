@@ -41,6 +41,7 @@ export default function Nav() {
   const { user, loading } = useCurrentUser();
   const pathname = usePathname();
   const [avatar, setAvatar] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(true);
 
   // Reload the avatar after navigation or profile updates so changes show up immediately.
   useEffect(() => {
@@ -50,13 +51,26 @@ export default function Nav() {
     }
     const loadAvatar = () => {
       fetchMyProfile()
-        .then((profile) => setAvatar(avatarSrc(profile.avatar)))
+        .then((profile) => {
+          setAvatar(avatarSrc(profile.avatar));
+          if (typeof profile.is_online === "boolean") {
+            setIsOnline(profile.is_online);
+          }
+        })
         .catch(() => setAvatar(null));
     };
     loadAvatar();
     window.addEventListener(PROFILE_CHANGED_EVENT, loadAvatar);
+    const onUserStatusChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; isOnline?: boolean }>).detail;
+      if (detail?.userId && detail.userId === String(user.id)) {
+        setIsOnline(Boolean(detail.isOnline));
+      }
+    };
+    window.addEventListener("user-status-changed", onUserStatusChanged);
     return () => {
       window.removeEventListener(PROFILE_CHANGED_EVENT, loadAvatar);
+      window.removeEventListener("user-status-changed", onUserStatusChanged);
     };
   }, [user?.id, pathname]);
 

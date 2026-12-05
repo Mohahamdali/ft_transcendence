@@ -57,9 +57,19 @@ export default function HomeContent() {
 
     loadProfile();
     window.addEventListener(PROFILE_CHANGED_EVENT, loadProfile);
+    const onUserStatusChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; isOnline?: boolean }>).detail;
+      if (detail?.userId && detail.userId === String(user.id)) {
+        setProfile((prev) =>
+          prev ? { ...prev, is_online: Boolean(detail.isOnline) } : prev
+        );
+      }
+    };
+    window.addEventListener("user-status-changed", onUserStatusChanged);
     return () => {
       active = false;
       window.removeEventListener(PROFILE_CHANGED_EVENT, loadProfile);
+      window.removeEventListener("user-status-changed", onUserStatusChanged);
     };
   }, [user?.id]);
 
@@ -74,6 +84,7 @@ export default function HomeContent() {
 if (user) {
   const coverUrl = avatarSrc(profile?.cover);
   const avatarUrl = avatarSrc(profile?.avatar);
+  const isOnline = profile?.is_online ?? true;
 
   return (
     <div className="space-y-8">
@@ -99,7 +110,15 @@ if (user) {
         </div>
 
         <div className="-mt-12 flex flex-col items-center px-8 pb-10 text-center">
-          <Avatar name={user.username} src={avatarUrl} className="relative h-24 w-24 text-4xl" />
+          <div className="relative inline-block">
+            <Avatar name={user.username} src={avatarUrl} className="relative h-24 w-24 text-4xl" />
+            <span
+              title={isOnline ? "Online" : "Offline"}
+              className={`absolute bottom-1 right-1 h-4 w-4 rounded-full ring-2 ring-white ${
+                isOnline ? "bg-emerald-500" : "bg-slate-400"
+              }`}
+            />
+          </div>
 
           <h1 className="mt-4 text-2xl font-bold">{user.username}</h1>
 
@@ -113,7 +132,7 @@ if (user) {
         </div>
       </section>
 
-      <PostsFeed user={user} avatarUrl={avatarUrl} />
+      <PostsFeed user={user} avatarUrl={avatarUrl} isOnline={isOnline} />
     </div>
   );
 } // modify by maen-naj
