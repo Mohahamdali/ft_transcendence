@@ -171,7 +171,6 @@ export function PageLoading({ label }: { label: string }) {
   );
 }
 
-<<<<<<< HEAD
 export function EmptyNote({ children }: { children: ReactNode }) {
   return (
     <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
@@ -180,8 +179,6 @@ export function EmptyNote({ children }: { children: ReactNode }) {
   );
 }
 
-=======
->>>>>>> 49b4e27 (feat(users): add TOTP two-factor authentication)
 export const FT_LOGIN_URL = "/api/users/auth/42/login/";
 
 export function AuthDivider() {
@@ -194,17 +191,6 @@ export function AuthDivider() {
   );
 }
 
-<<<<<<< HEAD
-=======
-export function EmptyNote({ children }: { children: ReactNode }) {
-  return (
-    <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
-      {children}
-    </p>
-  );
-}
-
->>>>>>> 49b4e27 (feat(users): add TOTP two-factor authentication)
 export function FortyTwoButton({ label = "Continue with 42", disabled = false }: { label?: string; disabled?: boolean }) {
   const [redirecting, setRedirecting] = useState(false);
   const inactive = disabled || redirecting;
