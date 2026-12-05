@@ -9,6 +9,7 @@ import styles from "./post-composer.module.css";
 type Props = {
 	user: CurrentUser;
 	avatarUrl?: string | null;
+	isOnline?: boolean;
 	content: string;
 	files: File[];
 	publishing: boolean;
@@ -21,6 +22,7 @@ type Props = {
 export function PostComposer({
 	user,
 	avatarUrl,
+	isOnline = true,
 	content,
 	files,
 	publishing,
@@ -40,7 +42,15 @@ export function PostComposer({
 	return (
 		<form onSubmit={onSubmit} className={styles.composer}>
 			<div className={styles.heading}>
-				<Avatar name={user.username} src={avatarUrl} className={styles.avatar} />
+				<div className="relative inline-block">
+					<Avatar name={user.username} src={avatarUrl} className={styles.avatar} />
+					<span
+						title={isOnline ? "Online" : "Offline"}
+						className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white ${
+							isOnline ? "bg-emerald-500" : "bg-slate-400"
+						}`}
+					/>
+				</div>
 				<div>
 					<p className={styles.title}>Create a post</p>
 					<p className={styles.hint}>Share a thought, photo, or document.</p>

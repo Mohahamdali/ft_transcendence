@@ -1,4 +1,6 @@
+from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from django.utils import timezone
 
 class PingConsumer(AsyncJsonWebsocketConsumer):
     """Development-only connectivity check. Not a real chat endpoint."""
@@ -21,9 +23,32 @@ class ProfileUpdatesConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self):
         await self.channel_layer.group_add(self.GROUP_NAME, self.channel_name)
         await self.accept()
+        user = self.scope.get('user')
+        if user and user.is_authenticated:
+            await self._set_user_online(user.pk, True)
+            await self.channel_layer.group_send(
+                self.GROUP_NAME,
+                {'type': 'user_status', 'user_id': user.pk, 'is_online': True},
+            )
 
     async def disconnect(self, close_code):
+        user = self.scope.get('user')
+        if user and user.is_authenticated:
+            await self._set_user_online(user.pk, False)
+            await self.channel_layer.group_send(
+                self.GROUP_NAME,
+                {'type': 'user_status', 'user_id': user.pk, 'is_online': False},
+            )
         await self.channel_layer.group_discard(self.GROUP_NAME, self.channel_name)
+
+    @database_sync_to_async
+    def _set_user_online(self, user_id, is_online):
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        User.objects.filter(pk=user_id).update(
+            is_online=is_online,
+            last_seen=timezone.now(),
+        )
 
     async def profile_updated(self, event):
         await self.send_json({

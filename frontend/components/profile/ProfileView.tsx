@@ -178,7 +178,7 @@ export function ProfileView({
     const onUserStatusChanged = (event: Event) => {
       const detail = (event as CustomEvent<{ userId?: string; isOnline?: boolean }>).detail;
       if (!detail?.userId) return;
-      if (isFriend && detail.userId === String(profile.user_id)) {
+      if ((isMe || isFriend) && detail.userId === String(profile.user_id)) {
         setLiveIsOnline(Boolean(detail.isOnline));
       }
       setProfileFriends((prev) =>
@@ -330,7 +330,7 @@ export function ProfileView({
               src={liveAvatar}
               className="relative h-24 w-24 text-4xl"
             />
-            {isFriend && liveIsOnline !== null && liveIsOnline !== undefined && (
+            {(isMe || isFriend) && liveIsOnline !== null && liveIsOnline !== undefined && (
               <span
                 title={liveIsOnline ? "Online" : "Offline"}
                 className={`absolute bottom-1 right-1 h-4 w-4 rounded-full ring-2 ring-white ${

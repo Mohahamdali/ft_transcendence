@@ -32,7 +32,14 @@ def my_profile(request):
             profile,
             context={"request": request}
         )
-        return Response(serializer.data)
+        data = dict(serializer.data)
+        last_seen = getattr(request.user, "last_seen", None)
+        data["is_online"] = bool(
+            getattr(request.user, "is_online", False)
+            and last_seen
+            and last_seen >= timezone.now() - timedelta(seconds=90)
+        )
+        return Response(data)
 
     serializer = ProfileSerializer(
         profile,
