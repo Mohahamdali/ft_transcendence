@@ -1,6 +1,8 @@
 
 from django.db import models, transaction
 from django.db.models import Count
+from django.shortcuts import get_object_or_404
+from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import api_view, permission_classes
@@ -10,14 +12,17 @@ from rest_framework.response import Response
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_post_interactors
 from apps.friends.models import Friendship
-from .models import Comment, Like, Post
+from .models import Comment, Like, Post, PostAttachment
 from .serializers import (
     ALLOWED_ATTACHMENT_TYPES,
     MAX_ATTACHMENTS_PER_POST,
     MAX_ATTACHMENT_SIZE,
     CommentSerializer,
+    PostAttachmentSerializer,
     PostSerializer,
 )
+
+User = get_user_model()
 
 
 class PostsPagination(PageNumberPagination):
@@ -28,9 +33,21 @@ class PostsPagination(PageNumberPagination):
 @permission_classes([IsAuthenticated])
 def posts_list(request):
     if request.method == "GET":
+        queryset = Post.objects.order_by("-created_at")
+        author_id = request.query_params.get("author")
+        if author_id is not None and author_id != "":
+            try:
+                author_pk = int(author_id)
+            except (TypeError, ValueError):
+                return Response(
+                    {"author": "Invalid author id."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            queryset = queryset.filter(author_id=author_pk)
+
         paginator = PostsPagination()
         posts = paginator.paginate_queryset(
-            Post.objects.order_by("-created_at"),
+            queryset,
             request,
         )
         serializer = PostSerializer(
@@ -236,3 +253,68 @@ def comment_detail(request, pk, comment_id):
     )
 
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def user_photos(request, user_id):
+    get_object_or_404(User, pk=user_id)
+    attachments = PostAttachment.objects.filter(
+        post__author_id=user_id,
+        file_type__startswith="image/",
+    ).order_by("-created_at")
+    serializer = PostAttachmentSerializer(
+        attachments,
+        many=True,
+        context={"request": request},
+    )
+    return Response(serializer.data)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def post_translate(request, pk):
+    import json
+    import urllib.parse
+    import urllib.request
+
+    post = get_object_or_404(Post, pk=pk)
+    text = (post.content or "").strip()
+    if not text:
+        return Response({"error": "Aucun texte à traduire."}, status=400)
+
+    raw_lang = str(request.data.get("target_lang") or "fr").strip().lower()
+    target_lang = raw_lang.split("-")[0] or "fr"
+
+    url = (
+        "https://translate.googleapis.com/translate_a/single?"
+        + urllib.parse.urlencode(
+            {
+                "client": "gtx",
+                "sl": "auto",
+                "tl": target_lang,
+                "dt": "t",
+                "q": text,
+            }
+        )
+    )
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        translated_parts = [part[0] for part in (payload[0] or []) if part and part[0]]
+        translated_text = "".join(translated_parts)
+        source_lang = payload[2] if len(payload) > 2 and isinstance(payload[2], str) else "auto"
+        return Response(
+            {
+                "translated_text": translated_text,
+                "source_lang": source_lang,
+                "target_lang": target_lang,
+                "same_language": source_lang.split("-")[0].lower() == target_lang,
+            }
+        )
+    except Exception:
+        return Response(
+            {"error": "La traduction est temporairement indisponible."},
+            status=502,
+        )

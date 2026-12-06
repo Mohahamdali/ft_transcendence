@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRightIcon, HeartIcon, ImageIcon, UsersIcon } from "@/components/icons";
@@ -8,6 +9,12 @@ import { LogoutButton } from "@/components/nav";
 import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
 import { PostsFeed } from "@/components/posts-feed";
+import {
+  PROFILE_CHANGED_EVENT,
+  avatarSrc,
+  fetchMyProfile,
+  type Profile,
+} from "@/lib/profile";
 
 const features = [
   {
@@ -29,6 +36,42 @@ const features = [
 
 export default function HomeContent() {
   const { user, loading } = useCurrentUser();
+  const [profile, setProfile] = useState<Profile | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setProfile(null);
+      return;
+    }
+
+    let active = true;
+    const loadProfile = () => {
+      fetchMyProfile()
+        .then((data) => {
+          if (active) setProfile(data);
+        })
+        .catch(() => {
+          if (active) setProfile(null);
+        });
+    };
+
+    loadProfile();
+    window.addEventListener(PROFILE_CHANGED_EVENT, loadProfile);
+    const onUserStatusChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; isOnline?: boolean }>).detail;
+      if (detail?.userId && detail.userId === String(user.id)) {
+        setProfile((prev) =>
+          prev ? { ...prev, is_online: Boolean(detail.isOnline) } : prev
+        );
+      }
+    };
+    window.addEventListener("user-status-changed", onUserStatusChanged);
+    return () => {
+      active = false;
+      window.removeEventListener(PROFILE_CHANGED_EVENT, loadProfile);
+      window.removeEventListener("user-status-changed", onUserStatusChanged);
+    };
+  }, [user?.id]);
 
   if (loading) {
     return (
@@ -39,22 +82,43 @@ export default function HomeContent() {
   }
 
 if (user) {
+  const coverUrl = avatarSrc(profile?.cover);
+  const avatarUrl = avatarSrc(profile?.avatar);
+  const isOnline = profile?.is_online ?? true;
+
   return (
     <div className="space-y-8">
       <section className="mx-auto w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-xl shadow-brand-900/10 ring-1 ring-brand-100">
         <div className="relative h-40 sm:h-48">
-          <Image
-            src="/connecta-hero.jpg"
-            alt=""
-            fill
-            sizes="(min-width: 640px) 576px, 100vw"
-            className="object-cover"
-            priority
-          />
+          {coverUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={coverUrl}
+              alt=""
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <Image
+              src="/connecta-hero.jpg"
+              alt=""
+              fill
+              sizes="(min-width: 640px) 576px, 100vw"
+              className="object-cover"
+              priority
+            />
+          )}
         </div>
 
         <div className="-mt-12 flex flex-col items-center px-8 pb-10 text-center">
-          <Avatar name={user.username} className="relative h-24 w-24 text-4xl" />
+          <div className="relative inline-block">
+            <Avatar name={user.username} src={avatarUrl} className="relative h-24 w-24 text-4xl" />
+            <span
+              title={isOnline ? "Online" : "Offline"}
+              className={`absolute bottom-1 right-1 h-4 w-4 rounded-full ring-2 ring-white ${
+                isOnline ? "bg-emerald-500" : "bg-slate-400"
+              }`}
+            />
+          </div>
 
           <h1 className="mt-4 text-2xl font-bold">{user.username}</h1>
 
@@ -68,7 +132,7 @@ if (user) {
         </div>
       </section>
 
-      <PostsFeed user={user} />
+      <PostsFeed user={user} avatarUrl={avatarUrl} isOnline={isOnline} />
     </div>
   );
 } // modify by maen-naj

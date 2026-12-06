@@ -56,3 +56,52 @@ class PostReactionTests(APITestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Like.objects.filter(post=self.post).exists())
+
+
+class ProfilePostsAndPhotosTests(APITestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.alice = user_model.objects.create_user(
+            username="alice",
+            email="alice@example.com",
+            password="test-password",
+        )
+        self.bob = user_model.objects.create_user(
+            username="bob",
+            email="bob@example.com",
+            password="test-password",
+        )
+        self.alice_post = Post.objects.create(author=self.alice, content="Alice post")
+        self.bob_post = Post.objects.create(author=self.bob, content="Bob post")
+        self.client.force_authenticate(user=self.alice)
+
+    def test_filter_posts_by_author(self):
+        response = self.client.get(f"/api/posts/?author={self.bob.pk}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["author"], "bob")
+
+    def test_user_photos_returns_only_image_attachments_for_user(self):
+        self.alice_post.attachments.create(
+            file="posts/2026/11/28/photo.png",
+            file_name="photo.png",
+            file_type="image/png",
+            file_size=123,
+        )
+        self.alice_post.attachments.create(
+            file="posts/2026/11/28/doc.pdf",
+            file_name="doc.pdf",
+            file_type="application/pdf",
+            file_size=456,
+        )
+        self.bob_post.attachments.create(
+            file="posts/2026/11/28/bob.jpg",
+            file_name="bob.jpg",
+            file_type="image/jpeg",
+            file_size=789,
+        )
+
+        response = self.client.get(f"/api/posts/users/{self.alice.pk}/photos/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["file_name"], "photo.png")

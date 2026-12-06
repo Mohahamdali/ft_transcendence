@@ -1,8 +1,8 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Avatar } from "@/components/ui";
-import type { CurrentUser } from "@/lib/api";
+import { apiPost, type CurrentUser } from "@/lib/api";
 import { REACTIONS, type Comment, type Post, type Reaction } from "./types";
 import styles from "./post-card.module.css";
 import composerStyles from "./post-composer.module.css";
@@ -62,6 +62,76 @@ export function PostCard({
 	onSubmitComment,
 	onDeleteComment,
 }: Props) {
+	const [translatedText, setTranslatedText] = useState<string | null>(null);
+	const [showTranslation, setShowTranslation] = useState(false);
+	const [translating, setTranslating] = useState(false);
+	const [translateError, setTranslateError] = useState<string | null>(null);
+	const [sameLanguageNote, setSameLanguageNote] = useState(false);
+
+	const getTargetLang = () => {
+		if (typeof document !== "undefined" && document.documentElement.lang) {
+			return document.documentElement.lang.split("-")[0].toLowerCase();
+		}
+		if (typeof navigator !== "undefined" && navigator.language) {
+			return navigator.language.split("-")[0].toLowerCase();
+		}
+		return "fr";
+	};
+
+	const targetLang = getTargetLang();
+	const labels =
+		targetLang === "ar"
+			? {
+					translate: "ترجمة",
+					translating: "جاري الترجمة...",
+					seeOriginal: "عرض النص الأصلي",
+					sameLang: "المنشور مكتوب بالفعل بلغتك.",
+				}
+			: targetLang === "en"
+				? {
+						translate: "Translate",
+						translating: "Translating...",
+						seeOriginal: "See original",
+						sameLang: "This post is already in your language.",
+					}
+				: {
+						translate: "Traduire",
+						translating: "Traduction...",
+						seeOriginal: "Voir l'original",
+						sameLang: "Cette publication est déjà dans votre langue.",
+					};
+
+	async function handleToggleTranslate() {
+		if (translatedText) {
+			setShowTranslation((prev) => !prev);
+			return;
+		}
+		setTranslating(true);
+		setTranslateError(null);
+		setSameLanguageNote(false);
+		try {
+			const result = await apiPost<{
+				translated_text: string;
+				same_language?: boolean;
+			}>(`/api/posts/${post.id}/translate/`, { target_lang: targetLang });
+			if (!result.ok || !result.data) {
+				throw new Error(`La traduction a échoué. Status: ${result.status}`);
+			}
+			if (result.data.same_language) {
+				setSameLanguageNote(true);
+			} else {
+				setTranslatedText(result.data.translated_text);
+				setShowTranslation(true);
+			}
+		} catch (err) {
+			setTranslateError(
+				err instanceof Error ? err.message : "La traduction a échoué.",
+			);
+		} finally {
+			setTranslating(false);
+		}
+	}
+
 	function renderAttachment(attachment: Post["attachments"][number]) {
 		if (!attachment.file_type.startsWith("image/")) {
 			return (
@@ -156,7 +226,34 @@ export function PostCard({
 				</div>
 			) : (
 				<>
-					{post.content && <p className={styles.caption}>{post.content}</p>}
+					{post.content && (
+						<div>
+							<p className={styles.caption}>{post.content}</p>
+							{showTranslation && translatedText && (
+								<p className={`${styles.caption} mt-2 border-l-2 border-brand-300 pl-3 text-slate-700`}>
+									{translatedText}
+								</p>
+							)}
+							{sameLanguageNote && (
+								<p className="mt-1 text-xs text-slate-400">{labels.sameLang}</p>
+							)}
+							{translateError && (
+								<p className="mt-1 text-xs text-red-600">{translateError}</p>
+							)}
+							<button
+								type="button"
+								onClick={() => void handleToggleTranslate()}
+								disabled={translating}
+								className="mt-1.5 text-xs font-semibold text-brand-600 hover:underline disabled:opacity-60"
+							>
+								{translating
+									? labels.translating
+									: showTranslation
+										? labels.seeOriginal
+										: labels.translate}
+							</button>
+						</div>
+					)}
 					{post.attachments.length > 0 && (
 						<div className={styles.attachments}>
 							{post.attachments.map(renderAttachment)}

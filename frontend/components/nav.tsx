@@ -43,15 +43,15 @@ export default function Nav() {
   const { user, loading } = useCurrentUser();
   const pathname = usePathname();
   const [avatar, setAvatar] = useState<string | null>(null);
-  const [isOnline, setIsOnline] = useState(true);
+  const [isOnline, setIsOnline] = useState<boolean>(true);
 
-  // Reload the avatar after navigation or profile updates.
+  // Reload the avatar after navigation or profile updates so changes show up immediately.
   useEffect(() => {
     if (!user) {
       setAvatar(null);
       return;
     }
-    const loadProfile = () => {
+    const loadAvatar = () => {
       fetchMyProfile()
         .then((profile) => {
           setAvatar(avatarSrc(profile.avatar));
@@ -61,40 +61,50 @@ export default function Nav() {
         })
         .catch(() => setAvatar(null));
     };
-    loadProfile();
-    window.addEventListener(PROFILE_CHANGED_EVENT, loadProfile);
-    const onStatusChanged = (event: Event) => {
+    loadAvatar();
+    window.addEventListener(PROFILE_CHANGED_EVENT, loadAvatar);
+    const onUserStatusChanged = (event: Event) => {
       const detail = (event as CustomEvent<{ userId?: string; isOnline?: boolean }>).detail;
-      if (detail?.userId === String(user.id)) {
+      if (detail?.userId && detail.userId === String(user.id)) {
         setIsOnline(Boolean(detail.isOnline));
       }
     };
-    window.addEventListener("user-status-changed", onStatusChanged);
+    window.addEventListener("user-status-changed", onUserStatusChanged);
     return () => {
-      window.removeEventListener(PROFILE_CHANGED_EVENT, loadProfile);
-      window.removeEventListener("user-status-changed", onStatusChanged);
+      window.removeEventListener(PROFILE_CHANGED_EVENT, loadAvatar);
+      window.removeEventListener("user-status-changed", onUserStatusChanged);
     };
   }, [user?.id, pathname]);
 
+  // Single shared WebSocket listener for real-time profile avatar updates.
   useEffect(() => {
     if (!user) return;
-    let socket: WebSocket | null = null;
+    let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let closed = false;
 
     const connect = () => {
       if (closed) return;
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      socket = new WebSocket(`${protocol}//${window.location.host}/ws/profile-updates/`);
-      socket.onmessage = (event) => {
+      ws = new WebSocket(`${protocol}//${window.location.host}/ws/profile-updates/`);
+      ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
           if (data.type === "profile_updated" && data.user_id) {
             window.dispatchEvent(
               new CustomEvent(PROFILE_CHANGED_EVENT, {
-                detail: { userId: String(data.user_id), avatar: data.avatar ?? null },
+                detail: {
+                  userId: String(data.user_id),
+                  avatar: data.avatar ?? null,
+                },
               }),
             );
+          } else if (
+            data.type === "friends.changed" &&
+            Array.isArray(data.user_ids) &&
+            data.user_ids.map(String).includes(String(user.id))
+          ) {
+            window.dispatchEvent(new CustomEvent("friends-changed"));
           } else if (data.type === "user.status" && data.user_id) {
             window.dispatchEvent(
               new CustomEvent("user-status-changed", {
@@ -106,11 +116,13 @@ export default function Nav() {
             );
           }
         } catch {
-          // Ignore malformed profile updates.
+          // ignore malformed messages
         }
       };
-      socket.onclose = () => {
-        if (!closed) reconnectTimer = setTimeout(connect, 3000);
+      ws.onclose = () => {
+        if (!closed) {
+          reconnectTimer = setTimeout(connect, 3000);
+        }
       };
     };
 
@@ -118,7 +130,7 @@ export default function Nav() {
     return () => {
       closed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
-      socket?.close();
+      ws?.close();
     };
   }, [user?.id]);
 

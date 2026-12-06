@@ -28,7 +28,14 @@ function isPaginatedPosts(value: unknown): value is PaginatedPosts {
 	);
 }
 
-export function usePostsFeed(user: CurrentUser) {
+export type UsePostsFeedOptions = {
+	authorId?: string | number;
+	authorUsername?: string;
+};
+
+export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
+	const authorId = options?.authorId;
+	const authorUsername = options?.authorUsername;
 	const uploadStartedAt = useRef<number | null>(null);
 	const uploadProgressTimer = useRef<ReturnType<typeof setTimeout> | null>(
 		null,
@@ -85,7 +92,11 @@ export function usePostsFeed(user: CurrentUser) {
 
 		async function loadPosts() {
 			try {
-				const response = await fetch("/api/posts/", {
+				const endpoint =
+					authorId !== undefined
+						? `/api/posts/?author=${encodeURIComponent(String(authorId))}`
+						: "/api/posts/";
+				const response = await fetch(endpoint, {
 					credentials: "same-origin",
 					cache: "no-store",
 					signal: controller.signal,
@@ -99,7 +110,11 @@ export function usePostsFeed(user: CurrentUser) {
 					throw new Error("Invalid posts response.");
 				}
 
-				setPosts(data.results);
+				const filteredResults = authorUsername
+					? data.results.filter((post) => post.author === authorUsername)
+					: data.results;
+
+				setPosts(filteredResults);
 				setNextPageUrl(data.next);
 			} catch (loadError) {
 				if (loadError instanceof Error && loadError.name === "AbortError") {
@@ -118,7 +133,7 @@ export function usePostsFeed(user: CurrentUser) {
 		setLoadingPosts(true);
 		loadPosts();
 		return () => controller.abort();
-	}, [user.id]);
+	}, [user.id, authorId, authorUsername]);
 
 	async function loadMorePosts() {
 		if (!nextPageUrl || loadingMore) return;
@@ -138,7 +153,10 @@ export function usePostsFeed(user: CurrentUser) {
 			if (!isPaginatedPosts(data)) {
 				throw new Error("Invalid posts response.");
 			}
-			setPosts((current) => [...current, ...data.results]);
+			const filteredResults = authorUsername
+				? data.results.filter((post) => post.author === authorUsername)
+				: data.results;
+			setPosts((current) => [...current, ...filteredResults]);
 			setNextPageUrl(data.next);
 		} catch (loadError) {
 			setError(

@@ -13,6 +13,7 @@ type Contact = {
   display_name: string;
   avatar: string | null;
   is_online: boolean;
+  last_seen?: string | null;
   room_name: string;
   last_message: {
     content: string;
@@ -32,6 +33,19 @@ type ChatMsg = {
   read_at?: string | null;
 };
 
+function formatLastSeen(lastSeen?: string | null): string {
+  if (!lastSeen) return "Offline";
+  const diffMs = Date.now() - new Date(lastSeen).getTime();
+  if (Number.isNaN(diffMs) || diffMs < 0) return "Offline";
+  const minutes = Math.floor(diffMs / 60000);
+  if (minutes < 1) return "Offline · à l'instant";
+  if (minutes < 60) return `Offline · il y a ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Offline · il y a ${hours} h`;
+  const days = Math.floor(hours / 24);
+  return `Offline · il y a ${days} j`;
+}
+
 export default function ChatPage() {
   const { user, loading } = useCurrentUser();
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -48,6 +62,7 @@ export default function ChatPage() {
   const typingSendTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingSentRef = useRef(false);
   const requestedRoomRef = useRef<string | null>(null);
+  const requestedUserIdRef = useRef<number | null>(null);
 
   const loadContacts = async () => {
     try {
@@ -62,10 +77,16 @@ export default function ChatPage() {
       setActiveContact((current) => {
         if (current) return data.find((contact) => contact.id === current.id) ?? current;
         const requestedRoom = requestedRoomRef.current;
+        const requestedUserId = requestedUserIdRef.current;
         const requestedContact = requestedRoom
           ? data.find((contact) => contact.room_name === requestedRoom)
-          : undefined;
-        if (requestedContact) requestedRoomRef.current = null;
+          : requestedUserId !== null
+            ? data.find((contact) => contact.id === requestedUserId)
+            : undefined;
+        if (requestedContact) {
+          requestedRoomRef.current = null;
+          requestedUserIdRef.current = null;
+        }
         return requestedContact ?? null;
       });
     } catch {
@@ -74,7 +95,11 @@ export default function ChatPage() {
   };
 
   useEffect(() => {
-    requestedRoomRef.current = new URLSearchParams(window.location.search).get("room");
+    const params = new URLSearchParams(window.location.search);
+    requestedRoomRef.current = params.get("room");
+    const requestedUserId = Number(params.get("user"));
+    requestedUserIdRef.current =
+      params.get("user") && !Number.isNaN(requestedUserId) ? requestedUserId : null;
   }, []);
 
   useEffect(() => {
@@ -441,13 +466,10 @@ export default function ChatPage() {
                         : activeContact.blocked_me
                           ? "Cet utilisateur vous a bloqué"
                           : activeContact.is_online ? (
-                        <span className="text-emerald-600 font-medium">Actif(ve) maintenant</span>
+                        <span className="text-emerald-600 font-medium">Online</span>
                       ) : (
-                        "Hors ligne"
+                        formatLastSeen(activeContact.last_seen)
                       )}
-                      {!activeContact.blocked_by_me &&
-                        !activeContact.blocked_me &&
-                        (connected ? " · Connecté" : " · Connexion...")}
                     </p>
                   </div>
                 </div>
