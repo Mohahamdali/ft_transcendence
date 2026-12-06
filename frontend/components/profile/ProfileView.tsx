@@ -96,10 +96,11 @@ export function ProfileView({
   );
   const requestSent = sentIds.includes(String(profile.user_id));
 
-  const feed = usePostsFeed(feedUser, {
-    authorId: profile.user_id,
-    authorUsername: profile.username,
-  });
+  const feed = usePostsFeed(feedUser);
+  const profilePosts = useMemo(
+    () => feed.posts.filter((post) => post.author === profile.username),
+    [feed.posts, profile.username],
+  );
 
   const [profileFriends, setProfileFriends] = useState<UserFriend[]>([]);
   const [friendsCount, setFriendsCount] = useState(0);
@@ -111,12 +112,12 @@ export function ProfileView({
 
   const fallbackPhotos = useMemo<UserPhoto[]>(
     () =>
-      feed.posts.flatMap((post) =>
+      profilePosts.flatMap((post) =>
         post.attachments.filter((attachment) =>
           attachment.file_type.startsWith("image/")
         )
       ),
-    [feed.posts]
+    [profilePosts]
   );
 
   const loadFriends = useCallback(async () => {
@@ -202,13 +203,13 @@ export function ProfileView({
 
   const postsPhotoKey = useMemo(
     () =>
-      feed.posts
+      profilePosts
         .map(
           (post) =>
             `${post.id}:${post.attachments.map((att) => att.id).join(",")}`
         )
         .join("|"),
-    [feed.posts]
+    [profilePosts]
   );
 
   useEffect(() => {
@@ -435,7 +436,7 @@ export function ProfileView({
 
           {feed.loadingPosts ? (
             <LoadingPosts />
-          ) : feed.posts.length === 0 ? (
+          ) : profilePosts.length === 0 ? (
             <EmptyUserPosts isMe={isMe} username={profile.username} />
           ) : (
             <section className={styles.postsSection} aria-label="User posts">
@@ -449,12 +450,12 @@ export function ProfileView({
                   </p>
                 </div>
                 <span className={styles.postCount}>
-                  Showing {feed.posts.length}
+                  Showing {profilePosts.length}
                 </span>
               </header>
 
               <div className={styles.postsList}>
-                {feed.posts.map(renderPost)}
+                {profilePosts.map(renderPost)}
               </div>
             </section>
           )}
