@@ -41,7 +41,7 @@ export default function HomeContent() {
 if (user) {
   return (
     <div className="space-y-8">
-      <section className="mx-auto w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-xl shadow-brand-900/10 ring-1 ring-brand-100">
+      <section className="mx-auto w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-xl shadow-brand-900/10 ring-1 ring-brand-100">
         <div className="relative h-40 sm:h-48">
           <Image
             src="/connecta-hero.jpg"

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import Nav from "@/components/nav";
+import SocialLayout from "@/components/social-layout";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,24 +12,12 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-brand-50 font-sans text-brand-900">
+      <body className="min-h-screen bg-slate-50 font-sans text-brand-900">
         <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
           <div className="absolute -left-40 -top-40 h-96 w-96 rounded-full bg-brand-200/60 blur-3xl" />
           <div className="absolute -bottom-40 -right-32 h-96 w-96 rounded-full bg-brand-400/20 blur-3xl" />
         </div>
-        <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 sm:px-6">
-          <Nav />
-          <main className="flex flex-1 flex-col justify-center py-8">{children}</main>
-          <footer className="flex flex-wrap items-center justify-center gap-6 py-6 text-sm text-slate-500">
-            <span>Connecta · Connect · Share · Belong</span>
-            <Link href="/privacy" className="transition hover:text-brand-600">
-              Privacy
-            </Link>
-            <Link href="/terms" className="transition hover:text-brand-600">
-              Terms of Service
-            </Link>
-          </footer>
-        </div>
+        <SocialLayout>{children}</SocialLayout>
       </body>
     </html>
   );
