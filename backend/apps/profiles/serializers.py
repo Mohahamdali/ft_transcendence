@@ -1,7 +1,47 @@
-# Serializer hiya li katkhali DRF change les donnees dyali mn DB l JSON format bach Frontend i9dar i9raha l3akso shih 
+# Serializer hiya li katkhali DRF change les donnees dyali mn DB l JSON format bach Frontend i9dar i9raha l3akso shih
 
+from PIL import Image
 from rest_framework import serializers
 from .models import Profile
+
+MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024  # 5 MB
+ALLOWED_IMAGE_CONTENT_TYPES = {
+    "image/jpeg",
+    "image/png",
+    "image/gif",
+    "image/webp",
+}
+ALLOWED_PIL_FORMATS = {"JPEG", "PNG", "GIF", "WEBP"}
+
+
+def _validate_profile_image(file):
+    if file is None:
+        return None
+
+    if file.size > MAX_PROFILE_IMAGE_SIZE:
+        raise serializers.ValidationError("L'image ne doit pas dépasser 5 MB.")
+
+    content_type = getattr(file, "content_type", None)
+    if content_type and content_type not in ALLOWED_IMAGE_CONTENT_TYPES:
+        raise serializers.ValidationError(
+            "Format non supporté. Utilisez JPEG, PNG, GIF ou WebP."
+        )
+
+    try:
+        file.seek(0)
+        with Image.open(file) as img:
+            img_format = img.format
+            img.verify()
+        file.seek(0)
+    except Exception:
+        raise serializers.ValidationError("Fichier image invalide ou corrompu.")
+
+    if img_format not in ALLOWED_PIL_FORMATS:
+        raise serializers.ValidationError(
+            "Format non supporté. Utilisez JPEG, PNG, GIF ou WebP."
+        )
+
+    return file
 
 
 class ProfileSerializer(serializers.ModelSerializer):
@@ -12,8 +52,10 @@ class ProfileSerializer(serializers.ModelSerializer):
         source="user.bio",
         required=False,
         allow_blank=True,
-        max_length=250
+        max_length=250,
     )
+    avatar = serializers.ImageField(required=False, allow_null=True)
+    cover = serializers.ImageField(required=False, allow_null=True)
 
     class Meta:
         model = Profile
@@ -23,19 +65,44 @@ class ProfileSerializer(serializers.ModelSerializer):
             "username",
             "bio",
             "avatar",
+            "cover",
             "date_of_birth",
             "location",
         )
         read_only_fields = ("id", "user_id", "username")
 
+    def validate_avatar(self, value):
+        return _validate_profile_image(value)
+
+    def validate_cover(self, value):
+        return _validate_profile_image(value)
+
     def update(self, instance, validated_data):
         user_data = validated_data.pop("user", {})
         bio = user_data.get("bio")
+
+        old_avatar_name = instance.avatar.name if instance.avatar else None
+        old_cover_name = instance.cover.name if instance.cover else None
+        avatar_updated = "avatar" in validated_data
+        cover_updated = "cover" in validated_data
+
+        avatar_storage = instance.avatar.storage if old_avatar_name else None
+        cover_storage = instance.cover.storage if old_cover_name else None
 
         profile = super().update(instance, validated_data)
 
         if bio is not None:
             profile.user.bio = bio
             profile.user.save(update_fields=["bio"])
+
+        if avatar_updated and old_avatar_name:
+            new_avatar_name = profile.avatar.name if profile.avatar else None
+            if old_avatar_name != new_avatar_name and avatar_storage:
+                avatar_storage.delete(old_avatar_name)
+
+        if cover_updated and old_cover_name:
+            new_cover_name = profile.cover.name if profile.cover else None
+            if old_cover_name != new_cover_name and cover_storage:
+                cover_storage.delete(old_cover_name)
 
         return profile

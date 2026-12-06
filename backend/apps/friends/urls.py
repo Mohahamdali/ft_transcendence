@@ -3,6 +3,7 @@ from . import views
 
 urlpatterns = [
     path("", views.get_friends, name="friends-list"),
+    path("user/<int:user_id>/", views.get_user_friends, name="user-friends"),
     path("users/", views.get_users, name="friends-users"),
     path("requests/", views.get_friend_requests, name="friend-requests"),
     path("sent-requests/", views.get_sent_requests, name="sent-friend-requests"),

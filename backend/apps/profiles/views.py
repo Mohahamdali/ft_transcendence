@@ -1,5 +1,11 @@
+from datetime import timedelta
+
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -26,7 +32,14 @@ def my_profile(request):
             profile,
             context={"request": request}
         )
-        return Response(serializer.data)
+        data = dict(serializer.data)
+        last_seen = getattr(request.user, "last_seen", None)
+        data["is_online"] = bool(
+            getattr(request.user, "is_online", False)
+            and last_seen
+            and last_seen >= timezone.now() - timedelta(seconds=90)
+        )
+        return Response(data)
 
     serializer = ProfileSerializer(
         profile,
@@ -37,6 +50,16 @@ def my_profile(request):
 
     if serializer.is_valid():
         serializer.save()
+        channel_layer = get_channel_layer()
+        if channel_layer is not None:
+            async_to_sync(channel_layer.group_send)(
+                "profile_updates",
+                {
+                    "type": "profile_updated",
+                    "user_id": request.user.id,
+                    "avatar": serializer.data.get("avatar"),
+                },
+            )
         return Response(serializer.data)
 
     return Response(
@@ -56,5 +79,22 @@ def user_profile(request, user_id):
         profile,
         context={"request": request}
     )
+    data = dict(serializer.data)
 
-    return Response(serializer.data)
+    from apps.friends.models import Friendship
+    is_friend = Friendship.objects.filter(
+        Q(sender=request.user, receiver=user)
+        | Q(sender=user, receiver=request.user),
+        status=Friendship.Status.ACCEPTED,
+    ).exists()
+    if is_friend:
+        last_seen = getattr(user, "last_seen", None)
+        data["is_online"] = bool(
+            getattr(user, "is_online", False)
+            and last_seen
+            and last_seen >= timezone.now() - timedelta(seconds=90)
+        )
+    else:
+        data["is_online"] = None
+
+    return Response(data)

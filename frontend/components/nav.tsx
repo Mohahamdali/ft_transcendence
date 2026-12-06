@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiPost, notifyAuthChanged } from "@/lib/api";
-import { avatarSrc, fetchMyProfile } from "@/lib/profile";
+import { PROFILE_CHANGED_EVENT, avatarSrc, fetchMyProfile } from "@/lib/profile";
 import GlobalSearch from "./global-search";
 import MessengerPanel from "./messenger-panel";
 import { Logo } from "./logo";
@@ -43,17 +43,84 @@ export default function Nav() {
   const { user, loading } = useCurrentUser();
   const pathname = usePathname();
   const [avatar, setAvatar] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(true);
 
-  // Reload the avatar after navigation so a new photo shows up right after saving.
+  // Reload the avatar after navigation or profile updates.
   useEffect(() => {
     if (!user) {
       setAvatar(null);
       return;
     }
-    fetchMyProfile()
-      .then((profile) => setAvatar(avatarSrc(profile.avatar)))
-      .catch(() => setAvatar(null));
+    const loadProfile = () => {
+      fetchMyProfile()
+        .then((profile) => {
+          setAvatar(avatarSrc(profile.avatar));
+          if (typeof profile.is_online === "boolean") {
+            setIsOnline(profile.is_online);
+          }
+        })
+        .catch(() => setAvatar(null));
+    };
+    loadProfile();
+    window.addEventListener(PROFILE_CHANGED_EVENT, loadProfile);
+    const onStatusChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; isOnline?: boolean }>).detail;
+      if (detail?.userId === String(user.id)) {
+        setIsOnline(Boolean(detail.isOnline));
+      }
+    };
+    window.addEventListener("user-status-changed", onStatusChanged);
+    return () => {
+      window.removeEventListener(PROFILE_CHANGED_EVENT, loadProfile);
+      window.removeEventListener("user-status-changed", onStatusChanged);
+    };
   }, [user?.id, pathname]);
+
+  useEffect(() => {
+    if (!user) return;
+    let socket: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let closed = false;
+
+    const connect = () => {
+      if (closed) return;
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      socket = new WebSocket(`${protocol}//${window.location.host}/ws/profile-updates/`);
+      socket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === "profile_updated" && data.user_id) {
+            window.dispatchEvent(
+              new CustomEvent(PROFILE_CHANGED_EVENT, {
+                detail: { userId: String(data.user_id), avatar: data.avatar ?? null },
+              }),
+            );
+          } else if (data.type === "user.status" && data.user_id) {
+            window.dispatchEvent(
+              new CustomEvent("user-status-changed", {
+                detail: {
+                  userId: String(data.user_id),
+                  isOnline: Boolean(data.is_online),
+                },
+              }),
+            );
+          }
+        } catch {
+          // Ignore malformed profile updates.
+        }
+      };
+      socket.onclose = () => {
+        if (!closed) reconnectTimer = setTimeout(connect, 3000);
+      };
+    };
+
+    connect();
+    return () => {
+      closed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      socket?.close();
+    };
+  }, [user?.id]);
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
@@ -104,6 +171,7 @@ export default function Nav() {
               <details className="relative ml-1">
                 <summary
                   aria-label={`Account menu for ${user.username}`}
+                  title={isOnline ? "Online" : "Offline"}
                   className="grid h-10 w-10 cursor-pointer list-none place-items-center rounded-full transition hover:bg-brand-50 [&::-webkit-details-marker]:hidden"
                 >
                   <Avatar name={user.username} src={avatar} className="h-9 w-9 text-sm ring-2 ring-white" />
