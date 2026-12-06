@@ -1,6 +1,6 @@
 "use client";
 
-import { avatarSrc, fetchUserProfile } from "@/lib/profile";
+import { PROFILE_CHANGED_EVENT, avatarSrc, fetchUserProfile } from "@/lib/profile";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Friendship, Person } from "./types";
 
@@ -21,6 +21,8 @@ type FriendsValue = {
   getUser: (id: string) => Person | undefined;
   sentRequests: { person: Person; requestId: number }[];
   cancelRequest: (requestId: number) => Promise<void>;
+  dismissedIds: string[];
+  dismissSuggestion: (id: string) => void;
 };
 
 const FriendsContext = createContext<FriendsValue | null>(null);
@@ -50,6 +52,7 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
   const [friendships, setFriendships] = useState<Friendship[]>([]);
   const [incoming, setIncoming] = useState<Friendship[]>([]);
   const [sent, setSent] = useState<Friendship[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -84,13 +87,23 @@ const refresh = useCallback(async () => {
     });
 
     const usersWithProfiles = await Promise.all(
-      people.map(async (u: { id: number; username: string }) => {
+      people.map(async (u: { id: number; username: string; is_online?: boolean | null; mutual_count?: number; mutual_friends?: { id: number; username: string }[] }) => {
         const profile = await fetchUserProfile(u.id).catch(() => null);
 
         return {
           id: String(u.id),
           name: u.username,
           avatar: avatarSrc(profile?.avatar),
+          cover: avatarSrc(profile?.cover),
+          bio: profile?.bio ?? "",
+          location: profile?.location ?? "",
+          dateOfBirth: profile?.date_of_birth ?? null,
+          isOnline: u.is_online ?? null,
+          mutualCount: u.mutual_count ?? 0,
+          mutualFriends: (u.mutual_friends ?? []).map((m) => ({
+            id: String(m.id),
+            name: m.username,
+          })),
         };
       })
     );
@@ -113,19 +126,80 @@ const refresh = useCallback(async () => {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  useEffect(() => {
+    const onProfileChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; avatar?: string | null }>).detail;
+      if (!detail?.userId) {
+        void refresh();
+        return;
+      }
+      const rawAvatar = avatarSrc(detail.avatar);
+      const nextAvatar = rawAvatar
+        ? `${rawAvatar}${rawAvatar.includes("?") ? "&" : "?"}v=${Date.now()}`
+        : null;
+      setCurrentUser((prev) =>
+        prev && prev.id === detail.userId ? { ...prev, avatar: nextAvatar } : prev
+      );
+      setUsers((prev) =>
+        prev.map((u) => (u.id === detail.userId ? { ...u, avatar: nextAvatar } : u))
+      );
+    };
+    window.addEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
+    const onFriendsChanged = () => {
+      void refresh();
+    };
+    window.addEventListener("friends-changed", onFriendsChanged);
+    const onUserStatusChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; isOnline?: boolean }>).detail;
+      if (!detail?.userId) return;
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === detail.userId && u.isOnline !== null && u.isOnline !== undefined
+            ? { ...u, isOnline: Boolean(detail.isOnline) }
+            : u
+        )
+      );
+    };
+    window.addEventListener("user-status-changed", onUserStatusChanged);
+    return () => {
+      window.removeEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
+      window.removeEventListener("friends-changed", onFriendsChanged);
+      window.removeEventListener("user-status-changed", onUserStatusChanged);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    try {
+      const saved = localStorage.getItem(`dismissed_suggestions_${currentUser.id}`);
+      if (saved) setDismissedIds(JSON.parse(saved));
+    } catch {
+      // ignore storage errors
+    }
+  }, [currentUser]);
+
+  const dismissSuggestion = useCallback((id: string) => {
+    setDismissedIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      if (currentUser) {
+        try {
+          localStorage.setItem(`dismissed_suggestions_${currentUser.id}`, JSON.stringify(next));
+        } catch {
+          // ignore storage errors
+        }
+      }
+      return next;
+    });
+  }, [currentUser]);
+
   const getUser = useCallback((id: string) => users.find((u) => u.id === id) ??
     (currentUser?.id === id ? currentUser : undefined), [users, currentUser]);
 
   const friends = useMemo(() => {
     if (!currentUser) return [];
     const ids = friendships.map((f) => String(f.sender) === currentUser.id ? String(f.receiver) : String(f.sender));
-    const seen = new Set<string>();
-    const uniqueIds = ids.filter((id) => {
-      if (seen.has(id)) return false;
-      seen.add(id);
-      return true;
-    });
-    return uniqueIds.map(getUser).filter((u): u is Person => Boolean(u));
+    return ids.map(getUser).filter((u): u is Person => Boolean(u));
   }, [friendships, currentUser, getUser]);
 
   const invitations = useMemo(() => incoming.map((r) => ({
@@ -165,6 +239,8 @@ const refresh = useCallback(async () => {
 
     cancelRequest: (id) =>
     runAction(() => post(`cancel-request/${id}/`, {})),
+    dismissedIds,
+    dismissSuggestion,
   };
   return <FriendsContext.Provider value={value}>{children}</FriendsContext.Provider>;
 }

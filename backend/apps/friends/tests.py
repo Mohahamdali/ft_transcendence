@@ -50,3 +50,33 @@ class FriendshipApiTests(APITestCase):
             "/api/friends/send-request/", {"receiver_id": self.alice.pk}, format="json"
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_get_user_friends_with_mutual_counts(self):
+        carol = User.objects.create_user(
+            username="carol", email="carol@example.test", password="test-password-123"
+        )
+        dave = User.objects.create_user(
+            username="dave", email="dave@example.test", password="test-password-123"
+        )
+        # alice <-> bob, alice <-> carol, bob <-> carol, bob <-> dave
+        Friendship.objects.create(
+            sender=self.alice, receiver=self.bob, status=Friendship.Status.ACCEPTED
+        )
+        Friendship.objects.create(
+            sender=self.alice, receiver=carol, status=Friendship.Status.ACCEPTED
+        )
+        Friendship.objects.create(
+            sender=self.bob, receiver=carol, status=Friendship.Status.ACCEPTED
+        )
+        Friendship.objects.create(
+            sender=self.bob, receiver=dave, status=Friendship.Status.ACCEPTED
+        )
+
+        self.client.force_authenticate(self.alice)
+        response = self.client.get(f"/api/friends/user/{self.bob.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["friends_count"], 3)
+        self.assertEqual(response.data["mutual_count"], 1)  # carol
+        by_name = {f["username"]: f for f in response.data["friends"]}
+        self.assertEqual(by_name["carol"]["mutual_count"], 1)  # bob is mutual
+        self.assertEqual(by_name["dave"]["mutual_count"], 1)  # bob is mutual

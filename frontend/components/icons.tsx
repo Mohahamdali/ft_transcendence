@@ -91,3 +91,39 @@ export function HeartIcon({ className = "h-6 w-6" }: IconProps) {
     </svg>
   );
 }
+
+export function FileTextIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M14 3.5H7.5A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5L14 3.5Z" />
+      <path d="M14 3.5V8.5H19" />
+      <path d="M9 13h6M9 16.5h4" />
+    </svg>
+  );
+}
+
+export function CalendarIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+      <path d="M8 3.5v3M16 3.5v3M3.5 9.5h17" />
+    </svg>
+  );
+}
+
+export function MapPinIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 20.5s-6.5-5.3-6.5-10.5a6.5 6.5 0 1 1 13 0c0 5.2-6.5 10.5-6.5 10.5Z" />
+      <circle cx="12" cy="10" r="2.3" />
+    </svg>
+  );
+}
+
+export function XIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  );
+}

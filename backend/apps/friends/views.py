@@ -1,6 +1,10 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Q # bach n9dar nbdir OR ola AND fi DB
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status #HTTP Status Codes ex : HTTP_404_NOT_FOUND
 from rest_framework.decorators import api_view, permission_classes
 # fun -> api o  qui defini had permission_classes les permission necessaire pour acceder a had API
@@ -15,8 +19,58 @@ User = get_user_model()
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_users(request):
-    users = User.objects.exclude(pk=request.user.pk).order_by("username")
-    return Response([{"id": user.pk, "username": user.username} for user in users])
+    users = list(User.objects.exclude(pk=request.user.pk).order_by("username"))
+    my_friend_ids = _accepted_friend_ids(request.user.pk)
+    user_ids = {u.pk for u in users}
+
+    friend_edges = Friendship.objects.filter(
+        Q(sender_id__in=user_ids) | Q(receiver_id__in=user_ids),
+        status=Friendship.Status.ACCEPTED,
+    ).values_list("sender_id", "receiver_id")
+
+    friends_by_id = {uid: set() for uid in user_ids}
+    for sender_id, receiver_id in friend_edges:
+        if sender_id in friends_by_id:
+            friends_by_id[sender_id].add(receiver_id)
+        if receiver_id in friends_by_id:
+            friends_by_id[receiver_id].add(sender_id)
+
+    all_mutual_ids = set()
+    for uid in user_ids:
+        all_mutual_ids |= (my_friend_ids & friends_by_id.get(uid, set()))
+    username_by_id = dict(
+        User.objects.filter(pk__in=all_mutual_ids).values_list("id", "username")
+    )
+
+    results = []
+    for user in users:
+        mutual_ids = sorted(
+            my_friend_ids & friends_by_id.get(user.pk, set()),
+            key=lambda uid: username_by_id.get(uid, "").lower(),
+        )
+        is_friend = user.pk in my_friend_ids
+        is_online = None
+        if is_friend:
+            last_seen = getattr(user, "last_seen", None)
+            is_online = bool(
+                getattr(user, "is_online", False)
+                and last_seen
+                and last_seen >= timezone.now() - timedelta(seconds=90)
+            )
+        results.append(
+            {
+                "id": user.pk,
+                "username": user.username,
+                "is_online": is_online,
+                "mutual_count": len(mutual_ids),
+                "mutual_friends": [
+                    {"id": uid, "username": username_by_id.get(uid, "")}
+                    for uid in mutual_ids
+                ],
+            }
+        )
+
+    return Response(results)
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
@@ -149,3 +203,75 @@ def cancel_friend_request(request, request_id):
             {"error": "Pending friend request not found"}, status=404)
     friendship.delete()
     return Response({"message": "Friend request cancelled successfully"})
+
+
+def _accepted_friend_ids(user_id):
+    rows = Friendship.objects.filter(
+        Q(sender_id=user_id) | Q(receiver_id=user_id),
+        status=Friendship.Status.ACCEPTED,
+    ).values_list("sender_id", "receiver_id")
+    return {
+        receiver_id if sender_id == user_id else sender_id
+        for sender_id, receiver_id in rows
+    }
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_user_friends(request, user_id):
+    target_user = get_object_or_404(User, pk=user_id)
+    my_friend_ids = _accepted_friend_ids(request.user.pk)
+    target_friend_ids = _accepted_friend_ids(target_user.pk)
+    mutual_with_target = len(my_friend_ids & target_friend_ids)
+
+    target_friends = (
+        User.objects.filter(pk__in=target_friend_ids)
+        .select_related("profile")
+        .order_by("username")
+    )
+
+    friend_edges = Friendship.objects.filter(
+        Q(sender_id__in=target_friend_ids) | Q(receiver_id__in=target_friend_ids),
+        status=Friendship.Status.ACCEPTED,
+    ).values_list("sender_id", "receiver_id")
+
+    friends_by_id = {fid: set() for fid in target_friend_ids}
+    for sender_id, receiver_id in friend_edges:
+        if sender_id in friends_by_id:
+            friends_by_id[sender_id].add(receiver_id)
+        if receiver_id in friends_by_id:
+            friends_by_id[receiver_id].add(sender_id)
+
+    results = []
+    for friend in target_friends:
+        profile = getattr(friend, "profile", None)
+        avatar_url = None
+        if profile and profile.avatar:
+            avatar_url = request.build_absolute_uri(profile.avatar.url)
+        mutual_count = len(my_friend_ids & friends_by_id.get(friend.pk, set()))
+        is_online = None
+        if friend.pk in my_friend_ids:
+            last_seen = getattr(friend, "last_seen", None)
+            is_online = bool(
+                getattr(friend, "is_online", False)
+                and last_seen
+                and last_seen >= timezone.now() - timedelta(seconds=90)
+            )
+        results.append(
+            {
+                "id": friend.pk,
+                "username": friend.username,
+                "avatar": avatar_url,
+                "is_online": is_online,
+                "mutual_count": mutual_count,
+            }
+        )
+
+    return Response(
+        {
+            "user_id": target_user.pk,
+            "friends_count": len(results),
+            "mutual_count": mutual_with_target,
+            "friends": results,
+        }
+    )

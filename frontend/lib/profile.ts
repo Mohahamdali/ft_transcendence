@@ -6,9 +6,34 @@ export type Profile = {
   username: string;
   bio: string;
   avatar: string | null;
+  cover: string | null;
   date_of_birth: string | null;
   location: string;
+  is_online?: boolean | null;
 };
+
+export const ALLOWED_PROFILE_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+] as const;
+
+export const MAX_PROFILE_IMAGE_BYTES = 5 * 1024 * 1024;
+
+export function validateProfileImageFile(file: File): string | null {
+  if (
+    !ALLOWED_PROFILE_IMAGE_TYPES.includes(
+      file.type as (typeof ALLOWED_PROFILE_IMAGE_TYPES)[number]
+    )
+  ) {
+    return "Format non supporté. Utilisez JPEG, PNG, GIF ou WebP.";
+  }
+  if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+    return "La taille de l'image ne doit pas dépasser 5 MB.";
+  }
+  return null;
+}
 
 export type ProfileUpdate = {
   bio?: string;
@@ -52,10 +77,17 @@ async function handleResponse(response: Response): Promise<Profile> {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
+    const fieldError =
+      data && typeof data === "object"
+        ? Object.values(data)
+            .flat()
+            .find((val): val is string => typeof val === "string")
+        : null;
     throw new Error(
       data?.detail ||
-      data?.error ||
-      `Erreur API: ${response.status}`
+        data?.error ||
+        fieldError ||
+        `Erreur API: ${response.status}`
     );
   }
 
@@ -112,14 +144,15 @@ export async function updateMyProfile(
   return notifyProfileChanged(await handleResponse(response));
 }
 
-// PATCH: Upload Avatar
-export async function uploadProfileAvatar(
+// PATCH: Upload Avatar or Cover
+export async function uploadProfileImage(
+  field: "avatar" | "cover",
   file: File
 ): Promise<Profile> {
   const csrfToken = await getCsrfToken();
 
   const formData = new FormData();
-  formData.append("avatar", file);
+  formData.append(field, file);
 
   const response = await fetch("/api/profile/me/", {
     method: "PATCH",
@@ -129,6 +162,33 @@ export async function uploadProfileAvatar(
       "X-CSRFToken": csrfToken,
     },
     body: formData,
+  });
+
+  return notifyProfileChanged(await handleResponse(response));
+}
+
+export async function uploadProfileAvatar(file: File): Promise<Profile> {
+  return uploadProfileImage("avatar", file);
+}
+
+export async function uploadProfileCover(file: File): Promise<Profile> {
+  return uploadProfileImage("cover", file);
+}
+
+export async function removeProfileImage(
+  field: "avatar" | "cover"
+): Promise<Profile> {
+  const csrfToken = await getCsrfToken();
+
+  const response = await fetch("/api/profile/me/", {
+    method: "PATCH",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken,
+    },
+    body: JSON.stringify({ [field]: null }),
   });
 
   return notifyProfileChanged(await handleResponse(response));
@@ -146,4 +206,63 @@ export function avatarSrc(avatar: string | null | undefined): string | null {
   } catch {
     return avatar;
   }
+}
+
+export type UserFriend = {
+  id: number;
+  username: string;
+  avatar: string | null;
+  is_online?: boolean | null;
+  mutual_count: number;
+};
+
+export type UserFriendsResponse = {
+  user_id: number;
+  friends_count: number;
+  mutual_count: number;
+  friends: UserFriend[];
+};
+
+export type UserPhoto = {
+  id: number;
+  file_name: string;
+  file_type: string;
+  file_size: number;
+  url: string;
+};
+
+export async function fetchUserFriends(
+  userId: string | number
+): Promise<UserFriendsResponse> {
+  const response = await fetch(`/api/friends/user/${userId}/`, {
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    throw new Error(
+      data?.detail || data?.error || `Erreur API: ${response.status}`
+    );
+  }
+
+  return data as UserFriendsResponse;
+}
+
+export async function fetchUserPhotos(
+  userId: string | number
+): Promise<UserPhoto[]> {
+  const response = await fetch(`/api/posts/users/${userId}/photos/`, {
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !Array.isArray(data)) {
+    throw new Error(
+      data?.detail || data?.error || `Erreur API: ${response.status}`
+    );
+  }
+
+  return data as UserPhoto[];
 }
