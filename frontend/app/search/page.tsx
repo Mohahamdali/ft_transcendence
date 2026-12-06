@@ -8,7 +8,6 @@ import {
   secondaryButtonClass,
 } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
-import { apiGet } from "@/lib/api";
 
 type UserResult = {
   id: number;
@@ -98,15 +97,15 @@ export default function SearchPage() {
 
     setLoading(true);
     setError(null);
-    void apiGet<SearchResponse>(
-      `/api/search/?${parameters.toString()}`,
-      controller.signal,
-    )
-      .then((response) => {
-        if (!response.ok || !response.data) {
-          throw new Error("Search request failed.");
-        }
-        setResults(response.data);
+    void fetch(`/api/search/?${parameters.toString()}`, {
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Search request failed.");
+        const data = await response.json() as SearchResponse;
+        setResults(data);
       })
       .catch((cause: unknown) => {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
