@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCurrentUser } from "@/components/use-current-user";
 import { Avatar } from "@/components/ui";
 import { apiDelete, apiPost } from "@/lib/api";
+import { formatChatTime } from "@/lib/chat-time";
 
 type Contact = {
   id: number;
@@ -15,7 +16,7 @@ type Contact = {
   room_name: string;
   last_message: {
     content: string;
-    time: string;
+    time: string | null;
     is_me: boolean;
   } | null;
   blocked_by_me: boolean;
@@ -376,7 +377,7 @@ export default function ChatPage() {
                         </span>
                         {contact.last_message && (
                           <span className="text-[11px] text-slate-400">
-                            {contact.last_message.time}
+                            {formatChatTime(contact.last_message.time)}
                           </span>
                         )}
                       </div>
@@ -508,7 +509,7 @@ export default function ChatPage() {
                                 isMe ? "text-blue-100" : "text-slate-400"
                               }`}
                             >
-                              {m.created_at}{isMe && m.read_at ? " · Vu" : ""}
+                              {formatChatTime(m.created_at)}{isMe && m.read_at ? " · Vu" : ""}
                             </span>
                           )}
                         </div>
