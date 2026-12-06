@@ -1,6 +1,5 @@
 "use client";
 
-<<<<<<< HEAD
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiPatch, apiPost } from "@/lib/api";
@@ -148,14 +147,5 @@ export function NotificationCenter({ userId }: Props) {
         </div>
       )}
     </section>
-=======
-// TEMPORARY placeholder so the frontend builds.
-// Replace this file with the real NotificationCenter when it is pushed.
-export function NotificationCenter({ userId }: { userId: number }) {
-  return (
-    <p data-user-id={userId} className="mx-auto max-w-xl rounded-2xl bg-white p-8 text-center text-brand-900">
-      Notifications are coming soon.
-    </p>
->>>>>>> 066e60553bce2943305f4d65a664a3fc69f089e0
   );
 }

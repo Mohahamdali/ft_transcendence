@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Avatar, inputClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
 import { apiPost } from "@/lib/api";
@@ -53,7 +53,22 @@ function getErrorMessage(data: unknown, fallback: string) {
 }
 
 export default function SearchPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-72 items-center justify-center">
+          <span className="h-8 w-8 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
+        </div>
+      }
+    >
+      <SearchContent />
+    </Suspense>
+  );
+}
+
+function SearchContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading: userLoading } = useCurrentUser();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchUser[]>([]);
@@ -68,6 +83,10 @@ export default function SearchPage() {
   const [busyUserId, setBusyUserId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setQuery(searchParams.get("q") ?? "");
+  }, [searchParams]);
 
   async function loadRelationships(signal?: AbortSignal) {
     const [friends, incoming, sent] = await Promise.all([

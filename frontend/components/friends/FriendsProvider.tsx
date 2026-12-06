@@ -119,7 +119,13 @@ const refresh = useCallback(async () => {
   const friends = useMemo(() => {
     if (!currentUser) return [];
     const ids = friendships.map((f) => String(f.sender) === currentUser.id ? String(f.receiver) : String(f.sender));
-    return ids.map(getUser).filter((u): u is Person => Boolean(u));
+    const seen = new Set<string>();
+    const uniqueIds = ids.filter((id) => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+    return uniqueIds.map(getUser).filter((u): u is Person => Boolean(u));
   }, [friendships, currentUser, getUser]);
 
   const invitations = useMemo(() => incoming.map((r) => ({
