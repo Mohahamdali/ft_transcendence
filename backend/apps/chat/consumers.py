@@ -218,7 +218,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def get_conversation(self, user, room_name):
-        conversation = get_conversation_for_room(user, room_name)
+        conversation = get_conversation_for_room(user, room_name, create=False)
         if conversation is None:
             return None
         other_user_id = other_user_id_from_room(room_name, user.pk)

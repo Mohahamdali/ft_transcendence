@@ -12,5 +12,6 @@ urlpatterns = [
     path("api/chat/", include("apps.chat.urls")),
     path("api/friends/", include("apps.friends.urls")),
     path("api/profile/", include("apps.profiles.urls")),
+    path("api/notifications/", include("apps.notifications.urls")),
     re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
 ]

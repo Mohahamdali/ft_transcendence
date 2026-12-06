@@ -59,7 +59,13 @@ def get_direct_conversation(user, other_user_id, create=True):
             return None
         conversation, _ = Conversation.objects.get_or_create(name=name)
 
-    conversation.participants.add(user, other_user)
+    if create:
+        conversation.participants.add(user, other_user)
+    elif not (
+        conversation.participants.filter(pk=user.pk).exists()
+        and conversation.participants.filter(pk=other_user.pk).exists()
+    ):
+        return None
     return conversation
 
 

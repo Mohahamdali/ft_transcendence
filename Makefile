@@ -41,7 +41,7 @@ docker-check:
 
 up: init docker-check ## Construire et démarrer les services en arrière-plan.
 	$(COMPOSE) up --build -d
-	@printf '%s\n' 'Application : https://localhost:8443' 'État des services : make ps'
+	@printf '%s\n' 'Application : https://localhost' 'État des services : make ps'
 
 build: init docker-check ## Construire les images (option : SERVICE=backend).
 	$(COMPOSE) build $(SERVICE)
@@ -68,7 +68,7 @@ ps: docker-check ## Afficher l'état des services.
 	$(COMPOSE) ps
 
 health: ## Vérifier la santé de l'API via HTTPS local (nécessite curl).
-	curl --fail --silent --show-error --insecure https://localhost:8443/api/health/
+	curl --fail --silent --show-error --insecure https://localhost/api/health/
 	@printf '\n'
 
 check: docker-check ## Vérifier Compose, Django et les types TypeScript ; services démarrés requis.

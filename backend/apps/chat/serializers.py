@@ -53,4 +53,7 @@ class ConversationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"recipient_id": "This conversation is not available."}
             )
+        if not conversation.explicitly_started:
+            conversation.explicitly_started = True
+            conversation.save(update_fields=["explicitly_started"])
         return conversation

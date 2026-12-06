@@ -111,15 +111,23 @@ class ChatRestApiTests(TestCase):
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_contacts_include_stable_room_and_block_status(self):
+        empty_room = direct_room_name(self.alice.pk, self.charlie.pk)
+        empty_conversation = Conversation.objects.create(name=empty_room)
+        empty_conversation.participants.add(self.alice, self.charlie)
+
         self.client.force_authenticate(user=self.alice)
         res = self.client.get("/api/chat/contacts/")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(res.data), 2)
+        self.assertEqual(len(res.data), 1)
         bob_contact = next(item for item in res.data if item["id"] == self.bob.pk)
         self.assertEqual(bob_contact["room_name"], self.room_name)
         self.assertFalse(bob_contact["blocked_by_me"])
         self.assertFalse(bob_contact["blocked_me"])
         self.assertEqual(bob_contact["last_message"]["content"], "Coucou Bob")
+        self.assertEqual(
+            self.client.get("/api/chat/conversations/").data[0]["name"],
+            self.room_name,
+        )
 
     def test_messages_history_is_available_to_participants(self):
         self.client.force_authenticate(user=self.bob)
@@ -151,6 +159,79 @@ class ChatRestApiTests(TestCase):
             format="json",
         )
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            self.client.post(
+                "/api/chat/conversations/",
+                {"recipient_id": self.alice.pk},
+                format="json",
+            ).status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_starting_an_existing_conversation_does_not_duplicate_it(self):
+        self.client.force_authenticate(user=self.alice)
+        first = self.client.post(
+            "/api/chat/conversations/",
+            {"recipient_id": self.bob.pk},
+            format="json",
+        )
+        second = self.client.post(
+            "/api/chat/conversations/",
+            {"recipient_id": self.bob.pk},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(first.data["id"], second.data["id"])
+        self.assertEqual(Conversation.objects.filter(name=self.room_name).count(), 1)
+
+    def test_explicitly_started_empty_conversation_is_listed(self):
+        self.client.force_authenticate(user=self.alice)
+        res = self.client.post(
+            "/api/chat/conversations/",
+            {"recipient_id": self.charlie.pk},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        conversation = Conversation.objects.get(name=res.data["name"])
+        self.assertTrue(conversation.explicitly_started)
+        contact = next(
+            item
+            for item in self.client.get("/api/chat/contacts/").data
+            if item["id"] == self.charlie.pk
+        )
+        self.assertIsNone(contact["last_message"])
+
+    def test_user_search_matches_display_name_and_excludes_self(self):
+        self.bob.first_name = "Robert"
+        self.bob.last_name = "Example"
+        self.bob.save(update_fields=["first_name", "last_name"])
+        self.client.force_authenticate(user=self.alice)
+
+        res = self.client.get("/api/chat/users/search/?q=Robert%20Example")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res.data), 1)
+        self.assertEqual(res.data[0]["id"], self.bob.pk)
+        self.assertEqual(res.data[0]["display_name"], "Robert Example")
+        self.assertNotIn("email", res.data[0])
+        self.assertNotIn("bio", res.data[0])
+
+        self.assertEqual(
+            self.client.get("/api/chat/users/search/?q=alice").data,
+            [],
+        )
+        self.assertEqual(
+            self.client.get("/api/chat/users/search/?q=%20%20").data,
+            [],
+        )
+
+    def test_search_disables_messaging_when_either_user_blocked(self):
+        ChatBlock.objects.create(blocker=self.bob, blocked=self.alice)
+        self.client.force_authenticate(user=self.alice)
+
+        res = self.client.get("/api/chat/users/search/?q=bob")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertFalse(res.data[0]["can_message"])
 
     def test_blocking_prevents_new_access_and_can_be_reversed(self):
         self.client.force_authenticate(user=self.alice)
@@ -218,6 +299,10 @@ class ChatConsumerUnitTests(TransactionTestCase):
         ).first()
 
     @database_sync_to_async
+    def conversation_exists(self, room_name):
+        return Conversation.objects.filter(name=room_name).exists()
+
+    @database_sync_to_async
     def create_block(self):
         ChatBlock.objects.create(blocker=self.alice, blocked=self.bob)
 
@@ -231,6 +316,12 @@ class ChatConsumerUnitTests(TransactionTestCase):
             self.charlie, self.room_name
         )
         self.assertIsNone(denied)
+
+    async def test_websocket_does_not_create_conversations(self):
+        room_name = direct_room_name(self.alice.pk, self.charlie.pk)
+        conversation = await self.consumer.get_conversation(self.alice, room_name)
+        self.assertIsNone(conversation)
+        self.assertFalse(await self.conversation_exists(room_name))
 
     async def test_websocket_rejects_anonymous_and_nonparticipants(self):
         with override_settings(
