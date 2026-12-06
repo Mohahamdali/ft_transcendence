@@ -1,398 +1,355 @@
+//SEARCH
 "use client";
-
 import Link from "next/link";
-import { Suspense, useEffect, useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Avatar, inputClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
+import { useEffect, useState } from "react";
+import {
+  cardClass,
+  inputClass,
+  secondaryButtonClass,
+} from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
-import { apiPost } from "@/lib/api";
+import { apiGet } from "@/lib/api";
 
-type SearchUser = {
+type UserResult = {
   id: number;
   username: string;
-  display_name: string;
-  avatar: string | null;
-  can_message: boolean;
+  is_online: boolean;
 };
 
-type FriendshipRequest = {
+type PostResult = {
   id: number;
-  sender: number;
-  receiver: number;
-  status: "pending" | "accepted" | "rejected";
+  content: string;
+  created_at: string;
+  author: { id: number; username: string };
 };
 
-type RelationshipData = {
-  friends: FriendshipRequest[];
-  incoming: FriendshipRequest[];
-  sent: FriendshipRequest[];
+type Page<T> = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
 };
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, {
-    credentials: "same-origin",
-    cache: "no-store",
-    signal,
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    const detail =
-      typeof data?.detail === "string" ? data.detail : "Unable to load search data.";
-    throw new Error(detail);
-  }
-  return data as T;
-}
+type SearchResponse = {
+  query: string;
+  users: Page<UserResult>;
+  posts: Page<PostResult>;
+};
 
-function getErrorMessage(data: unknown, fallback: string) {
-  if (data && typeof data === "object") {
-    const record = data as Record<string, unknown>;
-    if (typeof record.detail === "string") return record.detail;
-    if (typeof record.error === "string") return record.error;
-  }
-  return fallback;
-}
+const emptyPage = <T,>(): Page<T> => ({
+  count: 0,
+  next: null,
+  previous: null,
+  results: [],
+});
 
 export default function SearchPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-72 items-center justify-center">
-          <span className="h-8 w-8 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
-        </div>
-      }
-    >
-      <SearchContent />
-    </Suspense>
-  );
-}
-
-function SearchContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { user, loading: userLoading } = useCurrentUser();
+  const { user, loading: accountLoading } = useCurrentUser();
+  const [queryInput, setQueryInput] = useState("");
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchUser[]>([]);
-  const [relationships, setRelationships] = useState<RelationshipData>({
-    friends: [],
-    incoming: [],
-    sent: [],
+  const [searchType, setSearchType] = useState<"all" | "users" | "posts">("all");
+  const [sort, setSort] = useState("relevance");
+  const [onlineOnly, setOnlineOnly] = useState(false);
+  const [author, setAuthor] = useState("");
+  const [page, setPage] = useState(1);
+  const [retryIndex, setRetryIndex] = useState(0);
+  const [results, setResults] = useState<SearchResponse>({
+    query: "",
+    users: emptyPage<UserResult>(),
+    posts: emptyPage<PostResult>(),
   });
-  const [searching, setSearching] = useState(false);
-  const [relationshipsLoading, setRelationshipsLoading] = useState(true);
-  const [relationshipsReady, setRelationshipsReady] = useState(false);
-  const [busyUserId, setBusyUserId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
-    setQuery(searchParams.get("q") ?? "");
-  }, [searchParams]);
-
-  async function loadRelationships(signal?: AbortSignal) {
-    const [friends, incoming, sent] = await Promise.all([
-      getJson<FriendshipRequest[]>("/api/friends/", signal),
-      getJson<FriendshipRequest[]>("/api/friends/requests/", signal),
-      getJson<FriendshipRequest[]>("/api/friends/sent-requests/", signal),
-    ]);
-    setRelationships({ friends, incoming, sent });
-    setRelationshipsReady(true);
-  }
-
-  useEffect(() => {
-    if (userLoading) return;
-    if (!user) {
-      setRelationshipsLoading(false);
-      setRelationshipsReady(false);
-      return;
-    }
-    const controller = new AbortController();
-    setRelationshipsLoading(true);
-    setRelationshipsReady(false);
-    loadRelationships(controller.signal)
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setRelationshipsReady(false);
-          setError(cause instanceof Error ? cause.message : "Unable to load friends.");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setRelationshipsLoading(false);
-      });
-    return () => controller.abort();
-  }, [user, userLoading]);
-
-  useEffect(() => {
-    const term = query.trim();
-    if (!term || !user) {
-      setResults([]);
-      setSearching(false);
-      return;
-    }
-
-    const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      setSearching(true);
+      setQuery(queryInput.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [queryInput]);
+
+  useEffect(() => {
+    if (!user || !query) {
+      setResults({
+        query: "",
+        users: emptyPage<UserResult>(),
+        posts: emptyPage<PostResult>(),
+      });
+      setLoading(false);
       setError(null);
-      getJson<SearchUser[]>(
-        `/api/chat/users/search/?q=${encodeURIComponent(term)}`,
-        controller.signal,
-      )
-        .then(setResults)
-        .catch((cause: unknown) => {
-          if (!controller.signal.aborted) {
-            setResults([]);
-            setError(cause instanceof Error ? cause.message : "Search failed.");
-          }
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setSearching(false);
-        });
-    }, 250);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query, user]);
-
-  async function refreshRelationships() {
-    setRelationshipsReady(false);
-    await loadRelationships();
-  }
-
-  async function actOnFriendship(
-    person: SearchUser,
-    action: "send" | "accept" | "reject",
-    requestId?: number,
-  ) {
-    setBusyUserId(person.id);
-    setActionError(null);
-    try {
-      const path =
-        action === "send"
-          ? "/api/friends/send-request/"
-          : `/api/friends/${action}-request/${requestId}/`;
-      const body = action === "send" ? { receiver_id: person.id } : {};
-      const response = await apiPost(path, body);
-      if (!response.ok) {
-        setActionError(
-          getErrorMessage(response.data, "Unable to update the friend request."),
-        );
-        await refreshRelationships();
-        return;
-      }
-      await refreshRelationships();
-    } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : "Unable to update the friend request.",
-      );
-    } finally {
-      setBusyUserId(null);
+      return;
     }
-  }
 
-  async function startConversation(person: SearchUser) {
-    setBusyUserId(person.id);
-    setActionError(null);
-    try {
-      const response = await apiPost<{ name?: string }>(
-        "/api/chat/conversations/",
-        { recipient_id: person.id },
-      );
-      if (!response.ok || !response.data?.name) {
-        setActionError(
-          getErrorMessage(response.data, "Unable to start this conversation."),
-        );
-        return;
-      }
-      router.push(`/chat?room=${encodeURIComponent(response.data.name)}`);
-    } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : "Unable to start this conversation.",
-      );
-    } finally {
-      setBusyUserId(null);
+    const controller = new AbortController();
+    const parameters = new URLSearchParams({
+      q: query,
+      type: searchType,
+      sort,
+      page: String(page),
+      page_size: "10",
+    });
+    if (onlineOnly && searchType !== "posts") {
+      parameters.set("online", "true");
     }
-  }
+    if (author.trim() && searchType !== "users") {
+      parameters.set("author", author.trim());
+    }
 
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-  }
+    setLoading(true);
+    setError(null);
+    void apiGet<SearchResponse>(
+      `/api/search/?${parameters.toString()}`,
+      controller.signal,
+    )
+      .then((response) => {
+        if (!response.ok || !response.data) {
+          throw new Error("Search request failed.");
+        }
+        setResults(response.data);
+      })
+      .catch((cause: unknown) => {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        setError("Search could not be completed. Please try again.");
+      })
+      .finally(() => setLoading(false));
 
-  const relationshipFor = (personId: number) => {
-    const friendship = relationships.friends.find(
-      (row) =>
-        row.status === "accepted" &&
-        (row.sender === personId || row.receiver === personId),
-    );
-    if (friendship) return { status: "friends" as const };
+    return () => controller.abort();
+  }, [author, onlineOnly, page, query, retryIndex, searchType, sort, user]);
 
-    const incoming = relationships.incoming.find(
-      (row) => row.sender === personId && row.status === "pending",
-    );
-    if (incoming) return { status: "incoming" as const, requestId: incoming.id };
+  const showUsers = searchType !== "posts";
+  const showPosts = searchType !== "users";
+  const canGoBack = page > 1;
+  const canGoForward =
+    (showUsers && Boolean(results.users.next)) ||
+    (showPosts && Boolean(results.posts.next));
 
-    const sent = relationships.sent.find(
-      (row) => row.receiver === personId && row.status === "pending",
-    );
-    if (sent) return { status: "sent" as const };
-
-    return { status: "none" as const };
-  };
-
-  if (userLoading || relationshipsLoading) {
+  if (accountLoading) {
     return (
-      <div className="mx-auto flex min-h-72 w-full max-w-4xl items-center justify-center">
-        <span className="h-8 w-8 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
-      </div>
+      <p role="status" className="mx-auto p-8 text-sm text-slate-500">
+        Loading your account…
+      </p>
     );
   }
-
   if (!user) {
     return (
-      <div className="mx-auto w-full max-w-xl rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
-        <h1 className="text-xl font-bold">Sign in to find people</h1>
-        <Link href="/login" className={`${primaryButtonClass} mt-5`}>
-          Sign in
-        </Link>
-      </div>
+      <p className="mx-auto max-w-xl rounded-2xl bg-white p-8 text-center text-brand-900">
+        Sign in to search users and posts.
+      </p>
     );
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-6 px-4 py-5 sm:px-6 sm:py-8">
-      <header className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-7">
-        <p className="text-sm font-semibold text-brand-600">Connecta people</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-brand-900 sm:text-3xl">
-          Find people
-        </h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Search by username or name to connect and start a conversation.
+    <section className="mx-auto w-full max-w-5xl space-y-6">
+      <header>
+        <h1 className="text-3xl font-bold text-brand-900">Search Connecta</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Find people and posts by username, name, or post text.
         </p>
-        <form onSubmit={submitSearch} role="search" className="mt-5">
-          <label htmlFor="people-search" className="sr-only">
-            Search people
-          </label>
-          <input
-            id="people-search"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by name or username"
-            className={inputClass}
-          />
-        </form>
       </header>
 
-      {(error || actionError) && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
-          {actionError ?? error}
+      <form
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setQuery(queryInput.trim());
+          setPage(1);
+        }}
+        className={`${cardClass} grid gap-4 p-5 sm:grid-cols-2`}
+      >
+        <label className="sm:col-span-2">
+          <span className="mb-1 block text-sm font-semibold text-brand-900">
+            Search terms
+          </span>
+          <input
+            type="search"
+            value={queryInput}
+            onChange={(event) => setQueryInput(event.target.value)}
+            maxLength={100}
+            placeholder="Try a username or phrase"
+            className={inputClass}
+          />
+        </label>
+        <label>
+          <span className="mb-1 block text-sm font-semibold text-brand-900">
+            Search in
+          </span>
+          <select
+            value={searchType}
+            onChange={(event) => {
+              const nextType = event.target.value as "all" | "users" | "posts";
+              setSearchType(nextType);
+              if (nextType === "users" && (sort === "newest" || sort === "oldest")) {
+                setSort("relevance");
+              }
+              setPage(1);
+            }}
+            className={inputClass}
+          >
+            <option value="all">People and posts</option>
+            <option value="users">People</option>
+            <option value="posts">Posts</option>
+          </select>
+        </label>
+        <label>
+          <span className="mb-1 block text-sm font-semibold text-brand-900">
+            Sort
+          </span>
+          <select
+            value={sort}
+            onChange={(event) => {
+              setSort(event.target.value);
+              setPage(1);
+            }}
+            className={inputClass}
+          >
+            <option value="relevance">Most relevant</option>
+            <option value="newest" disabled={searchType === "users"}>Newest posts</option>
+            <option value="oldest" disabled={searchType === "users"}>Oldest posts</option>
+            <option value="username">Username / author</option>
+          </select>
+        </label>
+        {searchType !== "posts" && (
+          <label className="flex items-center gap-2 text-sm text-brand-900">
+            <input
+              type="checkbox"
+              checked={onlineOnly}
+              onChange={(event) => setOnlineOnly(event.target.checked)}
+              className="h-4 w-4 accent-brand-600"
+            />
+            Online users only
+          </label>
+        )}
+        {searchType !== "users" && (
+          <label>
+            <span className="mb-1 block text-sm font-semibold text-brand-900">
+              Post author
+            </span>
+            <input
+              type="search"
+              value={author}
+              onChange={(event) => {
+                setAuthor(event.target.value);
+                setPage(1);
+              }}
+              maxLength={150}
+              placeholder="Exact username"
+              className={inputClass}
+            />
+          </label>
+        )}
+        <div className="flex items-center justify-between gap-3 sm:col-span-2">
+          <p className="text-xs text-slate-500">Results update as you type.</p>
+          <button type="submit" className={secondaryButtonClass}>
+            Search
+          </button>
+        </div>
+      </form>
+
+      {error && (
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+          <button
+            type="button"
+            onClick={() => setRetryIndex((current) => current + 1)}
+            className="ml-2 font-semibold underline"
+          >
+            Retry
+          </button>
         </p>
       )}
-
-      <section aria-live="polite" className="space-y-3">
-        {!query.trim() ? (
-          <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-            Enter a name or username to search.
-          </p>
-        ) : searching ? (
-          <p className="rounded-2xl bg-white p-6 text-center text-sm text-slate-500 ring-1 ring-slate-200">
-            Searching…
-          </p>
-        ) : results.length === 0 && !error ? (
-          <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-            No people found. Try another name or username.
-          </p>
-        ) : (
-          results.map((person) => {
-            const relationship = relationshipFor(person.id);
-            const busy = busyUserId === person.id;
-            return (
-              <article
-                key={person.id}
-                className="flex flex-col gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center sm:px-5"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-4">
-                  <Avatar
-                    name={person.display_name}
-                    src={person.avatar}
-                    className="h-14 w-14 text-lg"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold text-brand-900">
-                      {person.display_name}
-                    </span>
-                    <span className="mt-0.5 block truncate text-sm text-slate-500">
-                      @{person.username}
-                    </span>
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                  {!relationshipsReady ? (
-                    <span className="px-2 text-sm text-slate-500">
-                      Friend status unavailable
-                    </span>
-                  ) : relationship.status === "friends" ? (
-                    <span className="rounded-xl bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700">
-                      Friends
-                    </span>
-                  ) : relationship.status === "sent" ? (
-                    <button
-                      type="button"
-                      disabled
-                      className={`${secondaryButtonClass} cursor-not-allowed`}
-                    >
-                      Request sent
-                    </button>
-                  ) : relationship.status === "incoming" ? (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void actOnFriendship(person, "accept", relationship.requestId)
-                        }
-                        className={primaryButtonClass}
+      {!query ? (
+        <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+          Enter a word or phrase to see matching people and posts.
+        </p>
+      ) : loading ? (
+        <p role="status" className="rounded-2xl bg-white p-8 text-center text-sm text-slate-500">
+          Searching…
+        </p>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {showUsers && (
+            <section className={`${cardClass} p-5`} aria-labelledby="people-results">
+              <h2 id="people-results" className="mb-4 text-xl font-bold text-brand-900">
+                People ({results.users.count})
+              </h2>
+              {results.users.results.length ? (
+                <ul className="space-y-2">
+                  {results.users.results.map((person) => (
+                    <li key={person.id}>
+                      <Link
+                        href={`/profile/${person.id}`}
+                        className="flex items-center justify-between rounded-xl p-3 hover:bg-brand-50"
                       >
-                        Accept
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void actOnFriendship(person, "reject", relationship.requestId)
-                        }
-                        className={secondaryButtonClass}
-                      >
-                        Reject
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void actOnFriendship(person, "send")}
-                      className={primaryButtonClass}
-                    >
-                      Add friend
-                    </button>
-                  )}
-                  {person.can_message && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void startConversation(person)}
-                      className={secondaryButtonClass}
-                    >
-                      Message
-                    </button>
-                  )}
-                </div>
-              </article>
-            );
-          })
-        )}
-      </section>
-    </main>
+                        <span className="font-semibold text-brand-800">
+                          {person.username}
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          {person.is_online ? "Online" : "Offline"}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-slate-500">No matching people.</p>
+              )}
+            </section>
+          )}
+          {showPosts && (
+            <section className={`${cardClass} p-5`} aria-labelledby="post-results">
+              <h2 id="post-results" className="mb-4 text-xl font-bold text-brand-900">
+                Posts ({results.posts.count})
+              </h2>
+              {results.posts.results.length ? (
+                <ul className="space-y-3">
+                  {results.posts.results.map((post) => (
+                    <li key={post.id} className="rounded-xl bg-brand-50/70 p-4">
+                      <p className="whitespace-pre-wrap break-words text-sm text-brand-900">
+                        {post.content}
+                      </p>
+                      <p className="mt-3 text-xs text-slate-500">
+                        By{" "}
+                        <Link
+                          href={`/profile/${post.author.id}`}
+                          className="font-semibold text-brand-700 hover:underline"
+                        >
+                          {post.author.username}
+                        </Link>{" "}
+                        · {new Date(post.created_at).toLocaleDateString()}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-slate-500">No matching posts.</p>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+
+      {query && !loading && (canGoBack || canGoForward) && (
+        <nav aria-label="Search result pages" className="flex justify-center gap-3">
+          <button
+            type="button"
+            disabled={!canGoBack}
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+            className={`${secondaryButtonClass} disabled:opacity-50`}
+          >
+            Previous
+          </button>
+          <span className="self-center text-sm text-slate-600">Page {page}</span>
+          <button
+            type="button"
+            disabled={!canGoForward}
+            onClick={() => setPage((current) => current + 1)}
+            className={`${secondaryButtonClass} disabled:opacity-50`}
+          >
+            Next
+          </button>
+        </nav>
+      )}
+    </section>
   );
 }
