@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import ProfileHeader from "@/components/profile/ProfileHeader";
 import ProfileInfo from "@/components/profile/ProfileInfo";
-import { PageLoading, primaryButtonClass } from "@/components/ui";
+import { PageLoading, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { fetchMyProfile, type Profile } from "@/lib/profile";
 
 export default function MyProfilePage() {
@@ -47,9 +47,14 @@ export default function MyProfilePage() {
         profile={profile}
         subtitle="Mon profil"
         actions={
-          <Link href="/profile/edit" className={primaryButtonClass}>
-            Modifier le profil
-          </Link>
+          <>
+            <Link href="/settings/security" className={secondaryButtonClass}>
+              Paramètres
+            </Link>
+            <Link href="/profile/edit" className={primaryButtonClass}>
+              Modifier le profil
+            </Link>
+          </>
         }
       />
       <ProfileInfo profile={profile} alwaysShowBirthDate />
