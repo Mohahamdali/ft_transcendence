@@ -9,6 +9,7 @@ class Conversation(models.Model):
         related_name="chat_conversations",
         blank=True,
     )
+    explicitly_started = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

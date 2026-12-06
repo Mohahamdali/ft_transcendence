@@ -1,5 +1,5 @@
 
-from django.db import transaction
+from django.db import models, transaction
 from django.db.models import Count
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
@@ -7,6 +7,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification, notify_post_interactors
+from apps.friends.models import Friendship
 from .models import Comment, Like, Post
 from .serializers import (
     ALLOWED_ATTACHMENT_TYPES,
@@ -85,6 +88,23 @@ def posts_list(request):
                 file_size=uploaded_file.size,
             )
 
+        friendship_pairs = Friendship.objects.filter(
+            status=Friendship.Status.ACCEPTED,
+        ).filter(
+            models.Q(sender=request.user) | models.Q(receiver=request.user)
+        ).values_list("sender_id", "receiver_id")
+        accepted_friend_ids = set()
+        for sender_id, receiver_id in friendship_pairs:
+            accepted_friend_ids.add(receiver_id if sender_id == request.user.pk else sender_id)
+        for recipient in request.user.__class__.objects.filter(pk__in=accepted_friend_ids):
+            create_notification(
+                recipient=recipient,
+                actor=request.user,
+                event_type=Notification.EventType.POST_CREATED,
+                message=f"{request.user.username} created a post.",
+                target_url="/posts",
+            )
+
     return Response(
         PostSerializer(post, context={"request": request}).data,
         status=status.HTTP_201_CREATED,
@@ -111,6 +131,7 @@ def post_like_toggle(request, pk):
         )
 
     like = Like.objects.filter(user=request.user, post=post).first()
+    previous_reaction = like.reaction if like else None
     if reaction is None or (like and like.reaction == reaction):
         if like is not None:
             like.delete()
@@ -126,6 +147,25 @@ def post_like_toggle(request, pk):
             reaction=reaction,
         )
         current_reaction = reaction
+
+    if current_reaction is None:
+        event_type = Notification.EventType.POST_UNLIKED
+        message = f"{request.user.username} removed a reaction from your post."
+    else:
+        event_type = (
+            Notification.EventType.POST_REACTION_UPDATED
+            if previous_reaction is not None
+            else Notification.EventType.POST_LIKED
+        )
+        message = f"{request.user.username} reacted to your post."
+    if post.author_id != request.user.pk:
+        create_notification(
+            recipient=post.author,
+            actor=request.user,
+            event_type=event_type,
+            message=message,
+            target_url="/posts",
+        )
 
     reaction_counts = {reaction: 0 for reaction in Like.Reaction.values}
     for item in post.likes.values("reaction").annotate(count=Count("id")):
@@ -157,8 +197,15 @@ def post_comments(request, pk):
 
     serializer = CommentSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    serializer.save(user=request.user, post=post)
-    return Response(serializer.data, status=status.HTTP_201_CREATED)
+    comment = serializer.save(user=request.user, post=post)
+    create_notification(
+        recipient=post.author,
+        actor=request.user,
+        event_type=Notification.EventType.COMMENT_CREATED,
+        message=f"{request.user.username} commented on your post.",
+        target_url="/posts",
+    )
+    return Response(CommentSerializer(comment).data, status=status.HTTP_201_CREATED)
 
 
 @api_view(["DELETE"])
@@ -178,6 +225,14 @@ def comment_detail(request, pk, comment_id):
             status=status.HTTP_403_FORBIDDEN,
         )
 
+    post_author = comment.post.author
     comment.delete()
+    create_notification(
+        recipient=post_author,
+        actor=request.user,
+        event_type=Notification.EventType.COMMENT_DELETED,
+        message=f"{request.user.username} deleted a comment on your post.",
+        target_url="/posts",
+    )
 
     return Response(status=status.HTTP_204_NO_CONTENT)

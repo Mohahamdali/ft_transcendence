@@ -60,6 +60,24 @@ export default function Nav() {
         {loading ? null : user ? (
           <>
             <Link
+              href="/"
+              className="rounded-xl px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-white"
+            >
+              Home
+            </Link>
+            <Link
+              href="/chat"
+              className="rounded-xl px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-white"
+            >
+              Messages
+            </Link>
+            <Link
+              href="/notification"
+              className="rounded-xl px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-white"
+            >
+              Notifications
+            </Link>
+            <Link
               href="/friends"
               className="rounded-xl px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-white"
             >

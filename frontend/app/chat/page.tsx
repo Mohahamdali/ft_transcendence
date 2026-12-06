@@ -9,6 +9,8 @@ import { apiDelete, apiPost } from "@/lib/api";
 type Contact = {
   id: number;
   username: string;
+  display_name: string;
+  avatar: string | null;
   is_online: boolean;
   room_name: string;
   last_message: {
@@ -18,6 +20,7 @@ type Contact = {
   } | null;
   blocked_by_me: boolean;
   blocked_me: boolean;
+  unread_count: number;
 };
 
 type ChatMsg = {
@@ -43,24 +46,35 @@ export default function ChatPage() {
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingSendTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingSentRef = useRef(false);
+  const requestedRoomRef = useRef<string | null>(null);
 
   const loadContacts = async () => {
     try {
       const res = await fetch("/api/chat/contacts/", { credentials: "same-origin" });
-      if (res.ok) {
-        const data: Contact[] = await res.json();
-        setContacts(data);
-        setErrorMessage(null);
-        setActiveContact((current) =>
-          current ? data.find((contact) => contact.id === current.id) ?? current : data[0] ?? null
-        );
-      } else {
+      if (!res.ok) {
         setErrorMessage("Impossible de charger les contacts.");
+        return;
       }
+      const data: Contact[] = await res.json();
+      setContacts(data);
+      setErrorMessage(null);
+      setActiveContact((current) => {
+        if (current) return data.find((contact) => contact.id === current.id) ?? current;
+        const requestedRoom = requestedRoomRef.current;
+        const requestedContact = requestedRoom
+          ? data.find((contact) => contact.room_name === requestedRoom)
+          : undefined;
+        if (requestedContact) requestedRoomRef.current = null;
+        return requestedContact ?? null;
+      });
     } catch {
       setErrorMessage("Erreur de connexion au serveur.");
     }
   };
+
+  useEffect(() => {
+    requestedRoomRef.current = new URLSearchParams(window.location.search).get("room");
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -290,25 +304,32 @@ export default function ChatPage() {
   );
 
   return (
-    <main className="mx-auto max-w-6xl p-2 sm:p-6">
-      <div className="flex h-[80vh] overflow-hidden rounded-3xl bg-white shadow-2xl shadow-brand-900/10 ring-1 ring-brand-100">
+    <main className="w-full max-w-none p-2 sm:p-4">
+      <div className="flex h-[calc(100dvh-11rem)] min-h-[32rem] overflow-hidden rounded-2xl bg-white shadow-xl shadow-brand-900/10 ring-1 ring-brand-100">
         
         {/* Colonne de gauche : Liste des discussions */}
         <aside
-          className={`w-full sm:w-80 md:w-96 flex flex-col border-r border-slate-100 bg-white ${
+          className={`flex w-full min-h-0 flex-col border-r border-slate-100 bg-white sm:w-80 md:w-96 ${
             activeContact ? "hidden sm:flex" : "flex"
           }`}
         >
-          <div className="p-4 border-b border-slate-100">
+          <div className="border-b border-slate-100 p-4">
             <div className="flex items-center justify-between mb-3">
-              <h1 className="text-xl font-bold text-brand-900">Discussions</h1>
+              <h1 className="text-xl font-bold text-brand-900">Messenger</h1>
               <span className="text-xs font-semibold px-2.5 py-1 bg-brand-50 text-brand-700 rounded-full">
                 {contacts.filter((c) => c.is_online).length} en ligne
               </span>
             </div>
+            <Link
+              href="/search"
+              className="mb-3 inline-flex w-full items-center justify-center rounded-xl bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-100"
+            >
+              Find people
+            </Link>
             <input
               type="text"
-              placeholder="Rechercher sur Messenger..."
+              aria-label="Search conversations"
+              placeholder="Search conversations"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full rounded-xl bg-slate-100 px-3.5 py-2 text-sm text-brand-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
@@ -322,8 +343,8 @@ export default function ChatPage() {
             {filteredContacts.length === 0 ? (
               <div className="p-6 text-center text-sm text-slate-400">
                 {contacts.length === 0
-                  ? "Créez un autre compte pour tester le chat privé !"
-                  : "Aucun contact correspondant."}
+                  ? "No conversations yet. Search for someone to start a conversation."
+                  : "No conversations match your search."}
               </div>
             ) : (
               filteredContacts.map((contact) => {
@@ -338,7 +359,11 @@ export default function ChatPage() {
                     }`}
                   >
                     <div className="relative">
-                      <Avatar name={contact.username} className="h-12 w-12 text-base ring-2 ring-white" />
+                      <Avatar
+                        name={contact.display_name}
+                        src={contact.avatar}
+                        className="h-12 w-12 text-base ring-2 ring-white"
+                      />
                       {contact.is_online && (
                         <span className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full bg-emerald-500 ring-2 ring-white" />
                       )}
@@ -347,7 +372,7 @@ export default function ChatPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-sm text-brand-900 truncate">
-                          {contact.username}
+                          {contact.display_name}
                         </span>
                         {contact.last_message && (
                           <span className="text-[11px] text-slate-400">
@@ -355,12 +380,17 @@ export default function ChatPage() {
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500 truncate mt-0.5">
+                      <p className="mt-0.5 truncate text-xs text-slate-500">
                         {contact.last_message
                           ? `${contact.last_message.is_me ? "Vous : " : ""}${contact.last_message.content}`
-                          : "Démarrer la discussion..."}
+                          : "Start a conversation"}
                       </p>
                     </div>
+                    {contact.unread_count > 0 && (
+                      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white">
+                        {contact.unread_count}
+                      </span>
+                    )}
                   </button>
                 );
               })
@@ -370,7 +400,7 @@ export default function ChatPage() {
 
         {/* Colonne de droite : Fil de discussion */}
         <section
-          className={`flex-1 flex-col bg-slate-50/40 ${
+          className={`min-w-0 flex-1 flex-col bg-slate-50/40 ${
             activeContact ? "flex" : "hidden sm:flex"
           }`}
         >
@@ -388,7 +418,11 @@ export default function ChatPage() {
                     ←
                   </button>
                   <div className="relative">
-                    <Avatar name={activeContact.username} className="h-10 w-10 text-base" />
+                    <Avatar
+                      name={activeContact.display_name}
+                      src={activeContact.avatar}
+                      className="h-10 w-10 text-base"
+                    />
                     {activeContact.is_online && (
                       <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" />
                     )}
@@ -398,7 +432,7 @@ export default function ChatPage() {
                       href={`/profile/${activeContact.id}`}
                       className="font-bold text-sm text-brand-900 leading-tight hover:underline"
                     >
-                      {activeContact.username}
+                      {activeContact.display_name}
                     </Link>
                     <p className="text-xs text-slate-500">
                       {activeContact.blocked_by_me
@@ -439,8 +473,12 @@ export default function ChatPage() {
                   </div>
                 ) : messages.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center text-center">
-                    <Avatar name={activeContact.username} className="h-16 w-16 text-2xl mb-2" />
-                    <h3 className="font-bold text-brand-900">{activeContact.username}</h3>
+                    <Avatar
+                      name={activeContact.display_name}
+                      src={activeContact.avatar}
+                      className="mb-2 h-16 w-16 text-2xl"
+                    />
+                    <h3 className="font-bold text-brand-900">{activeContact.display_name}</h3>
                     <p className="text-xs text-slate-400 max-w-xs mt-1">
                       Vous êtes connectés sur Connecta. Envoyez-lui votre premier message !
                     </p>
@@ -522,13 +560,19 @@ export default function ChatPage() {
             </>
           ) : (
             <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-              <div className="h-16 w-16 rounded-full bg-brand-50 flex items-center justify-center text-brand-600 mb-3 text-2xl font-bold">
-                💬
+              <div className="mb-3 grid h-16 w-16 place-items-center rounded-full bg-brand-50 text-2xl text-brand-600">
+                ✉
               </div>
-              <h2 className="text-lg font-bold text-brand-900">Vos messages</h2>
-              <p className="text-xs text-slate-500 max-w-xs mt-1">
-                Sélectionnez un contact pour commencer à discuter.
+              <h2 className="text-lg font-bold text-brand-900">Your messages</h2>
+              <p className="mt-1 max-w-xs text-sm text-slate-500">
+                Choose a conversation or find someone new to say hello.
               </p>
+              <Link
+                href="/search"
+                className="mt-4 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+              >
+                Find people
+              </Link>
             </div>
           )}
         </section>

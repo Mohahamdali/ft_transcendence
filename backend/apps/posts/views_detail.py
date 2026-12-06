@@ -6,6 +6,8 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from apps.users.permissions import check_owner
+from apps.notifications.models import Notification
+from apps.notifications.services import notify_post_interactors
 from .models import Post
 from .serializers import PostSerializer
 
@@ -31,7 +33,19 @@ def post_detail(request, pk):
         )
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        notify_post_interactors(
+            post=post,
+            actor=request.user,
+            event_type=Notification.EventType.POST_UPDATED,
+            message=f"{request.user.username} updated a post.",
+        )
         return Response(serializer.data)
 
+    notify_post_interactors(
+        post=post,
+        actor=request.user,
+        event_type=Notification.EventType.POST_DELETED,
+        message=f"{request.user.username} deleted a post.",
+    )
     post.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)

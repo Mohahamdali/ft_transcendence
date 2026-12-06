@@ -1,6 +1,8 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db.models import CharField, Count, F, Max, Q, Value
+from django.db.models.functions import Concat, Trim
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -8,11 +10,15 @@ from rest_framework import generics, permissions
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from django.db.models import Q
 
+from apps.profiles.models import Profile
 from .models import ChatBlock, Conversation
 from .serializers import ConversationSerializer, MessageSerializer
-from .services import direct_room_name, get_conversation_for_room
+from .services import (
+    direct_room_name,
+    get_conversation_for_room,
+    other_user_id_from_room,
+)
 
 User = get_user_model()
 
@@ -21,55 +27,92 @@ class ChatContactsListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        users = (
-            User.objects.exclude(id=request.user.id)
-            .values("id", "username", "is_online", "last_seen")
-            .order_by("username")
-        )
-
-        blocked_ids = set(
+        blocked_by_me = set(
             ChatBlock.objects.filter(blocker=request.user).values_list(
                 "blocked_id", flat=True
             )
         )
-        blocked_by_ids = set(
+        blocked_me = set(
             ChatBlock.objects.filter(blocked=request.user).values_list(
                 "blocker_id", flat=True
             )
         )
+        blocked_ids = blocked_by_me | blocked_me
+        conversations = (
+            request.user.chat_conversations
+            .annotate(
+                last_message_at=Max("messages__created_at"),
+                unread_count=Count(
+                    "messages",
+                    filter=Q(messages__read_at__isnull=True)
+                    & ~Q(messages__sender=request.user),
+                ),
+            )
+            .filter(Q(explicitly_started=True) | Q(messages__isnull=False))
+            .distinct()
+            .order_by(F("last_message_at").desc(nulls_last=True), "-created_at")
+        )
+
+        conversation_users = []
+        for conversation in conversations:
+            other_id = other_user_id_from_room(conversation.name, request.user.pk)
+            if (
+                other_id is not None
+                and conversation.participants.filter(pk=other_id).exists()
+            ):
+                conversation_users.append((conversation, other_id))
+
+        users = User.objects.filter(
+            pk__in={other_id for _, other_id in conversation_users}
+        ).in_bulk()
+        profiles = Profile.objects.filter(user_id__in=users).only(
+            "user_id", "avatar"
+        ).in_bulk(field_name="user_id")
         contacts = []
-        for u in users:
-            room_name = direct_room_name(request.user.id, u["id"])
-            is_blocked = u["id"] in blocked_ids or u["id"] in blocked_by_ids
-            conv = Conversation.objects.filter(
-                name=room_name, participants=request.user
-            ).first()
-
-            last_msg = None
-            if conv and not is_blocked:
-                last_m = conv.messages.order_by("-created_at").first()
-                if last_m:
-                    last_msg = {
-                        "content": last_m.content,
-                        "time": last_m.created_at.strftime("%H:%M"),
-                        "is_me": last_m.sender_id == request.user.id,
-                    }
-
-            last_seen = u["last_seen"]
+        for conversation, other_id in conversation_users:
+            other_user = users.get(other_id)
+            if other_user is None:
+                continue
+            profile = profiles.get(other_id)
+            is_blocked = other_id in blocked_ids
+            last_message = (
+                None
+                if is_blocked
+                else conversation.messages.order_by("-created_at").first()
+            )
+            last_seen = other_user.last_seen
             is_online = bool(
-                u["is_online"]
+                other_user.is_online
                 and last_seen
                 and last_seen >= timezone.now() - timedelta(seconds=90)
             )
             contacts.append(
                 {
-                    "id": u["id"],
-                    "username": u["username"],
+                    "id": other_id,
+                    "username": other_user.username,
+                    "display_name": (
+                        f"{other_user.first_name} {other_user.last_name}".strip()
+                        or other_user.username
+                    ),
+                    "avatar": (
+                        request.build_absolute_uri(profile.avatar.url)
+                        if profile and profile.avatar
+                        else None
+                    ),
                     "is_online": is_online,
-                    "room_name": room_name,
-                    "last_message": last_msg,
-                    "blocked_by_me": u["id"] in blocked_ids,
-                    "blocked_me": u["id"] in blocked_by_ids,
+                    "room_name": conversation.name,
+                    "last_message": (
+                        {
+                            "content": last_message.content,
+                            "time": last_message.created_at.strftime("%H:%M"),
+                            "is_me": last_message.sender_id == request.user.id,
+                        }
+                        if last_message
+                        else None
+                    ),
+                    "unread_count": 0 if is_blocked else conversation.unread_count,
+                    "blocked_by_me": other_id in blocked_by_me,
+                    "blocked_me": other_id in blocked_me,
                 }
             )
 
@@ -94,7 +137,10 @@ class ConversationListCreateView(generics.ListCreateAPIView):
         ]
         return (
             self.request.user.chat_conversations.exclude(name__in=blocked_room_names)
-            .order_by("-created_at")
+            .annotate(last_message_at=Max("messages__created_at"))
+            .filter(Q(explicitly_started=True) | Q(messages__isnull=False))
+            .order_by(F("last_message_at").desc(nulls_last=True), "-created_at")
+            .distinct()
         )
 
     def perform_create(self, serializer):
@@ -114,6 +160,65 @@ class MessageListView(generics.ListAPIView):
         if conversation is None:
             raise Http404
         return conversation.messages.select_related("sender").order_by("created_at")
+
+
+class UserSearchView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        query = request.query_params.get("q", "").strip()
+        if not query:
+            return Response([])
+        if len(query) > 100:
+            return Response(
+                {"detail": "Search text must be 100 characters or fewer."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        display_name = Trim(
+            Concat(
+                "first_name",
+                Value(" "),
+                "last_name",
+                output_field=CharField(),
+            )
+        )
+        users = list(
+            User.objects.exclude(pk=request.user.pk)
+            .annotate(display_name=display_name)
+            .filter(
+                Q(username__icontains=query) | Q(display_name__icontains=query)
+            )
+            .order_by("username")
+            .distinct()[:25]
+        )
+        profiles = Profile.objects.filter(
+            user_id__in=[user.pk for user in users]
+        ).only("user_id", "avatar").in_bulk(field_name="user_id")
+        blocked_pairs = ChatBlock.objects.filter(
+            Q(blocker=request.user) | Q(blocked=request.user)
+        ).values_list("blocker_id", "blocked_id")
+        blocked_user_ids = {
+            blocked_id if blocker_id == request.user.pk else blocker_id
+            for blocker_id, blocked_id in blocked_pairs
+        }
+
+        return Response(
+            [
+                {
+                    "id": user.pk,
+                    "username": user.username,
+                    "display_name": user.display_name or user.username,
+                    "avatar": (
+                        request.build_absolute_uri(profiles[user.pk].avatar.url)
+                        if user.pk in profiles and profiles[user.pk].avatar
+                        else None
+                    ),
+                    "can_message": user.pk not in blocked_user_ids,
+                }
+                for user in users
+            ]
+        )
 
 
 class ChatBlockView(APIView):
