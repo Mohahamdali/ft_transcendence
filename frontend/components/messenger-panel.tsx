@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
+import { formatChatTime } from "@/lib/chat-time";
 
 type Contact = {
   id: number;
@@ -14,7 +15,7 @@ type Contact = {
   room_name: string;
   last_message: {
     content: string;
-    time: string;
+    time: string | null;
     is_me: boolean;
   } | null;
   blocked_by_me: boolean;
@@ -329,12 +330,9 @@ export default function MessengerPanel() {
                           }`}
                         >
                           <p className="whitespace-pre-wrap break-words">{message.message}</p>
-                          {message.created_at && (
+                          {message.created_at !== undefined && (
                             <time className={`mt-1 block text-[10px] ${mine ? "text-white/70" : "text-slate-400"}`}>
-                              {new Date(message.created_at).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
+                              {formatChatTime(message.created_at)}
                             </time>
                           )}
                         </div>
@@ -406,7 +404,7 @@ export default function MessengerPanel() {
                           </span>
                           {contact.last_message && (
                             <span className="shrink-0 text-[10px] text-slate-400">
-                              {contact.last_message.time}
+                              {formatChatTime(contact.last_message.time)}
                             </span>
                           )}
                         </span>
