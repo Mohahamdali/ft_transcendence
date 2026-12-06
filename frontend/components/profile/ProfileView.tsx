@@ -96,7 +96,10 @@ export function ProfileView({
   );
   const requestSent = sentIds.includes(String(profile.user_id));
 
-  const feed = usePostsFeed(feedUser);
+  const feed = usePostsFeed(feedUser, {
+    authorId: profile.user_id,
+    authorUsername: profile.username,
+  });
   const profilePosts = useMemo(
     () => feed.posts.filter((post) => post.author === profile.username),
     [feed.posts, profile.username],
@@ -349,9 +352,14 @@ export function ProfileView({
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             {isMe ? (
-              <Link href="/profile/edit" className={primaryButtonClass}>
-                Modifier le profil
-              </Link>
+              <>
+                <Link href="/settings/security" className={secondaryButtonClass}>
+                  Paramètres
+                </Link>
+                <Link href="/profile/edit" className={primaryButtonClass}>
+                  Modifier le profil
+                </Link>
+              </>
             ) : (
               <>
                 {isFriend ? (

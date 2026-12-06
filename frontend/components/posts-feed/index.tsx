@@ -11,6 +11,8 @@ import styles from "./posts-feed.module.css";
 
 type Props = {
 	user: CurrentUser;
+	avatarUrl?: string | null;
+	isOnline?: boolean;
 };
 
 function LoadingPosts() {
@@ -39,7 +41,7 @@ function EmptyFeed() {
 	);
 }
 
-export function PostsFeed({ user }: Props) {
+export function PostsFeed({ user, avatarUrl, isOnline = true }: Props) {
 	const feed = usePostsFeed(user);
 
 	function toggleReactionPicker(postId: number) {
@@ -107,7 +109,15 @@ export function PostsFeed({ user }: Props) {
 				<aside className={styles.sidebar}>
 					<section className={styles.profileCard} aria-label="Your profile">
 						<div className={styles.profileAccent} />
-						<Avatar name={user.username} className={styles.profileAvatar} />
+						<div className="relative inline-block">
+							<Avatar name={user.username} src={avatarUrl} className={styles.profileAvatar} />
+							<span
+								title={isOnline ? "Online" : "Offline"}
+								className={`absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-white ${
+									isOnline ? "bg-emerald-500" : "bg-slate-400"
+								}`}
+							/>
+						</div>
 						<p className={styles.profileName}>{user.username}</p>
 						<p className={styles.profileHandle}>Your Connecta space</p>
 						<div className={styles.profileDivider} />
@@ -137,6 +147,8 @@ export function PostsFeed({ user }: Props) {
 				<div className={styles.feedColumn}>
 					<PostComposer
 						user={user}
+						avatarUrl={avatarUrl}
+						isOnline={isOnline}
 						content={feed.content}
 						files={feed.selectedFiles}
 						publishing={feed.publishing}

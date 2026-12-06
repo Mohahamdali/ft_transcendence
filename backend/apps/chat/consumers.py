@@ -215,6 +215,16 @@ class ChatConsumer(AsyncWebsocketConsumer):
         await self.redis.expire(key, PRESENCE_TTL_SECONDS)
         is_online = await self.redis.zcard(key) > 0
         await self.set_online_status(user, is_online)
+        channel_layer = getattr(self, "channel_layer", None)
+        if channel_layer is not None:
+            await channel_layer.group_send(
+                "profile_updates",
+                {
+                    "type": "user_status",
+                    "user_id": user.pk,
+                    "is_online": is_online,
+                },
+            )
 
     @database_sync_to_async
     def get_conversation(self, user, room_name):

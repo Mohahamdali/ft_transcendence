@@ -100,6 +100,7 @@ class ChatContactsListView(APIView):
                         else None
                     ),
                     "is_online": is_online,
+                    "last_seen": last_seen.isoformat() if last_seen else None,
                     "room_name": conversation.name,
                     "last_message": (
                         {
