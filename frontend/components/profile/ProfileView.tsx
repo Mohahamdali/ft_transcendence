@@ -80,7 +80,6 @@ export function ProfileView({
     friends: myFriends,
     sentIds,
     sentRequests,
-    rejectedIds,
     sendRequest,
     cancelRequest,
     removeFriend,
@@ -387,9 +386,7 @@ export function ProfileView({
                   >
                     {requestSent
                       ? "Annuler la demande"
-                      : rejectedIds.includes(String(profile.user_id))
-                        ? "Demande refusée — renvoyer"
-                        : "Envoyer une demande"}
+                      : "Envoyer une demande"}
                   </button>
                 )}
                 <Link
@@ -426,6 +423,7 @@ export function ProfileView({
           {isMe && (
             <PostComposer
               user={feedUser}
+              avatarUrl={liveAvatar}
               content={feed.content}
               files={feed.selectedFiles}
               publishing={feed.publishing}

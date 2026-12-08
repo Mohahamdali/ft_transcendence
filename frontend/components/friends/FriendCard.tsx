@@ -25,7 +25,6 @@ export default function FriendCard({
     cancelRequest,
     dismissSuggestion,
     sentIds,
-    rejectedIds,
   } = useFriends();
 
   const sent = sentIds.includes(person.id);
@@ -79,11 +78,7 @@ export default function FriendCard({
               onClick={() => void sendRequest(person.id)}
               className={smallPrimary}
             >
-              {sent
-                ? "Demande envoyée"
-                : rejectedIds.includes(person.id)
-                  ? "Refusée — renvoyer"
-                  : "Ajouter"}
+              {sent ? "Demande envoyée" : "Ajouter"}
             </button>
             <button
               type="button"

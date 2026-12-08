@@ -23,6 +23,7 @@ export type Attachment = {
 export type Post = {
 	id: number;
 	author: string;
+	author_avatar: string | null;
 	content: string;
 	created_at: string;
 	updated_at: string;

@@ -28,17 +28,19 @@ def my_profile(request):
     profile, created = Profile.objects.get_or_create(user=request.user)
 
     if request.method == "GET":
+        # Serving the user their own profile is itself proof of activity,
+        # so record it and report them online. This avoids a refresh race
+        # where a just-closed WebSocket left is_online=False in the DB.
+        User.objects.filter(pk=request.user.pk).update(
+            is_online=True,
+            last_seen=timezone.now(),
+        )
         serializer = ProfileSerializer(
             profile,
             context={"request": request}
         )
         data = dict(serializer.data)
-        last_seen = getattr(request.user, "last_seen", None)
-        data["is_online"] = bool(
-            getattr(request.user, "is_online", False)
-            and last_seen
-            and last_seen >= timezone.now() - timedelta(seconds=90)
-        )
+        data["is_online"] = True
         return Response(data)
 
     serializer = ProfileSerializer(

@@ -46,6 +46,7 @@ export default function EditProfilePage() {
   const [removingField, setRemovingField] = useState<
     "avatar" | "cover" | null
   >(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [cropTarget, setCropTarget] = useState<CropTarget | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -120,8 +121,17 @@ export default function EditProfilePage() {
     setError("");
     setMessage("");
     setUploadingField(field);
+    setUploadProgress(0);
     try {
-      const updated = await uploadProfileImage(field, croppedFile);
+      const updated = await uploadProfileImage(
+        field,
+        croppedFile,
+        setUploadProgress
+      );
+      // The upload is near-instant on a fast connection, so hold the completed
+      // bar briefly to let the fill animation play and stay visible.
+      setUploadProgress(100);
+      await new Promise((resolve) => setTimeout(resolve, 700));
       setProfile(updated);
       setCropTarget(null);
       setMessage(
@@ -137,6 +147,7 @@ export default function EditProfilePage() {
       );
     } finally {
       setUploadingField(null);
+      setUploadProgress(null);
     }
   }
 
@@ -407,6 +418,7 @@ export default function EditProfilePage() {
           outputHeight={cropTarget.field === "cover" ? 400 : 512}
           circular={cropTarget.field === "avatar"}
           saving={uploadingField !== null}
+          uploadProgress={uploadProgress}
           onCancel={() => setCropTarget(null)}
           onConfirm={handleConfirmCrop}
         />

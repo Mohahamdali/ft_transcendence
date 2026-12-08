@@ -33,6 +33,7 @@ class PostAttachmentSerializer(serializers.ModelSerializer):
 
 class PostSerializer(serializers.ModelSerializer):
     author = serializers.ReadOnlyField(source="author.username")
+    author_avatar = serializers.SerializerMethodField()
     reaction_counts = serializers.SerializerMethodField()
     my_reaction = serializers.SerializerMethodField()
     attachments = PostAttachmentSerializer(many=True, read_only=True)
@@ -42,6 +43,7 @@ class PostSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "author",
+            "author_avatar",
             "content",
             "created_at",
             "updated_at",
@@ -52,11 +54,21 @@ class PostSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "id",
             "author",
+            "author_avatar",
             "created_at",
             "updated_at",
             "reaction_counts",
             "my_reaction",
         ]
+
+    def get_author_avatar(self, obj):
+        profile = getattr(obj.author, "profile", None)
+        if profile and profile.avatar:
+            request = self.context.get("request")
+            if request:
+                return request.build_absolute_uri(profile.avatar.url)
+            return profile.avatar.url
+        return None
 
     def validate_content(self, value):
         content = value.strip()
