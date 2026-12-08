@@ -12,6 +12,7 @@ type Props = {
   outputHeight: number;
   circular?: boolean;
   saving?: boolean;
+  uploadProgress?: number | null;
   onCancel: () => void;
   onConfirm: (croppedFile: File) => void | Promise<void>;
 };
@@ -24,6 +25,7 @@ export default function ImageCropModal({
   outputHeight,
   circular = false,
   saving = false,
+  uploadProgress = null,
   onCancel,
   onConfirm,
 }: Props) {
@@ -322,23 +324,50 @@ export default function ImageCropModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-[#edf0f5] bg-[#fafbff] px-5 py-3.5">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onCancel}
-            className={secondaryButtonClass}
-          >
-            Annuler
-          </button>
-          <button
-            type="button"
-            disabled={saving || !naturalSize}
-            onClick={handleSave}
-            className={primaryButtonClass}
-          >
-            {saving ? "Enregistrement..." : "Appliquer et enregistrer"}
-          </button>
+        <div className="border-t border-[#edf0f5] bg-[#fafbff] px-5 py-3.5">
+          {uploadProgress !== null && (
+            <div className="mb-3">
+              <div className="mb-1 flex items-center justify-between text-xs font-medium text-slate-500">
+                <span>
+                  {uploadProgress < 100
+                    ? "Envoi en cours..."
+                    : "Finalisation..."}
+                </span>
+                <span>{uploadProgress}%</span>
+              </div>
+              <div
+                className="h-2 w-full overflow-hidden rounded-full bg-slate-100"
+                role="progressbar"
+                aria-label="Progression de l'envoi de l'image"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={uploadProgress}
+              >
+                <span
+                  className="block h-full rounded-full bg-brand-500 transition-[width] duration-700 ease-out"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
+          <div className="flex items-center justify-end gap-3">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onCancel}
+              className={secondaryButtonClass}
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              disabled={saving || !naturalSize}
+              onClick={handleSave}
+              className={primaryButtonClass}
+            >
+              {saving ? "Enregistrement..." : "Appliquer et enregistrer"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

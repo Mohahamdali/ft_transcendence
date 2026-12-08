@@ -33,7 +33,9 @@ class PostsPagination(PageNumberPagination):
 @permission_classes([IsAuthenticated])
 def posts_list(request):
     if request.method == "GET":
-        queryset = Post.objects.order_by("-created_at")
+        queryset = Post.objects.select_related("author__profile").order_by(
+            "-created_at"
+        )
         author_id = request.query_params.get("author")
         if author_id is not None and author_id != "":
             try:

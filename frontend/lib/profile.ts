@@ -145,34 +145,83 @@ export async function updateMyProfile(
 }
 
 // PATCH: Upload Avatar or Cover
+// Extract the same error message handleResponse() would, from a parsed body.
+function profileErrorMessage(data: unknown, status: number): string {
+  const fieldError =
+    data && typeof data === "object"
+      ? Object.values(data as Record<string, unknown>)
+          .flat()
+          .find((val): val is string => typeof val === "string")
+      : null;
+  const record = data as { detail?: string; error?: string } | null;
+  return (
+    record?.detail || record?.error || fieldError || `Erreur API: ${status}`
+  );
+}
+
 export async function uploadProfileImage(
   field: "avatar" | "cover",
-  file: File
+  file: File,
+  onUploadProgress?: (progress: number) => void
 ): Promise<Profile> {
   const csrfToken = await getCsrfToken();
 
   const formData = new FormData();
   formData.append(field, file);
 
-  const response = await fetch("/api/profile/me/", {
-    method: "PATCH",
-    credentials: "same-origin",
-    cache: "no-store",
-    headers: {
-      "X-CSRFToken": csrfToken,
-    },
-    body: formData,
+  // XMLHttpRequest (not fetch) so we can report real-time upload progress.
+  const profile = await new Promise<Profile>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PATCH", "/api/profile/me/");
+    request.withCredentials = true;
+    request.timeout = 120000;
+    request.setRequestHeader("X-CSRFToken", csrfToken);
+
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable && onUploadProgress) {
+        onUploadProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    });
+
+    request.addEventListener("load", () => {
+      let data: unknown = null;
+      try {
+        data = JSON.parse(request.responseText);
+      } catch {
+        data = null;
+      }
+      if (request.status >= 200 && request.status < 300) {
+        resolve(data as Profile);
+      } else {
+        reject(new Error(profileErrorMessage(data, request.status)));
+      }
+    });
+
+    request.addEventListener("error", () => {
+      reject(new Error("Erreur réseau lors de l'envoi de l'image."));
+    });
+    request.addEventListener("timeout", () => {
+      reject(new Error("L'envoi de l'image a expiré. Réessayez."));
+    });
+
+    request.send(formData);
   });
 
-  return notifyProfileChanged(await handleResponse(response));
+  return notifyProfileChanged(profile);
 }
 
-export async function uploadProfileAvatar(file: File): Promise<Profile> {
-  return uploadProfileImage("avatar", file);
+export async function uploadProfileAvatar(
+  file: File,
+  onUploadProgress?: (progress: number) => void
+): Promise<Profile> {
+  return uploadProfileImage("avatar", file, onUploadProgress);
 }
 
-export async function uploadProfileCover(file: File): Promise<Profile> {
-  return uploadProfileImage("cover", file);
+export async function uploadProfileCover(
+  file: File,
+  onUploadProgress?: (progress: number) => void
+): Promise<Profile> {
+  return uploadProfileImage("cover", file, onUploadProgress);
 }
 
 export async function removeProfileImage(

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Avatar } from "@/components/ui";
 import { apiPost, type CurrentUser } from "@/lib/api";
+import { avatarSrc } from "@/lib/profile";
 import { REACTIONS, type Comment, type Post, type Reaction } from "./types";
 import styles from "./post-card.module.css";
 import composerStyles from "./post-composer.module.css";
@@ -166,7 +167,11 @@ export function PostCard({
 	return (
 		<article className={styles.card}>
 			<header className={styles.header}>
-				<Avatar name={post.author} className={styles.avatar} />
+				<Avatar
+					name={post.author}
+					src={avatarSrc(post.author_avatar)}
+					className={styles.avatar}
+				/>
 				<div className={styles.identity}>
 					<p className={styles.author}>{post.author}</p>
 					<time className={styles.date} dateTime={post.created_at}>
