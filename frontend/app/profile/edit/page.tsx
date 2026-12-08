@@ -23,6 +23,7 @@ import {
   validateProfileImageFile,
   type Profile,
 } from "@/lib/profile";
+import { useI18n } from "@/lib/i18n";
 
 const labelClass = "mb-2 block text-sm font-semibold text-brand-900";
 
@@ -33,6 +34,7 @@ type CropTarget = {
 
 export default function EditProfilePage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [bio, setBio] = useState("");
   const [location, setLocation] = useState("");
@@ -63,7 +65,7 @@ export default function EditProfilePage() {
         setError(
           err instanceof Error
             ? err.message
-            : "Impossible de charger le profil."
+            : t("errors.generic")
         )
       )
       .finally(() => setLoading(false));
@@ -86,7 +88,7 @@ export default function EditProfilePage() {
       setError(
         err instanceof Error
           ? err.message
-          : "Erreur lors de la modification."
+          : t("errors.generic")
       );
     } finally {
       setSaving(false);
@@ -135,15 +137,15 @@ export default function EditProfilePage() {
       setProfile(updated);
       setCropTarget(null);
       setMessage(
-        field === "cover"
-          ? "Votre photo de couverture a été modifiée."
-          : "Votre photo de profil a été modifiée."
+        t("profile.imageUpdated", {
+          image: field === "cover" ? t("profile.cover") : t("profile.photo"),
+        })
       );
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Erreur lors de l'envoi de l'image."
+          : t("profile.imageUploadFailed")
       );
     } finally {
       setUploadingField(null);
@@ -159,22 +161,22 @@ export default function EditProfilePage() {
       const updated = await removeProfileImage(field);
       setProfile(updated);
       setMessage(
-        field === "cover"
-          ? "Votre photo de couverture a été supprimée."
-          : "Votre photo de profil a été supprimée."
+        t("profile.imageRemoved", {
+          image: field === "cover" ? t("profile.cover") : t("profile.photo"),
+        })
       );
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Erreur lors de la suppression de l'image."
+          : t("profile.imageRemoveFailed")
       );
     } finally {
       setRemovingField(null);
     }
   }
 
-  if (loading) return <PageLoading label="Chargement..." />;
+  if (loading) return <PageLoading label={t("common.loading")} />;
 
   if (!profile) {
     return (
@@ -183,10 +185,10 @@ export default function EditProfilePage() {
           role="alert"
           className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200"
         >
-          {error || "Profil introuvable."}
+          {error || t("profile.notFound")}
         </p>
         <Link href="/profile/me" className={secondaryButtonClass}>
-          Retour au profil
+          {t("profile.returnToProfile")}
         </Link>
       </div>
     );
@@ -201,10 +203,10 @@ export default function EditProfilePage() {
     <div className="mx-auto w-full max-w-2xl px-4 py-5 sm:px-6 sm:py-8">
       <div className="mb-6">
         <h1 className="text-3xl font-bold tracking-tight text-brand-900">
-          Modifier mon profil
+          {t("profile.editHeading")}
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Modifiez votre couverture, votre photo et vos informations personnelles.
+          {t("profile.editDescription")}
         </p>
       </div>
 
@@ -230,14 +232,14 @@ export default function EditProfilePage() {
         <div className="mb-8 border-b border-slate-100 pb-8">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
-              <p className="font-semibold text-brand-900">Photo de couverture</p>
+              <p className="font-semibold text-brand-900">{t("profile.coverPhoto")}</p>
               <p className="text-xs text-slate-500">
-                JPEG, PNG, GIF ou WebP · Maximum 5 MB.
+                {t("profile.imageConstraints")}
               </p>
             </div>
             {!coverUrl && (
               <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-600">
-                Couverture par défaut
+                {t("profile.defaultCover")}
               </span>
             )}
           </div>
@@ -247,13 +249,13 @@ export default function EditProfilePage() {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={coverUrl}
-                alt="Couverture actuelle"
+                alt={t("profile.currentCover")}
                 className="h-full w-full object-cover"
               />
             ) : (
               <Image
                 src="/connecta-hero.jpg"
-                alt="Couverture par défaut"
+                alt={t("profile.defaultCover")}
                 fill
                 sizes="(min-width: 640px) 608px, 100vw"
                 className="object-cover"
@@ -266,10 +268,10 @@ export default function EditProfilePage() {
               className={`${primaryButtonClass} cursor-pointer ${busyCover ? "pointer-events-none opacity-60" : ""}`}
             >
               {uploadingField === "cover"
-                ? "Envoi en cours..."
+                ? t("profile.uploading")
                 : coverUrl
-                  ? "Changer la couverture"
-                  : "Ajouter une couverture"}
+                  ? t("profile.changeCover")
+                  : t("profile.addCover")}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/gif,image/webp"
@@ -287,8 +289,8 @@ export default function EditProfilePage() {
                 className={`${secondaryButtonClass} hover:!border-red-200 hover:!bg-red-50 hover:!text-red-700`}
               >
                 {removingField === "cover"
-                  ? "Suppression..."
-                  : "Supprimer la couverture"}
+                  ? t("profile.saving")
+                  : t("profile.removeCover")}
               </button>
             )}
           </div>
@@ -302,14 +304,14 @@ export default function EditProfilePage() {
             className="h-24 w-24 text-3xl"
           />
           <div className="min-w-0 flex-1">
-            <p className="mb-2 font-semibold text-brand-900">Photo de profil</p>
+            <p className="mb-2 font-semibold text-brand-900">{t("profile.profilePhoto")}</p>
             <div className="flex flex-wrap items-center gap-3">
               <label
                 className={`${primaryButtonClass} cursor-pointer ${busyAvatar ? "pointer-events-none opacity-60" : ""}`}
               >
                 {uploadingField === "avatar"
-                  ? "Envoi en cours..."
-                  : "Changer la photo"}
+                  ? t("profile.uploading")
+                  : t("profile.changePhoto")}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/gif,image/webp"
@@ -327,13 +329,13 @@ export default function EditProfilePage() {
                   className={`${secondaryButtonClass} hover:!border-red-200 hover:!bg-red-50 hover:!text-red-700`}
                 >
                   {removingField === "avatar"
-                    ? "Suppression..."
-                    : "Supprimer"}
+                    ? t("profile.saving")
+                    : t("common.delete")}
                 </button>
               )}
             </div>
             <p className="mt-2 text-xs text-slate-500">
-              JPEG, PNG, GIF ou WebP · Maximum 5 MB.
+              {t("profile.imageConstraints")}
             </p>
           </div>
         </div>
@@ -341,7 +343,7 @@ export default function EditProfilePage() {
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label htmlFor="username" className={labelClass}>
-              Username
+              {t("profile.username")}
             </label>
             <input
               id="username"
@@ -354,7 +356,7 @@ export default function EditProfilePage() {
 
           <div>
             <label htmlFor="bio" className={labelClass}>
-              Biographie
+              {t("profile.biography")}
             </label>
             <textarea
               id="bio"
@@ -362,24 +364,24 @@ export default function EditProfilePage() {
               onChange={(e) => setBio(e.target.value)}
               maxLength={250}
               rows={4}
-              placeholder="Parlez un peu de vous..."
+              placeholder={t("profile.bioPlaceholder")}
               className={inputClass}
             />
-            <p className="mt-1 text-right text-xs text-slate-500">
+            <p className="mt-1 text-end text-xs text-slate-500">
               {bio.length}/250
             </p>
           </div>
 
           <div>
             <label htmlFor="location" className={labelClass}>
-              Localisation
+              {t("profile.location")}
             </label>
             <CityInput id="location" value={location} onChange={setLocation} />
           </div>
 
           <div>
             <label htmlFor="dob" className={labelClass}>
-              Date de naissance
+              {t("profile.birthDate")}
             </label>
             <input
               id="dob"
@@ -396,10 +398,10 @@ export default function EditProfilePage() {
               disabled={saving}
               className={primaryButtonClass}
             >
-              {saving ? "Enregistrement..." : "Enregistrer"}
+              {saving ? t("profile.saving") : t("profile.save")}
             </button>
             <Link href="/profile/me" className={secondaryButtonClass}>
-              Annuler
+              {t("profile.cancel")}
             </Link>
           </div>
         </form>
@@ -410,8 +412,8 @@ export default function EditProfilePage() {
           file={cropTarget.file}
           title={
             cropTarget.field === "cover"
-              ? "Recadrer la photo de couverture"
-              : "Recadrer la photo de profil"
+              ? t("profile.cropCover")
+              : t("profile.cropAvatar")
           }
           aspect={cropTarget.field === "cover" ? 16 / 5 : 1}
           outputWidth={cropTarget.field === "cover" ? 1280 : 512}

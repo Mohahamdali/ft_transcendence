@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
+from unittest.mock import AsyncMock, call, patch
 
 from .models import Friendship
 
@@ -31,6 +32,48 @@ class FriendshipApiTests(APITestCase):
 
         self.assertEqual(Friendship.objects.filter(status="accepted").count(), 1)
         self.assertEqual(self.client.get("/api/friends/").status_code, 200)
+
+    def test_friendship_changes_are_broadcast_to_both_users(self):
+        channel_layer = type("ChannelLayer", (), {})()
+        channel_layer.group_send = AsyncMock()
+        self.client.force_authenticate(self.alice)
+
+        with patch("apps.friends.views.get_channel_layer", return_value=channel_layer):
+            with self.captureOnCommitCallbacks(execute=True):
+                sent = self.client.post(
+                    "/api/friends/send-request/",
+                    {"receiver_id": self.bob.pk},
+                    format="json",
+                )
+                self.assertEqual(sent.status_code, 201)
+
+                self.client.force_authenticate(self.bob)
+                accepted = self.client.post(
+                    f"/api/friends/accept-request/{sent.data['id']}/",
+                    {},
+                    format="json",
+                )
+                self.assertEqual(accepted.status_code, 200)
+
+        self.assertEqual(
+            channel_layer.group_send.await_args_list,
+            [
+                call(
+                    "profile_updates",
+                    {
+                        "type": "friends.changed",
+                        "user_ids": [self.alice.pk, self.bob.pk],
+                    },
+                ),
+                call(
+                    "profile_updates",
+                    {
+                        "type": "friends.changed",
+                        "user_ids": [self.alice.pk, self.bob.pk],
+                    },
+                ),
+            ],
+        )
 
     def test_reject_request_is_saved_and_visible_to_sender(self):
         friendship = Friendship.objects.create(sender=self.alice, receiver=self.bob)

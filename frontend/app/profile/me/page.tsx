@@ -8,8 +8,10 @@ import { ProfileView } from "@/components/profile/ProfileView";
 import { PageLoading } from "@/components/ui";
 import type { CurrentUser } from "@/lib/api";
 import { fetchMyProfile, type Profile } from "@/lib/profile";
+import { useI18n } from "@/lib/i18n";
 
 export default function MyProfilePage() {
+  const { t } = useI18n();
   const { currentUser, loading: friendsLoading } = useFriends();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -25,13 +27,9 @@ export default function MyProfilePage() {
         if (active) {
           setProfile(data);
         }
-      } catch (err) {
+      } catch {
         if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Impossible de charger votre profil."
-          );
+          setError("profile.meLoadError");
         }
       } finally {
         if (active) {
@@ -48,7 +46,7 @@ export default function MyProfilePage() {
   }, []);
 
   if (loading || friendsLoading) {
-    return <PageLoading label="Chargement de votre profil..." />;
+    return <PageLoading label={t("common.loading")} />;
   }
 
   if (error || !profile) {
@@ -58,13 +56,13 @@ export default function MyProfilePage() {
           role="alert"
           className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200"
         >
-          {error || "Profil introuvable."}
+          {t(error || "profile.notFound")}
         </p>
         <Link
           href="/login"
           className="inline-block text-sm font-semibold text-brand-600 hover:underline"
         >
-          Se connecter
+          {t("auth.login")}
         </Link>
       </div>
     );

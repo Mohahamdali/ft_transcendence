@@ -28,6 +28,14 @@ export function MailIcon({ className = "h-5 w-5" }: IconProps) {
   );
 }
 
+export function MessageCircleIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M20.5 11.5a8.5 8.5 0 0 1-12.8 7.3L3 20l1.2-4.7A8.5 8.5 0 1 1 20.5 11.5Z" />
+    </svg>
+  );
+}
+
 export function LockIcon({ className = "h-5 w-5" }: IconProps) {
   return (
     <svg {...base} className={className}>

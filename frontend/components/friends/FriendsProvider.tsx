@@ -3,6 +3,23 @@
 import { PROFILE_CHANGED_EVENT, avatarSrc, fetchUserProfile } from "@/lib/profile";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Friendship, Person } from "./types";
+import { useI18n } from "@/lib/i18n";
+
+function localizeFriendError(message: string, t: (key: string) => string) {
+  const errorKeys: Record<string, string> = {
+    "Friend request already exists": "errors.friendRequestExists",
+    "Friend request not found": "errors.friendRequestNotFound",
+    "Pending friend request not found": "errors.pendingRequestNotFound",
+    "Friendship not found": "errors.friendshipNotFound",
+    "Invalid receiver_id": "errors.invalidReceiver",
+    "User not found": "errors.userNotFound",
+    "You cannot add yourself": "errors.cannotAddSelf",
+    "Invalid friend_id": "errors.invalidFriend",
+    "You cannot remove yourself": "errors.cannotRemoveSelf",
+  };
+  const key = errorKeys[message];
+  return key ? t(key) : message;
+}
 
 type FriendsValue = {
   currentUser: Person | null;
@@ -47,6 +64,7 @@ async function post(path: string, body: object) {
 }
 
 export function FriendsProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
   const [currentUser, setCurrentUser] = useState<Person | null>(null);
   const [users, setUsers] = useState<Person[]>([]);
   const [friendships, setFriendships] = useState<Friendship[]>([]);
@@ -66,7 +84,7 @@ const refresh = useCallback(async () => {
     });
 
     if (!meResponse.ok) {
-      throw new Error("Connectez-vous pour accéder à vos amis.");
+      throw new Error(t("errors.authenticationRequired"));
     }
 
     const me = await meResponse.json();
@@ -116,15 +134,59 @@ const refresh = useCallback(async () => {
   } catch (e) {
     setError(
       e instanceof Error
-        ? e.message
-        : "Une erreur est survenue."
+        ? localizeFriendError(e.message, t)
+        : t("errors.generic")
     );
   } finally {
     setLoading(false);
   }
-}, []);
+}, [t]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  const refreshStatuses = useCallback(async () => {
+    try {
+      const people: { id: number; is_online?: boolean | null }[] = await api("users/");
+      const onlineById = new Map(
+        people.map((person) => [String(person.id), person.is_online ?? null]),
+      );
+      setUsers((current) =>
+        current.map((person) =>
+          onlineById.has(person.id)
+            ? { ...person, isOnline: onlineById.get(person.id) ?? null }
+            : person,
+        ),
+      );
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? localizeFriendError(e.message, t)
+          : t("errors.generic"),
+      );
+    }
+  }, [t]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const pollStatuses = async () => {
+      await refreshStatuses();
+      if (active) timer = setTimeout(pollStatuses, 15000);
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void refreshStatuses();
+    };
+    void pollStatuses();
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [currentUser?.id, refreshStatuses]);
 
   useEffect(() => {
     const onProfileChanged = (event: Event) => {
@@ -229,16 +291,37 @@ const refresh = useCallback(async () => {
   const runAction = useCallback(async (action: () => Promise<unknown>) => {
     setError("");
     try { await action(); await refresh(); }
-    catch (e) { setError(e instanceof Error ? e.message : "Une erreur est survenue."); }
-  }, [refresh]);
+    catch (e) {
+      await refresh();
+      setError(e instanceof Error ? localizeFriendError(e.message, t) : t("errors.generic"));
+    }
+  }, [refresh, t]);
+
+  const acceptRequest = useCallback(async (requestId: number) => {
+    const request = incoming.find((item) => item.id === requestId);
+    if (request) {
+      setIncoming((current) => current.filter((item) => item.id !== requestId));
+      setFriendships((current) =>
+        current.some((item) => item.id === requestId)
+          ? current
+          : [...current, { ...request, status: "accepted" }],
+      );
+    }
+    await runAction(() => post(`accept-request/${requestId}/`, {}));
+  }, [incoming, runAction]);
+
+  const rejectRequest = useCallback(async (requestId: number) => {
+    setIncoming((current) => current.filter((item) => item.id !== requestId));
+    await runAction(() => post(`reject-request/${requestId}/`, {}));
+  }, [runAction]);
 
   const value: FriendsValue = {
     currentUser, users, friends, invitations, sentIds: sent.filter((r) => r.status === "pending").map((r) => String(r.receiver)),
     rejectedIds: sent.filter((r) => r.status === "rejected").map((r) => String(r.receiver)),
     loading, error, refresh: async () => refresh(),
     sendRequest: (id) => runAction(() => post("send-request/", { receiver_id: Number(id) })),
-    acceptRequest: (id) => runAction(() => post(`accept-request/${id}/`, {})),
-    rejectRequest: (id) => runAction(() => post(`reject-request/${id}/`, {})),
+    acceptRequest,
+    rejectRequest,
     removeFriend: (id) => runAction(() => post("remove/", { friend_id: Number(id) })),
     getUser,
     sentRequests,

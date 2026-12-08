@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { XIcon } from "@/components/icons";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/ui";
+import { useI18n } from "@/lib/i18n";
 
 type Props = {
   file: File;
@@ -29,6 +30,7 @@ export default function ImageCropModal({
   onCancel,
   onConfirm,
 }: Props) {
+  const { t } = useI18n();
   const [imageUrl, setImageUrl] = useState<string>("");
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(
     null
@@ -152,7 +154,7 @@ export default function ImageCropModal({
       canvas.height = outputHeight;
       const ctx = canvas.getContext("2d");
       if (!ctx) {
-        setLocalError("Impossible de traiter l'image.");
+        setLocalError(t("profile.processingImage"));
         return;
       }
 
@@ -176,7 +178,7 @@ export default function ImageCropModal({
       );
 
       if (!blob) {
-        setLocalError("Échec de la génération de l'image recadrée.");
+        setLocalError(t("profile.cropGenerationFailed"));
         return;
       }
 
@@ -184,7 +186,7 @@ export default function ImageCropModal({
       const croppedFile = new File([blob], uniqueName, { type: outputMime });
       await onConfirm(croppedFile);
     } catch {
-      setLocalError("Une erreur est survenue lors du recadrage.");
+      setLocalError(t("profile.cropFailed"));
     }
   }
 
@@ -203,13 +205,11 @@ export default function ImageCropModal({
         <div className="flex items-center justify-between border-b border-[#edf0f5] px-5 py-4">
           <div>
             <h2 className="text-base font-bold text-brand-900">{title}</h2>
-            <p className="text-xs text-slate-500">
-              Glissez pour repositionner et utilisez le zoom pour ajuster.
-            </p>
+            <p className="text-xs text-slate-500">{t("profile.cropInstructions")}</p>
           </div>
           <button
             type="button"
-            aria-label="Fermer"
+            aria-label={t("common.close")}
             disabled={saving}
             onClick={onCancel}
             className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-brand-900 disabled:opacity-50"
@@ -248,7 +248,7 @@ export default function ImageCropModal({
                 <img
                   ref={imgRef}
                   src={imageUrl}
-                  alt="Aperçu du recadrage"
+                  alt={t("profile.cropPreview")}
                   draggable={false}
                   onLoad={(event) => {
                     const target = event.currentTarget;
@@ -286,7 +286,7 @@ export default function ImageCropModal({
               disabled={saving || zoom <= 1}
               onClick={() => handleZoomChange(zoom - 0.15)}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-sm font-bold text-brand-900 transition hover:bg-brand-50 disabled:opacity-40"
-              aria-label="Dézoomer"
+              aria-label={t("profile.zoomOut")}
             >
               −
             </button>
@@ -298,7 +298,7 @@ export default function ImageCropModal({
               value={zoom}
               disabled={saving}
               onChange={(event) => handleZoomChange(Number(event.target.value))}
-              aria-label="Zoom"
+              aria-label={t("profile.zoomIn")}
               className="h-2 flex-1 cursor-pointer accent-brand-600"
             />
             <button
@@ -306,7 +306,7 @@ export default function ImageCropModal({
               disabled={saving || zoom >= 3}
               onClick={() => handleZoomChange(zoom + 0.15)}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-sm font-bold text-brand-900 transition hover:bg-brand-50 disabled:opacity-40"
-              aria-label="Zoomer"
+              aria-label={t("profile.zoomIn")}
             >
               +
             </button>
@@ -319,7 +319,7 @@ export default function ImageCropModal({
               }}
               className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
             >
-              Réinitialiser
+              {t("common.reset")}
             </button>
           </div>
         </div>
@@ -330,15 +330,15 @@ export default function ImageCropModal({
               <div className="mb-1 flex items-center justify-between text-xs font-medium text-slate-500">
                 <span>
                   {uploadProgress < 100
-                    ? "Envoi en cours..."
-                    : "Finalisation..."}
+                    ? t("profile.uploading")
+                    : t("profile.finishing")}
                 </span>
                 <span>{uploadProgress}%</span>
               </div>
               <div
                 className="h-2 w-full overflow-hidden rounded-full bg-slate-100"
                 role="progressbar"
-                aria-label="Progression de l'envoi de l'image"
+                aria-label={t("profile.uploadProgress")}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={uploadProgress}
@@ -357,7 +357,7 @@ export default function ImageCropModal({
               onClick={onCancel}
               className={secondaryButtonClass}
             >
-              Annuler
+              {t("profile.cancel")}
             </button>
             <button
               type="button"
@@ -365,7 +365,7 @@ export default function ImageCropModal({
               onClick={handleSave}
               className={primaryButtonClass}
             >
-              {saving ? "Enregistrement..." : "Appliquer et enregistrer"}
+              {saving ? t("profile.saving") : t("profile.applyCrop")}
             </button>
           </div>
         </div>

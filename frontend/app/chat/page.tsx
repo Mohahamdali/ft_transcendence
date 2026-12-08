@@ -6,6 +6,7 @@ import { useCurrentUser } from "@/components/use-current-user";
 import { Avatar } from "@/components/ui";
 import { apiDelete, apiPost } from "@/lib/api";
 import { formatChatTime } from "@/lib/chat-time";
+import { useI18n } from "@/lib/i18n";
 
 type Contact = {
   id: number;
@@ -33,21 +34,25 @@ type ChatMsg = {
   read_at?: string | null;
 };
 
-function formatLastSeen(lastSeen?: string | null): string {
-  if (!lastSeen) return "Offline";
+function formatLastSeen(
+  lastSeen: string | null | undefined,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  if (!lastSeen) return t("chat.offline");
   const diffMs = Date.now() - new Date(lastSeen).getTime();
-  if (Number.isNaN(diffMs) || diffMs < 0) return "Offline";
+  if (Number.isNaN(diffMs) || diffMs < 0) return t("chat.offline");
   const minutes = Math.floor(diffMs / 60000);
-  if (minutes < 1) return "Offline · à l'instant";
-  if (minutes < 60) return `Offline · il y a ${minutes} min`;
+  if (minutes < 1) return t("chat.lastSeenNow");
+  if (minutes < 60) return t("chat.lastSeenMinutes", { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Offline · il y a ${hours} h`;
+  if (hours < 24) return t("chat.lastSeenHours", { count: hours });
   const days = Math.floor(hours / 24);
-  return `Offline · il y a ${days} j`;
+  return t("chat.lastSeenDays", { count: days });
 }
 
 export default function ChatPage() {
   const { user, loading } = useCurrentUser();
+  const { t, locale } = useI18n();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [activeContact, setActiveContact] = useState<Contact | null>(null);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -68,29 +73,53 @@ export default function ChatPage() {
     try {
       const res = await fetch("/api/chat/contacts/", { credentials: "same-origin" });
       if (!res.ok) {
-        setErrorMessage("Impossible de charger les contacts.");
+        setErrorMessage(t("chat.contactsError"));
         return;
       }
-      const data: Contact[] = await res.json();
+      let data: Contact[] = await res.json();
+
+      const requestedUserId = requestedUserIdRef.current;
+      if (requestedUserId !== null && !data.some((contact) => contact.id === requestedUserId)) {
+        const started = await apiPost<{ name?: string }>("/api/chat/conversations/", {
+          recipient_id: requestedUserId,
+        });
+        if (!started.ok || !started.data?.name) {
+          setErrorMessage(t("chat.startConversationError"));
+          return;
+        }
+
+        requestedRoomRef.current = started.data.name;
+        requestedUserIdRef.current = null;
+        const refreshed = await fetch("/api/chat/contacts/", {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!refreshed.ok) {
+          setErrorMessage(t("chat.contactsError"));
+          return;
+        }
+        data = await refreshed.json();
+      }
+
       setContacts(data);
       setErrorMessage(null);
       setActiveContact((current) => {
-        if (current) return data.find((contact) => contact.id === current.id) ?? current;
         const requestedRoom = requestedRoomRef.current;
-        const requestedUserId = requestedUserIdRef.current;
         const requestedContact = requestedRoom
           ? data.find((contact) => contact.room_name === requestedRoom)
           : requestedUserId !== null
             ? data.find((contact) => contact.id === requestedUserId)
-            : undefined;
+            : current
+              ? data.find((contact) => contact.id === current.id) ?? current
+              : undefined;
         if (requestedContact) {
           requestedRoomRef.current = null;
           requestedUserIdRef.current = null;
         }
-        return requestedContact ?? null;
+        return requestedContact ?? current;
       });
     } catch {
-      setErrorMessage("Erreur de connexion au serveur.");
+      setErrorMessage(t("chat.connectionError"));
     }
   };
 
@@ -108,7 +137,7 @@ export default function ChatPage() {
       const interval = setInterval(loadContacts, 8000);
       return () => clearInterval(interval);
     }
-  }, [user]);
+  }, [user, t]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -154,10 +183,10 @@ export default function ChatPage() {
         setConnected(false);
         wsRef.current = null;
         if (event.code === 4401 || event.code === 4403) {
-          setErrorMessage("Vous n'avez pas accès à cette conversation.");
+          setErrorMessage(t("chat.accessError"));
           return;
         }
-        setErrorMessage("Connexion interrompue. Nouvelle tentative...");
+        setErrorMessage(t("chat.reconnecting"));
         retryTimer = setTimeout(connect, retryDelay);
         retryDelay = Math.min(retryDelay * 2, 15000);
       };
@@ -177,7 +206,7 @@ export default function ChatPage() {
         try {
           data = JSON.parse(event.data);
         } catch {
-          setErrorMessage("Le serveur a envoyé un message illisible.");
+          setErrorMessage(t("chat.malformed"));
           return;
         }
 
@@ -203,7 +232,7 @@ export default function ChatPage() {
                     ...contact,
                     last_message: {
                       content: newMessage.message,
-                      time: data.created_at || "À l'instant",
+                      time: data.created_at || t("chat.justNow"),
                       is_me: data.username === user.username,
                     },
                   }
@@ -226,7 +255,7 @@ export default function ChatPage() {
             typingTimeoutRef.current = setTimeout(() => setTypingUsername(null), 3000);
           }
         } else if (data.type === "error") {
-          setErrorMessage(data.message ?? "Le message n'a pas pu être envoyé.");
+          setErrorMessage(t("chat.sendError"));
         }
       };
     };
@@ -247,6 +276,7 @@ export default function ChatPage() {
     activeContact?.room_name,
     activeContact?.blocked_by_me,
     activeContact?.blocked_me,
+    t,
   ]);
 
   const sendMessage = (e: FormEvent) => {
@@ -254,7 +284,7 @@ export default function ChatPage() {
     const text = inputText.trim();
     if (!text) return;
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
-      setErrorMessage("Le chat n'est pas connecté. Réessayez dans un instant.");
+      setErrorMessage(t("chat.reconnecting"));
       return;
     }
 
@@ -282,7 +312,7 @@ export default function ChatPage() {
         ? await apiDelete(path)
         : await apiPost(path);
       if (!result.ok) {
-        setErrorMessage("Impossible de modifier le blocage.");
+        setErrorMessage(t("chat.blockError"));
         return;
       }
       const blockedByMe = !activeContact.blocked_by_me;
@@ -300,7 +330,7 @@ export default function ChatPage() {
       );
       setErrorMessage(null);
     } catch {
-      setErrorMessage("Erreur de connexion au serveur.");
+      setErrorMessage(t("chat.connectionError"));
     }
   };
 
@@ -316,9 +346,9 @@ export default function ChatPage() {
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <div className="rounded-3xl bg-white p-8 shadow-xl shadow-brand-900/10 ring-1 ring-brand-100">
-          <h2 className="text-xl font-bold text-brand-900">Messagerie Connecta</h2>
+          <h2 className="text-xl font-bold text-brand-900">{t("chat.title")}</h2>
           <p className="mt-2 text-sm text-slate-500">
-            Connectez-vous pour voir vos messages privés.
+            {t("chat.loginToSeeMessages")}
           </p>
         </div>
       </div>
@@ -341,21 +371,21 @@ export default function ChatPage() {
         >
           <div className="border-b border-slate-100 p-4">
             <div className="flex items-center justify-between mb-3">
-              <h1 className="text-xl font-bold text-brand-900">Messenger</h1>
+              <h1 className="text-xl font-bold text-brand-900">{t("chat.pageTitle")}</h1>
               <span className="text-xs font-semibold px-2.5 py-1 bg-brand-50 text-brand-700 rounded-full">
-                {contacts.filter((c) => c.is_online).length} en ligne
+                {t("chat.onlineCount", { count: contacts.filter((c) => c.is_online).length })}
               </span>
             </div>
             <Link
               href="/search"
               className="mb-3 inline-flex w-full items-center justify-center rounded-xl bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-100"
             >
-              Find people
+              {t("chat.findPeople")}
             </Link>
             <input
               type="text"
-              aria-label="Search conversations"
-              placeholder="Search conversations"
+              aria-label={t("chat.searchConversations")}
+              placeholder={t("chat.searchConversations")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full rounded-xl bg-slate-100 px-3.5 py-2 text-sm text-brand-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
@@ -369,8 +399,8 @@ export default function ChatPage() {
             {filteredContacts.length === 0 ? (
               <div className="p-6 text-center text-sm text-slate-400">
                 {contacts.length === 0
-                  ? "No conversations yet. Search for someone to start a conversation."
-                  : "No conversations match your search."}
+                  ? t("chat.noConversationStart")
+                  : t("chat.noConversationSearch")}
               </div>
             ) : (
               filteredContacts.map((contact) => {
@@ -380,7 +410,7 @@ export default function ChatPage() {
                     key={contact.id}
                     type="button"
                     onClick={() => setActiveContact(contact)}
-                    className={`w-full flex items-center gap-3 p-3.5 text-left transition hover:bg-slate-50 ${
+                    className={`w-full flex items-center gap-3 p-3.5 text-start transition hover:bg-slate-50 ${
                       isSelected ? "bg-brand-50/70" : ""
                     }`}
                   >
@@ -391,7 +421,7 @@ export default function ChatPage() {
                         className="h-12 w-12 text-base ring-2 ring-white"
                       />
                       {contact.is_online && (
-                        <span className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+                        <span className="absolute bottom-0 end-0 h-3.5 w-3.5 rounded-full bg-emerald-500 ring-2 ring-white" />
                       )}
                     </div>
 
@@ -402,14 +432,14 @@ export default function ChatPage() {
                         </span>
                         {contact.last_message && (
                           <span className="text-[11px] text-slate-400">
-                            {formatChatTime(contact.last_message.time)}
+                            {formatChatTime(contact.last_message.time, locale, t("chat.timeUnavailable"), t("chat.justNow"))}
                           </span>
                         )}
                       </div>
                       <p className="mt-0.5 truncate text-xs text-slate-500">
                         {contact.last_message
-                          ? `${contact.last_message.is_me ? "Vous : " : ""}${contact.last_message.content}`
-                          : "Start a conversation"}
+                          ? `${contact.last_message.is_me ? `${t("common.you")}: ` : ""}${contact.last_message.content}`
+                          : t("chat.start")}
                       </p>
                     </div>
                     {contact.unread_count > 0 && (
@@ -439,7 +469,8 @@ export default function ChatPage() {
                   <button
                     type="button"
                     onClick={() => setActiveContact(null)}
-                    className="sm:hidden text-brand-700 font-semibold text-sm mr-1"
+                    aria-label={t("common.back")}
+                    className="sm:hidden text-brand-700 font-semibold text-sm me-1"
                   >
                     ←
                   </button>
@@ -450,7 +481,7 @@ export default function ChatPage() {
                       className="h-10 w-10 text-base"
                     />
                     {activeContact.is_online && (
-                      <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+                      <span className="absolute bottom-0 end-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" />
                     )}
                   </div>
                   <div>
@@ -462,13 +493,13 @@ export default function ChatPage() {
                     </Link>
                     <p className="text-xs text-slate-500">
                       {activeContact.blocked_by_me
-                        ? "Vous avez bloqué cet utilisateur"
+                        ? t("chat.blockedYou")
                         : activeContact.blocked_me
-                          ? "Cet utilisateur vous a bloqué"
+                          ? t("chat.blockedBy")
                           : activeContact.is_online ? (
-                        <span className="text-emerald-600 font-medium">Online</span>
+                        <span className="text-emerald-600 font-medium">{t("common.online")}</span>
                       ) : (
-                        formatLastSeen(activeContact.last_seen)
+                        formatLastSeen(activeContact.last_seen, t)
                       )}
                     </p>
                   </div>
@@ -479,7 +510,7 @@ export default function ChatPage() {
                   disabled={activeContact.blocked_me}
                   className="rounded-lg px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {activeContact.blocked_by_me ? "Débloquer" : "Bloquer"}
+                  {activeContact.blocked_by_me ? t("chat.unblock") : t("chat.block")}
                 </button>
               </header>
 
@@ -492,7 +523,7 @@ export default function ChatPage() {
                 )}
                 {activeContact.blocked_by_me || activeContact.blocked_me ? (
                   <div className="flex h-full items-center justify-center text-center text-sm text-slate-500">
-                    Cette conversation est indisponible tant que le blocage est actif.
+                    {t("chat.unavailableBlocked")}
                   </div>
                 ) : messages.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center text-center">
@@ -503,7 +534,7 @@ export default function ChatPage() {
                     />
                     <h3 className="font-bold text-brand-900">{activeContact.display_name}</h3>
                     <p className="text-xs text-slate-400 max-w-xs mt-1">
-                      Vous êtes connectés sur Connecta. Envoyez-lui votre premier message !
+                      {t("chat.firstMessage")}
                     </p>
                   </div>
                 ) : (
@@ -520,18 +551,18 @@ export default function ChatPage() {
                         <div
                           className={`max-w-xs sm:max-w-md px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
                             isMe
-                              ? "bg-brand-500 text-white rounded-br-xs shadow-md shadow-brand-500/10"
-                              : "bg-white text-slate-800 rounded-bl-xs shadow-sm border border-slate-100"
+                              ? "bg-brand-500 text-white rounded-ee-xs shadow-md shadow-brand-500/10"
+                              : "bg-white text-slate-800 rounded-es-xs shadow-sm border border-slate-100"
                           }`}
                         >
                           <p className="break-words">{m.message}</p>
                           {m.created_at && (
                             <span
-                              className={`block text-[10px] mt-1 text-right ${
+                              className={`block text-[10px] mt-1 text-end ${
                                 isMe ? "text-blue-100" : "text-slate-400"
                               }`}
                             >
-                              {formatChatTime(m.created_at)}{isMe && m.read_at ? " · Vu" : ""}
+                              {formatChatTime(m.created_at, locale, t("chat.timeUnavailable"), t("chat.justNow"))}{isMe && m.read_at ? ` · ${t("chat.seen")}` : ""}
                             </span>
                           )}
                         </div>
@@ -541,7 +572,7 @@ export default function ChatPage() {
                 )}
                 {typingUsername && (
                   <p className="text-xs text-slate-500">
-                    {typingUsername} écrit...
+                    {t("chat.typing", { username: typingUsername })}
                   </p>
                 )}
                 <div ref={messagesEndRef} />
@@ -568,7 +599,7 @@ export default function ChatPage() {
                         );
                       }
                     }}
-                    placeholder="Écrivez un message..."
+                    placeholder={t("chat.writeMessage")}
                     className="flex-1 rounded-full bg-slate-100 px-5 py-2.5 text-sm text-brand-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition"
                   />
                   <button
@@ -576,7 +607,7 @@ export default function ChatPage() {
                     disabled={!inputText.trim() || !connected}
                     className="rounded-full bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-brand-500/25 transition hover:bg-brand-600 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    Envoyer
+                    {t("chat.send")}
                   </button>
                 </form>
               )}
@@ -586,15 +617,15 @@ export default function ChatPage() {
               <div className="mb-3 grid h-16 w-16 place-items-center rounded-full bg-brand-50 text-2xl text-brand-600">
                 ✉
               </div>
-              <h2 className="text-lg font-bold text-brand-900">Your messages</h2>
+              <h2 className="text-lg font-bold text-brand-900">{t("chat.yourMessages")}</h2>
               <p className="mt-1 max-w-xs text-sm text-slate-500">
-                Choose a conversation or find someone new to say hello.
+                {t("chat.chooseConversation")}
               </p>
               <Link
                 href="/search"
                 className="mt-4 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
               >
-                Find people
+                {t("chat.findPeople")}
               </Link>
             </div>
           )}

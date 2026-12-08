@@ -9,6 +9,7 @@ import { LogoutButton } from "@/components/nav";
 import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
 import { PostsFeed } from "@/components/posts-feed";
+import { useI18n } from "@/lib/i18n";
 import {
   PROFILE_CHANGED_EVENT,
   avatarSrc,
@@ -16,27 +17,15 @@ import {
   type Profile,
 } from "@/lib/profile";
 
-const features = [
-  {
-    icon: <UsersIcon />,
-    title: "Connect",
-    text: "Find your friends and keep in touch with the people you care about.",
-  },
-  {
-    icon: <ImageIcon />,
-    title: "Share",
-    text: "Post photos and moments, and see what your friends are up to.",
-  },
-  {
-    icon: <HeartIcon />,
-    title: "Belong",
-    text: "Join groups and conversations around the things you love.",
-  },
-];
-
 export default function HomeContent() {
+  const { t } = useI18n();
   const { user, loading } = useCurrentUser();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const features = [
+    { icon: <UsersIcon />, title: t("home.connect"), text: t("home.connectText") },
+    { icon: <ImageIcon />, title: t("home.share"), text: t("home.shareText") },
+    { icon: <HeartIcon />, title: t("home.belong"), text: t("home.belongText") },
+  ];
 
   useEffect(() => {
     if (!user) {
@@ -75,7 +64,7 @@ export default function HomeContent() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-24" aria-label="Loading">
+      <div className="flex justify-center py-24" aria-label={t("home.loading")}>
         <span className="h-8 w-8 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
       </div>
     );
@@ -113,7 +102,7 @@ if (user) {
           <div className="relative inline-block">
             <Avatar name={user.username} src={avatarUrl} className="relative h-24 w-24 text-4xl" />
             <span
-              title={isOnline ? "Online" : "Offline"}
+              title={isOnline ? t("home.online") : t("home.offline")}
               className={`absolute bottom-1 right-1 h-4 w-4 rounded-full ring-2 ring-white ${
                 isOnline ? "bg-emerald-500" : "bg-slate-400"
               }`}
@@ -125,7 +114,7 @@ if (user) {
           <p className="text-sm text-slate-500">@{user.username}</p>
 
           <p className="mt-5 max-w-sm text-slate-600">
-            Welcome to Connecta. Share what's on your mind!
+            {t("home.welcomeBack")}
           </p>
 
           <LogoutButton className="mt-8" />
@@ -145,31 +134,31 @@ if (user) {
             <LogoMark className="h-16 w-16 sm:h-20 sm:w-20" />
             <div className="text-left">
               <h1 className="text-5xl font-bold tracking-tight sm:text-6xl">Connecta</h1>
-              <p className="mt-1 text-lg text-slate-500 sm:text-xl">Connect · Share · Belong</p>
+              <p className="mt-1 text-lg text-slate-500 sm:text-xl">{t("home.tagline")}</p>
             </div>
           </div>
           <p className="mx-auto mt-8 max-w-md text-2xl font-medium leading-snug text-brand-900/90 lg:mx-0">
-            A new way to stay close with the people who matter.
+            {t("home.heroText")}
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-3 lg:justify-start">
             <Link
               href="/register"
               className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-7 py-3.5 font-semibold text-white shadow-lg shadow-brand-600/30 transition hover:bg-brand-700"
             >
-              Get Started
+              {t("home.getStarted")}
               <ArrowRightIcon />
             </Link>
             <a
               href="#about"
               className="rounded-full border-2 border-brand-900/80 px-7 py-3 font-semibold text-brand-900 transition hover:bg-white"
             >
-              Learn More
+              {t("home.learnMore")}
             </a>
           </div>
           <p className="mt-6 text-sm text-slate-500">
-            Already a member?{" "}
+            {t("home.alreadyMember")}{" "}
             <Link href="/login" className="font-semibold text-brand-600 hover:underline">
-              Log in
+              {t("auth.login")}
             </Link>
           </p>
         </div>
@@ -177,7 +166,7 @@ if (user) {
         <div className="relative overflow-hidden rounded-[2rem] shadow-2xl shadow-brand-900/20 ring-1 ring-white/60">
           <Image
             src="/connecta-hero.jpg"
-            alt="Four friends watching the sunset over the city"
+            alt={t("home.heroImage")}
             width={936}
             height={445}
             priority
@@ -190,7 +179,7 @@ if (user) {
       <section className="flex justify-center">
         <Image
           src="/connecta-community.jpg"
-          alt="Friends sharing posts and chatting on Connecta"
+          alt={t("home.communityImage")}
           width={1536}
           height={1024}
           sizes="(min-width: 1024px) 896px, 100vw"
@@ -199,10 +188,9 @@ if (user) {
       </section>
 
       <section id="about" className="scroll-mt-8">
-        <h2 className="text-center text-3xl font-bold">More than a social network</h2>
+        <h2 className="text-center text-3xl font-bold">{t("home.aboutTitle")}</h2>
         <p className="mx-auto mt-3 max-w-xl text-center text-slate-500">
-          Connecta is a place made by students for staying close to friends, sharing what matters
-          and finding your people.
+          {t("home.aboutText")}
         </p>
         <div className="mt-10 grid gap-5 sm:grid-cols-3">
           {features.map((feature) => (

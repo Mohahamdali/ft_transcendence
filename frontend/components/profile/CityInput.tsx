@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { inputClass } from "@/components/ui";
+import { useI18n } from "@/lib/i18n";
 
 type City = { label: string; key: string };
 
@@ -47,6 +48,7 @@ export default function CityInput({
   onChange: (value: string) => void;
   maxLength?: number;
 }) {
+  const { t } = useI18n();
   const listId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [cities, setCities] = useState<City[]>([]);
@@ -108,7 +110,7 @@ export default function CityInput({
         value={value}
         maxLength={maxLength}
         autoComplete="off"
-        placeholder="Commencez à taper une ville..."
+        placeholder={t("profile.cityPlaceholder")}
         role="combobox"
         aria-expanded={showList}
         aria-controls={listId}

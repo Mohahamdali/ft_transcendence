@@ -8,6 +8,7 @@ import { PostComposer } from "./post-composer";
 import { usePostsFeed } from "./use-posts-feed";
 import type { Post } from "./types";
 import styles from "./posts-feed.module.css";
+import { useI18n } from "@/lib/i18n";
 
 type Props = {
 	user: CurrentUser;
@@ -16,8 +17,9 @@ type Props = {
 };
 
 function LoadingPosts() {
+	const { t } = useI18n();
 	return (
-		<div className={styles.postsList} role="status" aria-label="Loading posts">
+		<div className={styles.postsList} role="status" aria-label={t("posts.loading")}>
 			{[0, 1, 2].map((item) => (
 				<div className={styles.postSkeleton} key={item} aria-hidden="true">
 					<span className={styles.skeletonAvatar} />
@@ -30,19 +32,21 @@ function LoadingPosts() {
 }
 
 function EmptyFeed() {
+	const { t } = useI18n();
 	return (
 		<div className={styles.emptyState}>
 			<div className={styles.emptyStateIcon} aria-hidden="true">
 				<ImageIcon className="h-7 w-7" />
 			</div>
-			<h3>Your feed is just getting started</h3>
-			<p>Share a moment or a thought and start the conversation.</p>
+			<h3>{t("profile.yourFeedStarting")}</h3>
+			<p>{t("profile.emptyFeedHint")}</p>
 		</div>
 	);
 }
 
 export function PostsFeed({ user, avatarUrl, isOnline = true }: Props) {
 	const feed = usePostsFeed(user);
+	const { t } = useI18n();
 
 	function toggleReactionPicker(postId: number) {
 		feed.setOpenReactionPostId((current) =>
@@ -94,10 +98,10 @@ export function PostsFeed({ user, avatarUrl, isOnline = true }: Props) {
 		<section className={styles.feed}>
 			<header className={styles.pageHeader}>
 				<div>
-					<p className={styles.eyebrow}>CONNECTA COMMUNITY</p>
-					<h1 className={styles.title}>Your feed</h1>
+					<p className={styles.eyebrow}>{t("posts.shareCommunity")}</p>
+					<h1 className={styles.title}>{t("posts.feed")}</h1>
 					<p className={styles.description}>
-						Catch up with your community and share what matters to you.
+						{t("posts.feedDescription")}
 					</p>
 				</div>
 				<div className={styles.feedBadge} aria-hidden="true">
@@ -107,39 +111,38 @@ export function PostsFeed({ user, avatarUrl, isOnline = true }: Props) {
 
 			<div className={styles.feedLayout}>
 				<aside className={styles.sidebar}>
-					<section className={styles.profileCard} aria-label="Your profile">
+					<section className={styles.profileCard} aria-label={t("posts.yourProfile")}>
 						<div className={styles.profileAccent} />
 						<div className="relative inline-block">
 							<Avatar name={user.username} src={avatarUrl} className={styles.profileAvatar} />
 							<span
-								title={isOnline ? "Online" : "Offline"}
-								className={`absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-white ${
+								title={isOnline ? t("common.online") : t("common.offline")}
+								className={`absolute bottom-0.5 end-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-white ${
 									isOnline ? "bg-emerald-500" : "bg-slate-400"
 								}`}
 							/>
 						</div>
 						<p className={styles.profileName}>{user.username}</p>
-						<p className={styles.profileHandle}>Your Connecta space</p>
+						<p className={styles.profileHandle}>{t("posts.yourSpace")}</p>
 						<div className={styles.profileDivider} />
 						<p className={styles.profileMessage}>
-							Good conversations start with a simple hello. Share something with
-							your community today.
+							{t("posts.profileMessage")}
 						</p>
 					</section>
 
 					<section className={styles.tipsCard}>
-						<p className={styles.tipsTitle}>A little inspiration</p>
+						<p className={styles.tipsTitle}>{t("posts.inspiration")}</p>
 						<p className={styles.tip}>
 							<span aria-hidden="true">01</span>
-							Share a moment from your day.
+							{t("posts.tipOne")}
 						</p>
 						<p className={styles.tip}>
 							<span aria-hidden="true">02</span>
-							Add a photo to bring your story to life.
+							{t("posts.tipTwo")}
 						</p>
 						<p className={styles.tip}>
 							<span aria-hidden="true">03</span>
-							Be kind and keep the conversation going.
+							{t("posts.tipThree")}
 						</p>
 					</section>
 				</aside>
@@ -169,14 +172,14 @@ export function PostsFeed({ user, avatarUrl, isOnline = true }: Props) {
 					) : feed.posts.length === 0 ? (
 						<EmptyFeed />
 					) : (
-						<section className={styles.postsSection} aria-label="Recent posts">
+						<section className={styles.postsSection} aria-label={t("posts.recent")}>
 							<header className={styles.postsHeading}>
 								<div>
-									<h2>Recent posts</h2>
-									<p>Latest from your community</p>
+									<h2>{t("posts.recent")}</h2>
+									<p>{t("posts.communityLatest")}</p>
 								</div>
 								<span className={styles.postCount}>
-									Showing {feed.posts.length}
+									{t("posts.showing", { count: feed.posts.length })}
 								</span>
 							</header>
 
@@ -192,7 +195,7 @@ export function PostsFeed({ user, avatarUrl, isOnline = true }: Props) {
 								disabled={feed.loadingMore}
 								className={styles.loadMoreButton}
 							>
-								{feed.loadingMore ? "Loading..." : "Load more posts"}
+								{feed.loadingMore ? t("posts.loadingMore") : t("posts.loadMore")}
 							</button>
 						</div>
 					)}

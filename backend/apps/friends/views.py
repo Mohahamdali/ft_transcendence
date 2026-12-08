@@ -1,5 +1,7 @@
 from datetime import timedelta
 
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Q # bach n9dar nbdir OR ola AND fi DB
@@ -15,6 +17,17 @@ from .models import Friendship
 from .serializers import FriendshipSerializer
 
 User = get_user_model()
+
+
+def _broadcast_friends_changed(*user_ids):
+    channel_layer = get_channel_layer()
+    if channel_layer is None:
+        return
+    async_to_sync(channel_layer.group_send)(
+        "profile_updates",
+        {"type": "friends.changed", "user_ids": list(user_ids)},
+    )
+
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
@@ -133,6 +146,9 @@ def send_friend_request(request):
             if reverse_pending:
                 reverse_pending.status = Friendship.Status.ACCEPTED
                 reverse_pending.save(update_fields=["status", "updated_at"])
+                transaction.on_commit(
+                    lambda: _broadcast_friends_changed(request.user.pk, receiver.pk)
+                )
                 return Response(FriendshipSerializer(reverse_pending).data, status=200)
 
             # kan verifie wach ana deja sift lih o wach rejected ola mzl pending 
@@ -144,6 +160,9 @@ def send_friend_request(request):
                 if existing.status == Friendship.Status.REJECTED:
                     existing.status = Friendship.Status.PENDING
                     existing.save(update_fields=["status", "updated_at"])
+                    transaction.on_commit(
+                        lambda: _broadcast_friends_changed(request.user.pk, receiver.pk)
+                    )
                     return Response(FriendshipSerializer(existing).data, status=201)
                 return Response({"error": "Friend request already exists"}, status=409)
             # hna ila ma kanch chi wahed msift liya demmande o ana bghit nsifto lih daba
@@ -152,6 +171,9 @@ def send_friend_request(request):
     except IntegrityError: #Exception  jaya Django Database layer
         return Response({"error": "Friend request already exists"}, status=409)
 
+    transaction.on_commit(
+        lambda: _broadcast_friends_changed(request.user.pk, receiver.pk)
+    )
     # ila kolchi mzyan ghadi n3awd n9ra had row li createit bach nreturnih l user  raj3o resultat Frontend
     return Response(FriendshipSerializer(friendship).data, status=201)
 
@@ -163,6 +185,9 @@ def _change_request(request, request_id, new_status):
         return Response({"error": "Friend request not found"}, status=404)
     friendship.status = new_status
     friendship.save(update_fields=["status", "updated_at"])
+    transaction.on_commit(
+        lambda: _broadcast_friends_changed(friendship.sender_id, friendship.receiver_id)
+    )
     return Response(FriendshipSerializer(friendship).data)
 
 @api_view(["POST"])
@@ -191,6 +216,9 @@ def remove_friend(request):
     ).delete()
     if not deleted:
         return Response({"error": "Friendship not found"}, status=404)
+    transaction.on_commit(
+        lambda: _broadcast_friends_changed(request.user.pk, friend_id)
+    )
     return Response({"message": "Friend removed successfully"})
 
 
@@ -201,7 +229,12 @@ def cancel_friend_request(request, request_id):
     if friendship is None:
         return Response(
             {"error": "Pending friend request not found"}, status=404)
+    sender_id = friendship.sender_id
+    receiver_id = friendship.receiver_id
     friendship.delete()
+    transaction.on_commit(
+        lambda: _broadcast_friends_changed(sender_id, receiver_id)
+    )
     return Response({"message": "Friend request cancelled successfully"})
 
 

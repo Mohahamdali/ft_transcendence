@@ -2,18 +2,24 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LockIcon, MailIcon, UserIcon } from "@/components/icons";
 import { AuthCard, AuthDivider, Field, FortyTwoButton, Notice, SubmitButton } from "@/components/ui";
 import { apiPost, errorText } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 type Feedback = { type: "success" | "error"; message: string } | null;
 
 export default function RegisterForm() {
+  const { t } = useI18n();
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const requestPending = useRef(false);
+
+  useEffect(() => {
+    document.title = `${t("auth.signup")} · Connecta`;
+  }, [t]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,7 +29,7 @@ export default function RegisterForm() {
     const fields = new FormData(form);
 
     if (fields.get("password") !== fields.get("confirm")) {
-      setFeedback({ type: "error", message: "Passwords do not match." });
+      setFeedback({ type: "error", message: "auth.passwordMismatch" });
       return;
     }
 
@@ -40,33 +46,31 @@ export default function RegisterForm() {
 
       if (status === 201) {
         form.reset();
-        setFeedback({ type: "success", message: "Account created. Redirecting to log in..." });
+        setFeedback({ type: "success", message: "auth.accountCreated" });
         window.setTimeout(() => router.push("/login?registered=1"), 900);
         return;
       }
 
       const error = errorText(data);
-      let message = "Registration failed. Please try again.";
+      let message = "auth.registrationFailed";
 
       if (status === 403) {
-        message = "Security check failed. Please refresh the page and try again.";
+        message = "auth.securityFailed";
       } else if (status === 409) {
         if (error === "Email already exists") {
-          message = "This email is already registered. Try logging in instead.";
+          message = "auth.emailExists";
         } else if (error === "Username already exists") {
-          message = "This username is already taken. Please choose another one.";
+          message = "auth.usernameExists";
         } else {
-          message = "This username or email is already in use.";
+          message = "auth.emailOrUsernameExists";
         }
-      } else if (status === 400 && error) {
-        message = error;
       }
 
       setFeedback({ type: "error", message });
     } catch {
       setFeedback({
         type: "error",
-        message: "Can't reach the server. Check your connection and try again.",
+        message: "auth.connectionFailed",
       });
     } finally {
       requestPending.current = false;
@@ -76,13 +80,13 @@ export default function RegisterForm() {
 
   return (
     <AuthCard
-      title="Create your account"
-      subtitle="Join Connecta in a few seconds"
+      title={t("auth.createAccount")}
+      subtitle={t("auth.joinHint")}
       footer={
         <>
-          Already have an account?{" "}
+          {t("auth.hasAccount")}{" "}
           <Link href="/login" className="font-semibold text-brand-600 hover:underline">
-            Log in
+            {t("auth.login")}
           </Link>
         </>
       }
@@ -96,7 +100,7 @@ export default function RegisterForm() {
       >
         <Field
           id="register-username"
-          label="Username"
+          label={t("auth.username")}
           icon={<UserIcon />}
           name="username"
           type="text"
@@ -107,7 +111,7 @@ export default function RegisterForm() {
         />
         <Field
           id="register-email"
-          label="Email"
+          label={t("auth.email")}
           icon={<MailIcon />}
           name="email"
           type="email"
@@ -118,7 +122,7 @@ export default function RegisterForm() {
         />
         <Field
           id="register-password"
-          label="Password"
+          label={t("auth.password")}
           icon={<LockIcon />}
           name="password"
           type="password"
@@ -126,11 +130,11 @@ export default function RegisterForm() {
           minLength={8}
           required
           disabled={isSubmitting}
-          hint="At least 8 characters. Avoid common or all-numeric passwords."
+          hint={t("auth.passwordHint")}
         />
         <Field
           id="register-confirm"
-          label="Confirm password"
+          label={t("auth.confirmPassword")}
           icon={<LockIcon />}
           name="confirm"
           type="password"
@@ -140,12 +144,12 @@ export default function RegisterForm() {
           disabled={isSubmitting}
         />
         <Notice feedback={feedback} />
-        <SubmitButton loading={isSubmitting} loadingText="Creating account...">
-          Sign up
+        <SubmitButton loading={isSubmitting} loadingText={t("auth.creatingAccount")}>
+          {t("auth.signup")}
         </SubmitButton>
       </form>
       <AuthDivider />
-      <FortyTwoButton label="Sign up with 42" disabled={isSubmitting} />
+      <FortyTwoButton label={t("auth.signup42")} disabled={isSubmitting} />
     </AuthCard>
   );
 }

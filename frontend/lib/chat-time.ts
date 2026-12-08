@@ -1,5 +1,10 @@
-export function formatChatTime(value: string | null | undefined): string {
-  if (typeof value !== "string" || !value.trim()) return "Time unavailable";
+export function formatChatTime(
+  value: string | null | undefined,
+  locale = "en",
+  unavailableLabel = "Time unavailable",
+  justNowLabel = "Just now",
+): string {
+  if (typeof value !== "string" || !value.trim()) return unavailableLabel;
 
   const timeOnly = /^(\d{1,2}):([0-5]\d)$/.exec(value.trim());
   if (timeOnly) {
@@ -7,12 +12,17 @@ export function formatChatTime(value: string | null | undefined): string {
     if (hour < 24) {
       return `${String(hour).padStart(2, "0")}:${timeOnly[2]}`;
     }
-    return "Time unavailable";
+    return unavailableLabel;
   }
 
-  if (/^(just now|à l'instant)$/i.test(value.trim())) return value;
+  if (
+    value === justNowLabel ||
+    /^(just now|à l'instant)$/i.test(value.trim())
+  ) {
+    return justNowLabel;
+  }
 
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Time unavailable";
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (Number.isNaN(date.getTime())) return unavailableLabel;
+  return date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 }
