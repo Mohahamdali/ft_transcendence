@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { useFriends } from "@/components/friends/FriendsProvider";
-import { ImageIcon } from "@/components/icons";
+import { ImageIcon, MessageCircleIcon } from "@/components/icons";
 import { PostCard } from "@/components/posts-feed/post-card";
 import { PostComposer } from "@/components/posts-feed/post-composer";
 import styles from "@/components/posts-feed/posts-feed.module.css";
@@ -22,6 +22,7 @@ import {
   secondaryButtonClass,
 } from "@/components/ui";
 import type { CurrentUser } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import {
   PROFILE_CHANGED_EVENT,
   avatarSrc,
@@ -33,8 +34,9 @@ import {
 } from "@/lib/profile";
 
 function LoadingPosts() {
+  const { t } = useI18n();
   return (
-    <div className={styles.postsList} role="status" aria-label="Loading posts">
+    <div className={styles.postsList} role="status" aria-label={t("posts.loading")}>
       {[0, 1, 2].map((item) => (
         <div className={styles.postSkeleton} key={item} aria-hidden="true">
           <span className={styles.skeletonAvatar} />
@@ -53,16 +55,17 @@ function EmptyUserPosts({
   isMe: boolean;
   username: string;
 }) {
+  const { t } = useI18n();
   return (
     <div className={styles.emptyState}>
       <div className={styles.emptyStateIcon} aria-hidden="true">
         <ImageIcon className="h-7 w-7" />
       </div>
-      <h3>{isMe ? "Your feed is just getting started" : "No posts yet"}</h3>
+      <h3>{isMe ? t("profile.yourFeedStarting") : t("profile.noPosts")}</h3>
       <p>
         {isMe
-          ? "Share a moment or a thought and start the conversation."
-          : `${username} hasn't shared any posts yet.`}
+          ? t("profile.emptyFeedHint")
+          : t("profile.userNoPosts", { username })}
       </p>
     </div>
   );
@@ -78,9 +81,13 @@ export function ProfileView({
   const {
     currentUser,
     friends: myFriends,
+    invitations,
     sentIds,
     sentRequests,
+    getUser,
     sendRequest,
+    acceptRequest,
+    rejectRequest,
     cancelRequest,
     removeFriend,
     error: friendsError,
@@ -93,7 +100,11 @@ export function ProfileView({
   const pendingSentRequest = sentRequests.find(
     (req) => req.person.id === String(profile.user_id)
   );
+  const pendingIncomingRequest = invitations.find(
+    (request) => request.person.id === String(profile.user_id)
+  );
   const requestSent = sentIds.includes(String(profile.user_id));
+  const { t, locale } = useI18n();
 
   const feed = usePostsFeed(feedUser, {
     authorId: profile.user_id,
@@ -163,6 +174,13 @@ export function ProfileView({
   }, [profile.is_online]);
 
   useEffect(() => {
+    const user = getUser(String(profile.user_id));
+    if ((isMe || isFriend) && typeof user?.isOnline === "boolean") {
+      setLiveIsOnline(user.isOnline);
+    }
+  }, [getUser, isFriend, isMe, profile.user_id]);
+
+  useEffect(() => {
     const onProfileChanged = (event: Event) => {
       const detail = (event as CustomEvent<{ userId?: string; avatar?: string | null }>).detail;
       if (!detail?.userId) return;
@@ -197,7 +215,7 @@ export function ProfileView({
       window.removeEventListener(PROFILE_CHANGED_EVENT, onProfileChanged);
       window.removeEventListener("user-status-changed", onUserStatusChanged);
     };
-  }, [profile.user_id, isFriend]);
+  }, [profile.user_id, isFriend, isMe]);
 
   useEffect(() => {
     void loadFriends();
@@ -244,7 +262,7 @@ export function ProfileView({
   const avatar = avatarSrc(profile.avatar);
   const cover = avatarSrc(profile.cover);
   const birthDate = profile.date_of_birth
-    ? new Date(`${profile.date_of_birth}T00:00:00`).toLocaleDateString("fr-FR")
+    ? new Date(`${profile.date_of_birth}T00:00:00`).toLocaleDateString(locale)
     : null;
 
   function toggleReactionPicker(postId: number) {
@@ -335,8 +353,8 @@ export function ProfileView({
             />
             {(isMe || isFriend) && liveIsOnline !== null && liveIsOnline !== undefined && (
               <span
-                title={liveIsOnline ? "Online" : "Offline"}
-                className={`absolute bottom-1 right-1 h-4 w-4 rounded-full ring-2 ring-white ${
+                title={liveIsOnline ? t("common.online") : t("common.offline")}
+                className={`absolute bottom-1 end-1 h-4 w-4 rounded-full ring-2 ring-white ${
                   liveIsOnline ? "bg-emerald-500" : "bg-slate-400"
                 }`}
               />
@@ -349,14 +367,14 @@ export function ProfileView({
 
           <p className="text-sm text-slate-500">@{profile.username}</p>
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-5 flex flex-nowrap items-center justify-center gap-2 sm:gap-3">
             {isMe ? (
               <>
-                <Link href="/settings/security" className={secondaryButtonClass}>
-                  Paramètres
+                <Link href="/settings/security" className={`${secondaryButtonClass} whitespace-nowrap`}>
+                  {t("profile.settings")}
                 </Link>
-                <Link href="/profile/edit" className={primaryButtonClass}>
-                  Modifier le profil
+                <Link href="/profile/edit" className={`${primaryButtonClass} whitespace-nowrap`}>
+                  {t("profile.edit")}
                 </Link>
               </>
             ) : (
@@ -365,36 +383,61 @@ export function ProfileView({
                   <button
                     type="button"
                     onClick={() => void removeFriend(String(profile.user_id))}
-                    className={`${secondaryButtonClass} hover:!border-red-200 hover:!bg-red-50 hover:!text-red-700`}
+                    className={`${secondaryButtonClass} whitespace-nowrap hover:!border-red-200 hover:!bg-red-50 hover:!text-red-700`}
                   >
-                    Retirer des amis
+                    {t("profile.removeFriend")}
                   </button>
+                ) : pendingIncomingRequest ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void acceptRequest(pendingIncomingRequest.requestId)}
+                      className={`${primaryButtonClass} shrink-0 whitespace-nowrap !px-3 text-xs sm:!px-4 sm:text-sm`}
+                    >
+                      {t("profile.confirmRequest")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void rejectRequest(pendingIncomingRequest.requestId)}
+                      className={`${secondaryButtonClass} shrink-0 whitespace-nowrap !px-3 text-xs sm:!px-4 sm:text-sm`}
+                    >
+                      {t("common.delete")}
+                    </button>
+                    <Link
+                      href={`/chat?user=${profile.user_id}`}
+                      aria-label={t("profile.sendMessage")}
+                      title={t("profile.sendMessage")}
+                      className={`${secondaryButtonClass} h-10 w-10 shrink-0 !p-0`}
+                    >
+                      <MessageCircleIcon className="h-5 w-5" />
+                    </Link>
+                  </>
                 ) : requestSent && pendingSentRequest ? (
                   <button
                     type="button"
                     onClick={() => void cancelRequest(pendingSentRequest.requestId)}
-                    className={`${secondaryButtonClass} hover:!border-red-200 hover:!bg-red-50 hover:!text-red-700`}
+                    className={`${secondaryButtonClass} whitespace-nowrap hover:!border-red-200 hover:!bg-red-50 hover:!text-red-700`}
                   >
-                    Annuler la demande
+                    {t("profile.cancelRequest")}
                   </button>
                 ) : (
                   <button
                     type="button"
                     disabled={requestSent}
                     onClick={() => void sendRequest(String(profile.user_id))}
-                    className={primaryButtonClass}
+                    className={`${primaryButtonClass} whitespace-nowrap`}
                   >
-                    {requestSent
-                      ? "Annuler la demande"
-                      : "Envoyer une demande"}
+                    {requestSent ? t("profile.cancelRequest") : t("profile.sendRequest")}
                   </button>
                 )}
-                <Link
-                  href={`/chat?user=${profile.user_id}`}
-                  className={primaryButtonClass}
-                >
-                  Envoyer un message
-                </Link>
+                {!pendingIncomingRequest && (
+                  <Link
+                    href={`/chat?user=${profile.user_id}`}
+                    className={`${primaryButtonClass} whitespace-nowrap`}
+                  >
+                    {t("profile.sendMessage")}
+                  </Link>
+                )}
               </>
             )}
           </div>
@@ -445,18 +488,18 @@ export function ProfileView({
           ) : profilePosts.length === 0 ? (
             <EmptyUserPosts isMe={isMe} username={profile.username} />
           ) : (
-            <section className={styles.postsSection} aria-label="User posts">
+            <section className={styles.postsSection} aria-label={t("profile.posts")}>
               <header className={styles.postsHeading}>
                 <div>
-                  <h2>Posts</h2>
+                  <h2>{t("profile.posts")}</h2>
                   <p>
                     {isMe
-                      ? "Your posts on Connecta"
-                      : `Posts by ${profile.username}`}
+                      ? t("profile.yourPosts")
+                      : t("profile.postsBy", { username: profile.username })}
                   </p>
                 </div>
                 <span className={styles.postCount}>
-                  Showing {profilePosts.length}
+                {t("profile.showingPosts", { count: profilePosts.length })}
                 </span>
               </header>
 
@@ -474,7 +517,7 @@ export function ProfileView({
                 disabled={feed.loadingMore}
                 className={styles.loadMoreButton}
               >
-                {feed.loadingMore ? "Loading..." : "Load more posts"}
+                {feed.loadingMore ? t("posts.loadingMore") : t("posts.loadMore")}
               </button>
             </div>
           )}

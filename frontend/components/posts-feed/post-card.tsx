@@ -7,6 +7,7 @@ import { avatarSrc } from "@/lib/profile";
 import { REACTIONS, type Comment, type Post, type Reaction } from "./types";
 import styles from "./post-card.module.css";
 import composerStyles from "./post-composer.module.css";
+import { useI18n } from "@/lib/i18n";
 
 type Props = {
 	post: Post;
@@ -63,70 +64,57 @@ export function PostCard({
 	onSubmitComment,
 	onDeleteComment,
 }: Props) {
-	const [translatedText, setTranslatedText] = useState<string | null>(null);
+	const [translatedText, setTranslatedText] = useState<{
+		content: string;
+		locale: string;
+		text: string;
+	} | null>(null);
 	const [showTranslation, setShowTranslation] = useState(false);
 	const [translating, setTranslating] = useState(false);
 	const [translateError, setTranslateError] = useState<string | null>(null);
-	const [sameLanguageNote, setSameLanguageNote] = useState(false);
-
-	const getTargetLang = () => {
-		if (typeof document !== "undefined" && document.documentElement.lang) {
-			return document.documentElement.lang.split("-")[0].toLowerCase();
-		}
-		if (typeof navigator !== "undefined" && navigator.language) {
-			return navigator.language.split("-")[0].toLowerCase();
-		}
-		return "fr";
-	};
-
-	const targetLang = getTargetLang();
-	const labels =
-		targetLang === "ar"
-			? {
-					translate: "ترجمة",
-					translating: "جاري الترجمة...",
-					seeOriginal: "عرض النص الأصلي",
-					sameLang: "المنشور مكتوب بالفعل بلغتك.",
-				}
-			: targetLang === "en"
-				? {
-						translate: "Translate",
-						translating: "Translating...",
-						seeOriginal: "See original",
-						sameLang: "This post is already in your language.",
-					}
-				: {
-						translate: "Traduire",
-						translating: "Traduction...",
-						seeOriginal: "Voir l'original",
-						sameLang: "Cette publication est déjà dans votre langue.",
-					};
+	const [sameLanguageFor, setSameLanguageFor] = useState<{
+		content: string;
+		locale: string;
+	} | null>(null);
+	const { t, locale } = useI18n();
+	const targetLang = locale;
+	const currentTranslation =
+		translatedText?.content === post.content && translatedText.locale === locale
+			? translatedText.text
+			: null;
+	const sameLanguageNote =
+		sameLanguageFor?.content === post.content && sameLanguageFor.locale === locale;
+	const reactionLabel = (reaction: Reaction) => t(`posts.reaction.${reaction}`);
 
 	async function handleToggleTranslate() {
-		if (translatedText) {
+		if (currentTranslation) {
 			setShowTranslation((prev) => !prev);
 			return;
 		}
 		setTranslating(true);
 		setTranslateError(null);
-		setSameLanguageNote(false);
+		setSameLanguageFor(null);
 		try {
 			const result = await apiPost<{
 				translated_text: string;
 				same_language?: boolean;
 			}>(`/api/posts/${post.id}/translate/`, { target_lang: targetLang });
 			if (!result.ok || !result.data) {
-				throw new Error(`La traduction a échoué. Status: ${result.status}`);
+				throw new Error(t("errors.translatePost"));
 			}
 			if (result.data.same_language) {
-				setSameLanguageNote(true);
+				setSameLanguageFor({ content: post.content, locale: targetLang });
 			} else {
-				setTranslatedText(result.data.translated_text);
+				setTranslatedText({
+					content: post.content,
+					locale: targetLang,
+					text: result.data.translated_text,
+				});
 				setShowTranslation(true);
 			}
 		} catch (err) {
 			setTranslateError(
-				err instanceof Error ? err.message : "La traduction a échoué.",
+				err instanceof Error ? err.message : t("errors.translatePost"),
 			);
 		} finally {
 			setTranslating(false);
@@ -175,7 +163,7 @@ export function PostCard({
 				<div className={styles.identity}>
 					<p className={styles.author}>{post.author}</p>
 					<time className={styles.date} dateTime={post.created_at}>
-						{new Date(post.created_at).toLocaleString()}
+						{new Date(post.created_at).toLocaleString(locale)}
 					</time>
 				</div>
 				{post.author === user.username && (
@@ -186,7 +174,7 @@ export function PostCard({
 								onClick={() => onStartEdit(post)}
 								className={styles.editButton}
 							>
-								Edit
+								{t("posts.edit")}
 							</button>
 						)}
 						<button
@@ -195,7 +183,7 @@ export function PostCard({
 							disabled={deletingPost || editing}
 							className={styles.deleteButton}
 						>
-							{deletingPost ? "Deleting..." : "Delete"}
+							{deletingPost ? t("posts.deleting") : t("posts.delete")}
 						</button>
 					</div>
 				)}
@@ -217,7 +205,7 @@ export function PostCard({
 							disabled={savingEdit}
 							className={styles.cancelButton}
 						>
-							Cancel
+							{t("posts.cancel")}
 						</button>
 						<button
 							type="button"
@@ -225,22 +213,22 @@ export function PostCard({
 							disabled={savingEdit || !editContent.trim()}
 							className={styles.saveButton}
 						>
-							{savingEdit ? "Saving..." : "Save"}
+							{savingEdit ? t("posts.saving") : t("posts.save")}
 						</button>
 					</div>
 				</div>
 			) : (
 				<>
-					{post.content && (
+					{post.content.trim() && (
 						<div>
 							<p className={styles.caption}>{post.content}</p>
-							{showTranslation && translatedText && (
-								<p className={`${styles.caption} mt-2 border-l-2 border-brand-300 pl-3 text-slate-700`}>
-									{translatedText}
+							{showTranslation && currentTranslation && (
+								<p className={`${styles.caption} mt-2 border-s-2 border-brand-300 ps-3 text-slate-700`}>
+									{currentTranslation}
 								</p>
 							)}
 							{sameLanguageNote && (
-								<p className="mt-1 text-xs text-slate-400">{labels.sameLang}</p>
+								<p className="mt-1 text-xs text-slate-400">{t("posts.sameLanguage")}</p>
 							)}
 							{translateError && (
 								<p className="mt-1 text-xs text-red-600">{translateError}</p>
@@ -252,10 +240,10 @@ export function PostCard({
 								className="mt-1.5 text-xs font-semibold text-brand-600 hover:underline disabled:opacity-60"
 							>
 								{translating
-									? labels.translating
-									: showTranslation
-										? labels.seeOriginal
-										: labels.translate}
+									? t("posts.translating")
+									: showTranslation && currentTranslation
+										? t("posts.seeOriginal")
+										: t("posts.translate")}
 							</button>
 						</div>
 					)}
@@ -283,14 +271,13 @@ export function PostCard({
 								{REACTIONS.find(({ value }) => value === post.my_reaction)?.emoji ??
 									"♡"}
 							</span>
-							{REACTIONS.find(({ value }) => value === post.my_reaction)?.label ??
-								"Like"}
+							{post.my_reaction ? reactionLabel(post.my_reaction) : t("posts.like")}
 						</button>
 						<button
 							type="button"
 							onClick={onToggleReactionPicker}
 							disabled={liking}
-							aria-label="Choose a reaction"
+							aria-label={t("posts.chooseReaction")}
 							aria-expanded={reactionPickerOpen}
 							className={styles.reactionMenuTrigger}
 						>
@@ -302,7 +289,7 @@ export function PostCard({
 						<div
 							className={styles.reactionPicker}
 							role="group"
-							aria-label="Choose your reaction"
+							aria-label={t("posts.chooseReaction")}
 						>
 							{REACTIONS.map((reaction) => (
 								<button
@@ -310,7 +297,7 @@ export function PostCard({
 									type="button"
 									onClick={() => onReaction(post, reaction.value)}
 									disabled={liking}
-									aria-label={reaction.label}
+									aria-label={reactionLabel(reaction.value)}
 									aria-pressed={post.my_reaction === reaction.value}
 									className={`${styles.reactionOption} ${
 										post.my_reaction === reaction.value
@@ -319,14 +306,14 @@ export function PostCard({
 									}`}
 								>
 									<span aria-hidden="true">{reaction.emoji}</span>
-									<span>{reaction.label}</span>
+									<span>{reactionLabel(reaction.value)}</span>
 								</button>
 							))}
 						</div>
 					)}
 				</div>
 
-				<div className={styles.reactionSummary} aria-label="Reactions">
+				<div className={styles.reactionSummary} aria-label={t("posts.reactions")}>
 					{REACTIONS.filter(
 						({ value }) => post.reaction_counts[value] > 0
 					).map((reaction) => (
@@ -337,20 +324,20 @@ export function PostCard({
 					))}
 					{REACTIONS.every(
 						({ value }) => post.reaction_counts[value] === 0
-					) && <span className={styles.noReactions}>Be the first to react</span>}
+					) && <span className={styles.noReactions}>{t("posts.firstReaction")}</span>}
 				</div>
 			</div>
 
 			<div className={styles.commentsToggle}>
 				<button type="button" onClick={onToggleComments}>
-					{commentsExpanded ? "Hide comments" : "View comments"}
+					{commentsExpanded ? t("posts.hideComments") : t("posts.viewComments")}
 				</button>
 			</div>
 
 			{commentsExpanded && (
-				<section className={styles.comments} aria-label="Post comments">
+				<section className={styles.comments} aria-label={t("posts.comments")}>
 					{commentsLoading ? (
-						<p className={styles.commentStatus}>Loading comments...</p>
+						<p className={styles.commentStatus}>{t("posts.loadingComments")}</p>
 					) : (
 						<>
 							<div className={styles.commentList}>
@@ -371,8 +358,8 @@ export function PostCard({
 														className={styles.deleteButton}
 													>
 														{deletingCommentIds.includes(comment.id)
-															? "Deleting..."
-															: "Delete"}
+															? t("posts.deleting")
+															: t("posts.delete")}
 													</button>
 												)}
 											</header>
@@ -394,7 +381,7 @@ export function PostCard({
 									onChange={(event) =>
 										onCommentContentChange(event.target.value)
 									}
-									placeholder="Write a comment..."
+									placeholder={t("posts.writeComment")}
 									maxLength={5000}
 									rows={2}
 									disabled={submittingComment}
@@ -406,7 +393,7 @@ export function PostCard({
 										disabled={!commentContent.trim() || submittingComment}
 										className={styles.commentSubmit}
 									>
-										{submittingComment ? "Commenting..." : "Comment"}
+										{submittingComment ? t("posts.commenting") : t("posts.comment")}
 									</button>
 								</div>
 							</form>

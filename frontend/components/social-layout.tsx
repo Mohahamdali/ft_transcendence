@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
 import Nav from "@/components/nav";
+import { useI18n } from "@/lib/i18n";
 
 type OnlineContact = {
   id: number;
@@ -16,29 +17,30 @@ type OnlineContact = {
 };
 
 const sidebarLinks = [
-  { href: "/", label: "Home" },
-  { href: "/search", label: "Search" },
-  { href: "/friends", label: "Friends" },
-  { href: "/chat", label: "Messages" },
-  { href: "/notification", label: "Notifications" },
-  { href: "/profile/me", label: "Profile" },
-  { href: "/settings/security", label: "Settings" },
+  { href: "/", key: "navigation.home" },
+  { href: "/search", key: "navigation.search" },
+  { href: "/friends", key: "navigation.friends" },
+  { href: "/chat", key: "navigation.messages" },
+  { href: "/notification", key: "navigation.notifications" },
+  { href: "/profile/me", key: "navigation.profile" },
+  { href: "/settings/security", key: "navigation.settings" },
 ];
 
 function LeftSidebar() {
   const pathname = usePathname();
+  const { t } = useI18n();
 
   return (
     <aside className="hidden lg:block">
-      <nav aria-label="Sidebar" className="sticky top-24 space-y-1">
-        {sidebarLinks.map(({ href, label }) => {
+      <nav aria-label={t("navigation.sidebar")} className="sticky top-24 space-y-1">
+        {sidebarLinks.map(({ href, key }) => {
           const active =
             href === "/"
               ? pathname === "/"
               : pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
-              key={label}
+              key={key}
               href={href}
               aria-current={active ? "page" : undefined}
               className={`flex items-center rounded-xl px-4 py-3 text-sm font-semibold transition ${
@@ -47,7 +49,7 @@ function LeftSidebar() {
                   : "text-slate-600 hover:bg-white hover:text-brand-700"
               }`}
             >
-              {label}
+              {t(key)}
             </Link>
           );
         })}
@@ -58,6 +60,7 @@ function LeftSidebar() {
 
 function OnlineContacts() {
   const { user } = useCurrentUser();
+  const { t } = useI18n();
   const [contacts, setContacts] = useState<OnlineContact[]>([]);
   const [error, setError] = useState(false);
 
@@ -74,7 +77,7 @@ function OnlineContacts() {
           credentials: "same-origin",
           cache: "no-store",
         });
-        if (!response.ok) throw new Error("Unable to load contacts.");
+        if (!response.ok) throw new Error(t("navigation.loadContactsError"));
         const data: OnlineContact[] = await response.json();
         if (active) {
           setContacts(data.filter((contact) => contact.is_online));
@@ -86,19 +89,23 @@ function OnlineContacts() {
     };
 
     void loadContacts();
-    const interval = window.setInterval(loadContacts, 30000);
+    const interval = window.setInterval(loadContacts, 15000);
+    window.addEventListener("user-status-changed", loadContacts);
+    window.addEventListener("friends-changed", loadContacts);
     return () => {
       active = false;
       window.clearInterval(interval);
+      window.removeEventListener("user-status-changed", loadContacts);
+      window.removeEventListener("friends-changed", loadContacts);
     };
-  }, [user?.id]);
+  }, [user?.id, t]);
 
   return (
     <aside className="hidden xl:block">
       <section className="sticky top-24 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-sm font-bold text-brand-900">Online contacts</h2>
+        <h2 className="text-sm font-bold text-brand-900">{t("navigation.onlineContacts")}</h2>
         {error ? (
-          <p className="mt-3 text-sm text-rose-600">Unable to load contacts.</p>
+          <p className="mt-3 text-sm text-rose-600">{t("navigation.loadContactsError")}</p>
         ) : contacts.length ? (
           <div className="mt-3 space-y-2">
             {contacts.map((contact) => (
@@ -113,7 +120,7 @@ function OnlineContacts() {
                     src={contact.avatar}
                     className="h-10 w-10 text-sm"
                   />
-                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+                  <span className="absolute bottom-0 end-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" />
                 </span>
                 <span className="min-w-0 truncate text-sm font-semibold text-slate-700">
                   {contact.display_name}
@@ -122,7 +129,7 @@ function OnlineContacts() {
             ))}
           </div>
         ) : (
-          <p className="mt-3 text-sm text-slate-500">No contacts are online right now.</p>
+          <p className="mt-3 text-sm text-slate-500">{t("navigation.noOnlineContacts")}</p>
         )}
       </section>
     </aside>
@@ -131,6 +138,7 @@ function OnlineContacts() {
 
 export default function SocialLayout({ children }: { children: React.ReactNode }) {
   const { user } = useCurrentUser();
+  const { t } = useI18n();
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -145,12 +153,12 @@ export default function SocialLayout({ children }: { children: React.ReactNode }
         {user && <OnlineContacts />}
       </div>
       <footer className="flex flex-wrap items-center justify-center gap-6 border-t border-slate-200 bg-white py-5 text-sm text-slate-500">
-        <span>Connecta · Connect · Share · Belong</span>
+        <span>Connecta · {t("footer.tagline")}</span>
         <Link href="/privacy" className="transition hover:text-brand-600">
-          Privacy
+          {t("footer.privacy")}
         </Link>
         <Link href="/terms" className="transition hover:text-brand-600">
-          Terms of Service
+          {t("footer.terms")}
         </Link>
       </footer>
     </div>

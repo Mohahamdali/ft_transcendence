@@ -16,6 +16,7 @@ import {
   type UserFriend,
   type UserPhoto,
 } from "@/lib/profile";
+import { useI18n } from "@/lib/i18n";
 
 const sidebarCardClass =
   "rounded-[1.15rem] border border-[#e5e9f1] bg-white p-5 shadow-[0_10px_28px_rgb(24_39_75_/_0.05)]";
@@ -27,10 +28,11 @@ export function ProfileIntroCard({
   profile: Profile;
   birthDate: string | null;
 }) {
+  const { t } = useI18n();
   return (
-    <section className={sidebarCardClass} aria-label="Personal details">
+    <section className={sidebarCardClass} aria-label={t("profile.personalDetails")}>
       <h2 className="text-[1.05rem] font-bold text-[#202b40]">
-        Personal details
+        {t("profile.personalDetails")}
       </h2>
 
       <div className="mt-4 space-y-4">
@@ -42,9 +44,9 @@ export function ProfileIntroCard({
             <FileTextIcon className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-[#8791a2]">Biographie</p>
+            <p className="text-xs font-semibold text-[#8791a2]">{t("profile.biography")}</p>
             <p className="mt-0.5 break-words text-sm leading-relaxed text-[#344054]">
-              {profile.bio || "Aucune biographie renseignée."}
+              {profile.bio || t("profile.notProvided")}
             </p>
           </div>
         </div>
@@ -58,10 +60,10 @@ export function ProfileIntroCard({
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-[#8791a2]">
-              Date de naissance
+              {t("profile.birthDate")}
             </p>
             <p className="mt-0.5 text-sm text-[#344054]">
-              {birthDate || "Non renseignée"}
+              {birthDate || t("profile.notProvided")}
             </p>
           </div>
         </div>
@@ -74,9 +76,9 @@ export function ProfileIntroCard({
             <MapPinIcon className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-[#8791a2]">Localisation</p>
+            <p className="text-xs font-semibold text-[#8791a2]">{t("profile.location")}</p>
             <p className="mt-0.5 break-words text-sm text-[#344054]">
-              {profile.location || "Non renseignée"}
+              {profile.location || t("profile.notProvided")}
             </p>
           </div>
         </div>
@@ -99,16 +101,19 @@ export function ProfileFriendsCard({
   loading: boolean;
 }) {
   const [showAllModal, setShowAllModal] = useState(false);
+  const { t } = useI18n();
   const previewFriends = friends.slice(0, 9);
 
-  const subtitle = `${friendsCount} ${friendsCount === 1 ? "friend" : "friends"}`;
+  const subtitle = t(friendsCount === 1 ? "friends.count_one" : "friends.count", {
+    count: friendsCount,
+  });
 
   return (
     <>
-      <section className={sidebarCardClass} aria-label="Friends">
+      <section className={sidebarCardClass} aria-label={t("navigation.friends")}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-[1.05rem] font-bold text-[#202b40]">Friends</h2>
+            <h2 className="text-[1.05rem] font-bold text-[#202b40]">{t("navigation.friends")}</h2>
             <p className="mt-0.5 text-xs text-[#8791a2]">{subtitle}</p>
           </div>
 
@@ -117,7 +122,7 @@ export function ProfileFriendsCard({
               href="/friends"
               className="shrink-0 text-sm font-semibold text-[#3457c5] transition hover:text-[#2948a7] hover:underline"
             >
-              See all friends
+              {t("friends.seeAllFriends")}
             </Link>
           ) : (
             <button
@@ -125,7 +130,7 @@ export function ProfileFriendsCard({
               onClick={() => setShowAllModal(true)}
               className="shrink-0 cursor-pointer text-sm font-semibold text-[#3457c5] transition hover:text-[#2948a7] hover:underline"
             >
-              See all friends
+              {t("friends.seeAllFriends")}
             </button>
           )}
         </div>
@@ -144,7 +149,7 @@ export function ProfileFriendsCard({
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#edf1ff] text-[#526bc0]">
               <UsersIcon className="h-5 w-5" />
             </span>
-            <p className="mt-2 text-xs text-[#7a8495]">No friends to display yet.</p>
+            <p className="mt-2 text-xs text-[#7a8495]">{t("friends.noFriendsDisplay")}</p>
           </div>
         ) : (
           <div className="mt-4 grid grid-cols-3 gap-3">
@@ -184,7 +189,7 @@ export function ProfileFriendsCard({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="All friends"
+          aria-label={t("friends.allFriendsLabel")}
           className="fixed inset-0 z-50 flex items-center justify-center bg-brand-900/40 p-4 backdrop-blur-xs"
           onClick={() => setShowAllModal(false)}
         >
@@ -194,12 +199,12 @@ export function ProfileFriendsCard({
           >
             <div className="flex items-center justify-between border-b border-[#edf0f5] px-5 py-4">
               <div>
-                <h3 className="text-base font-bold text-[#202b40]">Friends</h3>
+                <h3 className="text-base font-bold text-[#202b40]">{t("navigation.friends")}</h3>
                 <p className="text-xs text-[#8791a2]">{subtitle}</p>
               </div>
               <button
                 type="button"
-                aria-label="Close"
+                aria-label={t("common.close")}
                 onClick={() => setShowAllModal(false)}
                 className="rounded-lg p-1.5 text-[#68758a] transition hover:bg-[#f0f3f8] hover:text-[#202b40]"
               >
@@ -210,7 +215,7 @@ export function ProfileFriendsCard({
             <div className="max-h-[62vh] overflow-y-auto p-5">
               {friends.length === 0 ? (
                 <p className="py-6 text-center text-sm text-[#7a8495]">
-                  No friends to display yet.
+                  {t("friends.noFriendsDisplay")}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -262,19 +267,20 @@ export function ProfilePhotosCard({
 }) {
   const [showAllModal, setShowAllModal] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<UserPhoto | null>(null);
+  const { t } = useI18n();
   const previewPhotos = photos.slice(0, 9);
 
   return (
     <>
-      <section className={sidebarCardClass} aria-label="Photos">
+      <section className={sidebarCardClass} aria-label={t("profile.photos")}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[1.05rem] font-bold text-[#202b40]">Photos</h2>
+          <h2 className="text-[1.05rem] font-bold text-[#202b40]">{t("profile.photos")}</h2>
           <button
             type="button"
             onClick={() => setShowAllModal(true)}
             className="shrink-0 cursor-pointer text-sm font-semibold text-[#3457c5] transition hover:text-[#2948a7] hover:underline"
           >
-            See all photos
+            {t("profile.seeAllPhotos")}
           </button>
         </div>
 
@@ -295,7 +301,7 @@ export function ProfilePhotosCard({
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#edf1ff] text-[#526bc0]">
               <ImageIcon className="h-5 w-5" />
             </span>
-            <p className="mt-2 text-xs text-[#7a8495]">No photos shared yet.</p>
+            <p className="mt-2 text-xs text-[#7a8495]">{t("profile.noPhotos")}</p>
           </div>
         ) : (
           <div className="mt-4 grid grid-cols-3 gap-1 overflow-hidden rounded-xl">
@@ -322,7 +328,7 @@ export function ProfilePhotosCard({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="All photos"
+          aria-label={t("profile.allPhotos")}
           className="fixed inset-0 z-50 flex items-center justify-center bg-brand-900/40 p-4 backdrop-blur-xs"
           onClick={() => setShowAllModal(false)}
         >
@@ -332,14 +338,16 @@ export function ProfilePhotosCard({
           >
             <div className="flex items-center justify-between border-b border-[#edf0f5] px-5 py-4">
               <div>
-                <h3 className="text-base font-bold text-[#202b40]">Photos</h3>
+                <h3 className="text-base font-bold text-[#202b40]">{t("profile.photos")}</h3>
                 <p className="text-xs text-[#8791a2]">
-                  {photos.length} {photos.length === 1 ? "photo" : "photos"}
+                  {t(photos.length === 1 ? "profile.photoCount_one" : "profile.photoCount", {
+                    count: photos.length,
+                  })}
                 </p>
               </div>
               <button
                 type="button"
-                aria-label="Close"
+                aria-label={t("common.close")}
                 onClick={() => setShowAllModal(false)}
                 className="rounded-lg p-1.5 text-[#68758a] transition hover:bg-[#f0f3f8] hover:text-[#202b40]"
               >
@@ -350,7 +358,7 @@ export function ProfilePhotosCard({
             <div className="max-h-[65vh] overflow-y-auto p-5">
               {photos.length === 0 ? (
                 <p className="py-6 text-center text-sm text-[#7a8495]">
-                  No photos shared yet.
+                  {t("profile.noPhotos")}
                 </p>
               ) : (
                 <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-xl">
@@ -393,9 +401,9 @@ export function ProfilePhotosCard({
           >
             <button
               type="button"
-              aria-label="Close photo"
+              aria-label={t("profile.closePhoto")}
               onClick={() => setSelectedPhoto(null)}
-              className="absolute right-4 top-4 z-10 rounded-full bg-white/90 p-1.5 text-[#202b40] shadow transition hover:bg-white"
+              className="absolute end-4 top-4 z-10 rounded-full bg-white/90 p-1.5 text-[#202b40] shadow transition hover:bg-white"
             >
               <XIcon className="h-5 w-5" />
             </button>

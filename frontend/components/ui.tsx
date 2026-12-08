@@ -3,6 +3,7 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { EyeIcon, EyeOffIcon } from "./icons";
 import { LogoMark } from "./logo";
+import { useI18n } from "@/lib/i18n";
 
 export function AuthCard({
   title,
@@ -42,6 +43,7 @@ type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
 };
 
 export function Field({ label, hint, id, icon, type, ...props }: FieldProps) {
+  const { t } = useI18n();
   const isPassword = type === "password";
   const [visible, setVisible] = useState(false);
 
@@ -64,7 +66,7 @@ export function Field({ label, hint, id, icon, type, ...props }: FieldProps) {
           <button
             type="button"
             onClick={() => setVisible((v) => !v)}
-            aria-label={visible ? "Hide password" : "Show password"}
+            aria-label={visible ? t("auth.hidePassword") : t("auth.showPassword")}
             className="text-slate-400 hover:text-brand-600"
           >
             {visible ? <EyeOffIcon /> : <EyeIcon />}
@@ -105,6 +107,7 @@ export function Notice({
 }: {
   feedback: { type: "success" | "error"; message: string } | null;
 }) {
+  const { t } = useI18n();
   if (!feedback) return <p role="status" className="sr-only" />;
   const isError = feedback.type === "error";
   return (
@@ -114,7 +117,7 @@ export function Notice({
         isError ? "bg-red-50 text-red-700 ring-1 ring-red-200" : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
       }`}
     >
-      {feedback.message}
+      {t(feedback.message)}
     </p>
   );
 }
@@ -182,17 +185,19 @@ export function EmptyNote({ children }: { children: ReactNode }) {
 export const FT_LOGIN_URL = "/api/users/auth/42/login/";
 
 export function AuthDivider() {
+  const { t } = useI18n();
   return (
     <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wide text-slate-400">
       <span className="h-px flex-1 bg-slate-200" />
-      or
+      {t("auth.or")}
       <span className="h-px flex-1 bg-slate-200" />
     </div>
   );
 }
 
-export function FortyTwoButton({ label = "Continue with 42", disabled = false }: { label?: string; disabled?: boolean }) {
+export function FortyTwoButton({ label, disabled = false }: { label?: string; disabled?: boolean }) {
   const [redirecting, setRedirecting] = useState(false);
+  const { t } = useI18n();
   const inactive = disabled || redirecting;
 
   return (
@@ -214,7 +219,7 @@ export function FortyTwoButton({ label = "Continue with 42", disabled = false }:
         <path d="M0 23.53h21.08V31.6h10.55V15.47H10.55L31.63 0H21.08L0 15.47z" />
         <path d="M35.15 7.97 42.98 0h-7.83zM42.98 7.97 35.15 15.47v8.06h7.83v-8.06l7.83-7.5V0h-7.83zM50.81 15.47l-7.83 8.06h7.83z" />
       </svg>
-      {redirecting ? "Redirecting to 42..." : label}
+      {redirecting ? t("auth.redirecting42") : label ?? t("auth.continue42")}
     </a>
   );
 }

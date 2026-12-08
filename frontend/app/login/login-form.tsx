@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LockIcon, MailIcon } from "@/components/icons";
 import { AuthCard, AuthDivider, Field, FortyTwoButton, Notice, SubmitButton } from "@/components/ui";
 import { apiPost, errorText, notifyAuthChanged } from "@/lib/api";
 import { TwoFactorCodeInput } from "@/components/two-factor-code-input";
+import { useI18n } from "@/lib/i18n";
 
 type Feedback = { type: "success" | "error"; message: string } | null;
 
 export default function LoginForm() {
+  const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const justRegistered = searchParams.get("registered") === "1";
@@ -23,14 +25,18 @@ export default function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(
     oauthFailed
-      ? { type: "error", message: "42 sign-in failed. Please try again." }
+      ? { type: "error", message: "auth.oauthFailed" }
       : accountDeleted
-        ? { type: "success", message: "Your account was deleted. Goodbye!" }
+        ? { type: "success", message: "auth.accountDeleted" }
         : justRegistered
-        ? { type: "success", message: "Your account is ready. Log in to continue." }
+        ? { type: "success", message: "auth.accountReady" }
         : null,
   );
   const requestPending = useRef(false);
+
+  useEffect(() => {
+    document.title = `${t("auth.login")} · Connecta`;
+  }, [t]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,16 +66,16 @@ export default function LoginForm() {
         return;
       }
 
-      let message = "Login failed. Please try again.";
-      if (status === 401) message = "Wrong email or password.";
-      else if (status === 400) message = "Please fill in your email and password.";
-      else if (status === 403) message = "Security check failed. Please refresh the page and try again.";
+      let message = "auth.loginFailed";
+      if (status === 401) message = "auth.wrongCredentials";
+      else if (status === 400) message = "auth.fillCredentials";
+      else if (status === 403) message = "auth.securityFailed";
 
       setFeedback({ type: "error", message });
     } catch {
       setFeedback({
         type: "error",
-        message: "Can't reach the server. Check your connection and try again.",
+        message: "auth.connectionFailed",
       });
     } finally {
       requestPending.current = false;
@@ -81,7 +87,7 @@ export default function LoginForm() {
     event.preventDefault();
     if (requestPending.current) return;
     if (code.length !== 6) {
-      setFeedback({ type: "error", message: "Enter the 6-digit code from your authenticator app." });
+      setFeedback({ type: "error", message: "auth.codeRequired" });
       return;
     }
 
@@ -105,21 +111,21 @@ export default function LoginForm() {
         setFeedback({
           type: "error",
           message: errorText(data) === "Too many attempts. Login again"
-            ? "Too many wrong codes. Please log in again."
-            : "Your verification expired. Please log in again.",
+            ? "auth.tooManyCodes"
+            : "auth.verificationExpired",
         });
         return;
       }
 
-      let message = "Verification failed. Please try again.";
-      if (status === 400) message = "That code is not correct. Check your app and try again.";
-      else if (status === 403) message = "Security check failed. Please refresh the page and try again.";
+      let message = "auth.verificationFailed";
+      if (status === 400) message = "auth.invalidCode";
+      else if (status === 403) message = "auth.securityFailed";
       setCode("");
       setFeedback({ type: "error", message });
     } catch {
       setFeedback({
         type: "error",
-        message: "Can't reach the server. Check your connection and try again.",
+        message: "auth.connectionFailed",
       });
     } finally {
       requestPending.current = false;
@@ -130,8 +136,8 @@ export default function LoginForm() {
   if (step === "code") {
     return (
       <AuthCard
-        title="Two-factor authentication"
-        subtitle="Enter the 6-digit code from your authenticator app"
+        title={t("auth.twoFactor")}
+        subtitle={t("auth.twoFactorHint")}
         footer={
           <button
             type="button"
@@ -143,7 +149,7 @@ export default function LoginForm() {
             }}
             className="font-semibold text-brand-600 hover:underline"
           >
-            Back to log in
+            {t("auth.backToLogin")}
           </button>
         }
       >
@@ -159,8 +165,8 @@ export default function LoginForm() {
             autoFocus
           />
           <Notice feedback={feedback} />
-          <SubmitButton loading={isSubmitting} loadingText="Verifying...">
-            Verify
+          <SubmitButton loading={isSubmitting} loadingText={t("auth.verifying")}>
+            {t("auth.verify")}
           </SubmitButton>
         </form>
       </AuthCard>
@@ -169,13 +175,13 @@ export default function LoginForm() {
 
   return (
     <AuthCard
-      title="Welcome back!"
-      subtitle="Log in to continue"
+      title={t("auth.welcome")}
+      subtitle={t("auth.loginHint")}
       footer={
         <>
-          Don't have an account?{" "}
+          {t("auth.noAccount")}{" "}
           <Link href="/register" className="font-semibold text-brand-600 hover:underline">
-            Sign up
+            {t("auth.signup")}
           </Link>
         </>
       }
@@ -189,7 +195,7 @@ export default function LoginForm() {
       >
         <Field
           id="login-email"
-          label="Email"
+          label={t("auth.email")}
           icon={<MailIcon />}
           name="email"
           type="email"
@@ -199,7 +205,7 @@ export default function LoginForm() {
         />
         <Field
           id="login-password"
-          label="Password"
+          label={t("auth.password")}
           icon={<LockIcon />}
           name="password"
           type="password"
@@ -208,8 +214,8 @@ export default function LoginForm() {
           disabled={isSubmitting}
         />
         <Notice feedback={feedback} />
-        <SubmitButton loading={isSubmitting} loadingText="Logging in...">
-          Log in
+        <SubmitButton loading={isSubmitting} loadingText={t("auth.loggingIn")}>
+          {t("auth.login")}
         </SubmitButton>
       </form>
       <AuthDivider />

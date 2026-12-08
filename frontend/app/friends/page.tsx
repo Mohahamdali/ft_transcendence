@@ -6,6 +6,7 @@ import FriendCard from "@/components/friends/FriendCard";
 import { useFriends } from "@/components/friends/FriendsProvider";
 import type { Person } from "@/components/friends/types";
 import { EmptyNote, PageLoading, primaryButtonClass } from "@/components/ui";
+import { useI18n } from "@/lib/i18n";
 
 type Item = { person: Person; requestId?: number };
 
@@ -29,6 +30,7 @@ function Section({
   items: Item[];
 }) {
   const [pageIndex, setPageIndex] = useState(0);
+  const { t } = useI18n();
 
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
   const safePage = pageIndex >= totalPages ? 0 : pageIndex;
@@ -66,7 +68,7 @@ function Section({
           href={`/friends/${slug}`}
           className="text-sm font-semibold text-brand-600 transition hover:text-brand-700 hover:underline"
         >
-          Voir tout
+          {t("friends.viewAll")}
         </Link>
       </div>
 
@@ -76,14 +78,14 @@ function Section({
             <button
               type="button"
               onClick={handlePrev}
-              aria-label={`Voir précédents dans ${typeof title === "string" ? title : id}`}
+              aria-label={t("friends.previousIn", { title: typeof title === "string" ? title : id })}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-brand-900 shadow-sm transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 20 20"
                 fill="currentColor"
-                className="h-5 w-5"
+                className="h-5 w-5 rtl:rotate-180"
                 aria-hidden="true"
               >
                 <path
@@ -121,14 +123,14 @@ function Section({
             <button
               type="button"
               onClick={handleNext}
-              aria-label={`Voir plus dans ${typeof title === "string" ? title : id}`}
+              aria-label={t("friends.nextIn", { title: typeof title === "string" ? title : id })}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-brand-900 shadow-sm transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 20 20"
                 fill="currentColor"
-                className="h-5 w-5"
+                className="h-5 w-5 rtl:rotate-180"
                 aria-hidden="true"
               >
                 <path
@@ -149,6 +151,7 @@ function Section({
 
 export default function FriendsPage() {
   const { users, friends, invitations, sentRequests, sentIds, dismissedIds, loading, error } = useFriends();
+  const { t } = useI18n();
 
   const suggestions = useMemo(
     () =>
@@ -162,17 +165,17 @@ export default function FriendsPage() {
     [users, friends, invitations, sentIds, dismissedIds],
   );
 
-  if (loading) return <PageLoading label="Chargement de vos amis..." />;
+  if (loading) return <PageLoading label={t("friends.loading")} />;
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-10 px-4 py-5 sm:px-6 sm:py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-brand-900">Friends</h1>
-          <p className="mt-1 text-sm text-slate-500">Gérez vos amis et vos invitations</p>
+          <h1 className="text-3xl font-bold tracking-tight text-brand-900">{t("navigation.friends")}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t("friends.manage")}</p>
         </div>
         <Link href="/chat" className={primaryButtonClass}>
-          Ouvrir le chat
+          {t("friends.openChat")}
         </Link>
       </header>
 
@@ -185,35 +188,35 @@ export default function FriendsPage() {
       <Section
         id="invitations"
         slug="invitations"
-        title="Invitations"
+        title={t("friends.invitations")}
         count={invitations.length}
-        empty="Aucune invitation en attente."
+        empty={t("friends.noInvitations")}
         mode="invitation"
         items={invitations}
       />
       <Section
         id="sent-requests"
         slug="sent"
-        title="Demandes envoyées"
+        title={t("friends.sentRequests")}
         count={sentRequests.length}
-        empty="Aucune demande envoyée en attente."
+        empty={t("friends.noSentRequests")}
         mode="sent"
         items={sentRequests}
       />
       <Section
         id="suggestions"
         slug="suggestions"
-        title="Suggestions"
-        empty="Aucune suggestion disponible."
+        title={t("friends.suggestions")}
+        empty={t("friends.noSuggestions")}
         mode="suggestion"
         items={suggestions.map((person) => ({ person }))}
       />
       <Section
         id="all-friends"
         slug="all"
-        title="Tous mes ami(e)s"
+        title={t("friends.allFriends")}
         count={friends.length}
-        empty="Vous n’avez pas encore d’ami(e)s."
+        empty={t("friends.noFriends")}
         mode="friend"
         items={friends.map((person) => ({ person }))}
       />

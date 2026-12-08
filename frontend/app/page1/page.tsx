@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/lib/i18n";
 
 // Read a cookie from the browser.
 function getCookie(name: string): string | null {
@@ -19,6 +20,7 @@ function getCookie(name: string): string | null {
 }
 
 export default function AuthTestPage() {
+  const { t } = useI18n();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [result, setResult] = useState("");
@@ -104,12 +106,12 @@ export default function AuthTestPage() {
         fontFamily: "Arial, sans-serif",
       }}
     >
-      <h1>Authentication Testing</h1>
+      <h1>{t("devAuth.title")}</h1>
 
-      <p>Test Django Authentication with CSRF protection.</p>
+      <p>{t("devAuth.description")}</p>
 
       <input
-        placeholder="Username"
+        placeholder={t("devAuth.username")}
         value={username}
         onChange={(e) => setUsername(e.target.value)}
         style={{
@@ -125,7 +127,7 @@ export default function AuthTestPage() {
 
       <input
         type="password"
-        placeholder="Password"
+        placeholder={t("devAuth.password")}
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         style={{
@@ -156,7 +158,7 @@ export default function AuthTestPage() {
             })
           }
         >
-          Register
+          {t("devAuth.register")}
         </button>
 
         <button
@@ -168,25 +170,25 @@ export default function AuthTestPage() {
             })
           }
         >
-          Login
+          {t("devAuth.login")}
         </button>
 
         <button
           disabled={loading}
           onClick={() => sendRequest("me", "GET")}
         >
-          Current User
+          {t("devAuth.currentUser")}
         </button>
 
         <button
           disabled={loading}
           onClick={() => sendRequest("logout", "POST")}
         >
-          Logout
+          {t("devAuth.logout")}
         </button>
       </div>
 
-      {loading && <p>Sending request...</p>}
+      {loading && <p>{t("devAuth.sending")}</p>}
 
       <pre
         style={{
@@ -199,7 +201,7 @@ export default function AuthTestPage() {
           borderRadius: 8,
         }}
       >
-        {result || "Response appears here"}
+        {result || t("devAuth.responsePlaceholder")}
       </pre>
     </main>
   );

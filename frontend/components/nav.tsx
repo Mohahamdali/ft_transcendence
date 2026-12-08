@@ -10,10 +10,37 @@ import MessengerPanel from "./messenger-panel";
 import { Logo } from "./logo";
 import { Avatar } from "./ui";
 import { useCurrentUser } from "./use-current-user";
+import { useI18n } from "@/lib/i18n";
+
+function LanguageSelector() {
+  const { locale, setLocale, t } = useI18n();
+
+  return (
+    <label className="inline-flex items-center gap-2">
+      <span className="sr-only">{t("common.language")}</span>
+      <select
+        aria-label={t("common.language")}
+        value={locale}
+        onChange={(event) => {
+          const value = event.currentTarget.value;
+          if (value === "fr" || value === "en" || value === "ar") {
+            setLocale(value);
+          }
+        }}
+        className="max-w-28 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-brand-900 sm:max-w-none sm:px-3 sm:text-sm"
+      >
+        <option value="fr">{t("common.french")}</option>
+        <option value="en">{t("common.english")}</option>
+        <option value="ar">{t("common.arabic")}</option>
+      </select>
+    </label>
+  );
+}
 
 export function LogoutButton({ className = "" }: { className?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const { t } = useI18n();
 
   async function logout() {
     setBusy(true);
@@ -34,13 +61,14 @@ export function LogoutButton({ className = "" }: { className?: string }) {
       disabled={busy}
       className={`rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-brand-900 transition hover:border-brand-200 hover:bg-brand-50 disabled:opacity-60 ${className}`}
     >
-      {busy ? "Logging out..." : "Log out"}
+      {busy ? t("navigation.loggingOut") : t("navigation.logout")}
     </button>
   );
 }
 
 export default function Nav() {
   const { user, loading } = useCurrentUser();
+  const { t } = useI18n();
   const pathname = usePathname();
   const [avatar, setAvatar] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(true);
@@ -141,7 +169,7 @@ export default function Nav() {
         {loading ? null : user ? (
           <>
             <GlobalSearch />
-            <nav className="ml-auto flex items-center gap-1 sm:gap-2" aria-label="Main navigation">
+            <nav className="ms-auto flex items-center gap-1 sm:gap-2" aria-label={t("navigation.main")}>
               <Link
                 href="/"
                 aria-current={pathname === "/" ? "page" : undefined}
@@ -152,7 +180,7 @@ export default function Nav() {
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                   <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" strokeLinejoin="round" />
                 </svg>
-                <span className="hidden lg:inline">Home</span>
+                <span className="hidden lg:inline">{t("navigation.home")}</span>
               </Link>
               <Link
                 href="/friends"
@@ -165,7 +193,7 @@ export default function Nav() {
                   <circle cx="9" cy="8" r="3.5" />
                   <path d="M2.5 20c1.2-3.1 3.5-4.7 6.5-4.7s5.3 1.6 6.5 4.7M16 5.2a3.3 3.3 0 0 1 0 6.3m1.3 3c2 .5 3.4 1.8 4.2 4" strokeLinecap="round" />
                 </svg>
-                <span className="hidden lg:inline">Friends</span>
+                <span className="hidden lg:inline">{t("navigation.friends")}</span>
               </Link>
               <MessengerPanel />
               <Link
@@ -178,22 +206,23 @@ export default function Nav() {
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                   <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                <span className="hidden lg:inline">Notifications</span>
+                <span className="hidden lg:inline">{t("navigation.notifications")}</span>
               </Link>
-              <details className="relative ml-1">
+              <LanguageSelector />
+              <details className="relative ms-1">
                 <summary
-                  aria-label={`Account menu for ${user.username}`}
-                  title={isOnline ? "Online" : "Offline"}
+                  aria-label={t("navigation.accountMenu", { username: user.username })}
+                  title={isOnline ? t("common.online") : t("common.offline")}
                   className="grid h-10 w-10 cursor-pointer list-none place-items-center rounded-full transition hover:bg-brand-50 [&::-webkit-details-marker]:hidden"
                 >
                   <Avatar name={user.username} src={avatar} className="h-9 w-9 text-sm ring-2 ring-white" />
                 </summary>
-                <div className="absolute right-0 top-12 z-50 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                <div className="absolute end-0 top-12 z-50 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
                   <Link
                     href="/profile/me"
                     className="block rounded-xl px-3 py-2 text-sm font-semibold text-brand-900 transition hover:bg-brand-50"
                   >
-                    Profile · @{user.username}
+                    {t("navigation.profileFor", { username: user.username })}
                   </Link>
                   <LogoutButton className="mt-1 w-full justify-center" />
                 </div>
@@ -201,18 +230,19 @@ export default function Nav() {
             </nav>
           </>
         ) : (
-          <nav className="ml-auto flex items-center gap-2" aria-label="Account">
+          <nav className="ms-auto flex items-center gap-2" aria-label={t("navigation.account")}>
+            <LanguageSelector />
             <Link
               href="/login"
               className="rounded-xl px-4 py-2 text-sm font-semibold text-brand-900 transition hover:bg-brand-50"
             >
-              Log in
+              {t("navigation.login")}
             </Link>
             <Link
               href="/register"
               className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-brand-600/25 transition hover:bg-brand-700"
             >
-              Sign up
+              {t("navigation.signup")}
             </Link>
           </nav>
         )}

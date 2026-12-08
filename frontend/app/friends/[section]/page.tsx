@@ -7,6 +7,7 @@ import FriendCard from "@/components/friends/FriendCard";
 import { useFriends } from "@/components/friends/FriendsProvider";
 import type { Person } from "@/components/friends/types";
 import { EmptyNote, PageLoading, secondaryButtonClass } from "@/components/ui";
+import { useI18n } from "@/lib/i18n";
 
 type SectionConfig = {
   title: string;
@@ -19,6 +20,7 @@ type SectionConfig = {
 export default function FriendsSectionPage() {
   const params = useParams<{ section: string }>();
   const section = params?.section ?? "";
+  const { t } = useI18n();
   const { users, friends, invitations, sentRequests, sentIds, dismissedIds, loading, error } = useFriends();
 
   const suggestions = useMemo(
@@ -37,32 +39,32 @@ export default function FriendsSectionPage() {
     switch (section) {
       case "invitations":
         return {
-          title: "Invitations",
-          empty: "Aucune invitation en attente.",
+          title: t("friends.invitations"),
+          empty: t("friends.noInvitations"),
           mode: "invitation",
           items: invitations,
           showCount: true,
         };
       case "sent":
         return {
-          title: "Demandes envoyées",
-          empty: "Aucune demande envoyée en attente.",
+          title: t("friends.sentRequests"),
+          empty: t("friends.noSentRequests"),
           mode: "sent",
           items: sentRequests,
           showCount: true,
         };
       case "suggestions":
         return {
-          title: "Suggestions",
-          empty: "Aucune suggestion disponible.",
+          title: t("friends.suggestions"),
+          empty: t("friends.noSuggestions"),
           mode: "suggestion",
           items: suggestions.map((person) => ({ person })),
           showCount: true,
         };
       case "all":
         return {
-          title: "Tous mes ami(e)s",
-          empty: "Vous n’avez pas encore d’ami(e)s.",
+          title: t("friends.allFriends"),
+          empty: t("friends.noFriends"),
           mode: "friend",
           items: friends.map((person) => ({ person })),
           showCount: true,
@@ -70,17 +72,17 @@ export default function FriendsSectionPage() {
       default:
         return null;
     }
-  }, [section, invitations, sentRequests, suggestions, friends]);
+  }, [section, invitations, sentRequests, suggestions, friends, t]);
 
-  if (loading) return <PageLoading label="Chargement..." />;
+  if (loading) return <PageLoading label={t("common.loading")} />;
 
   if (!config) {
     return (
       <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         <Link href="/friends" className={secondaryButtonClass}>
-          ← Retour aux amis
+          ← {t("navigation.friends")}
         </Link>
-        <EmptyNote>Section introuvable.</EmptyNote>
+        <EmptyNote>{t("friends.unavailableSection")}</EmptyNote>
       </div>
     );
   }
@@ -90,7 +92,7 @@ export default function FriendsSectionPage() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link href="/friends" className={secondaryButtonClass}>
-            ← Retour
+            ← {t("common.back")}
           </Link>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-brand-900">
             {config.title}

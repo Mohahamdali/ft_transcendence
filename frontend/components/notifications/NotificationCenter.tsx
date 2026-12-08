@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiPatch, apiPost } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 type Notification = {
   id: number;
@@ -17,6 +18,7 @@ type Notification = {
 type Props = { userId: number };
 
 export function NotificationCenter({ userId }: Props) {
+  const { t, locale } = useI18n();
   const [items, setItems] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -27,13 +29,13 @@ export function NotificationCenter({ userId }: Props) {
         credentials: "same-origin",
         cache: "no-store",
       });
-      if (!response.ok) throw new Error("Could not load notifications.");
+      if (!response.ok) throw new Error(t("errors.loadNotifications"));
       const data = await response.json();
-      if (!Array.isArray(data.results)) throw new Error("Invalid response.");
+      if (!Array.isArray(data.results)) throw new Error(t("errors.invalidResponse"));
       setItems(data.results);
       setError(null);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load notifications.");
+      setError(loadError instanceof Error ? loadError.message : t("errors.loadNotifications"));
     } finally {
       setLoading(false);
     }
@@ -41,7 +43,7 @@ export function NotificationCenter({ userId }: Props) {
 
   useEffect(() => {
     loadNotifications();
-  }, [userId]);
+  }, [userId, t]);
 
   useEffect(() => {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -92,29 +94,36 @@ export function NotificationCenter({ userId }: Props) {
     }
   }
 
+  function notificationMessage(notification: Notification) {
+    const key = `notifications.event.${notification.event_type}`;
+    return t(key, {
+      actor: notification.actor_username ?? t("notifications.someone"),
+    });
+  }
+
   return (
     <section className="mx-auto w-full max-w-2xl rounded-3xl bg-white p-5 shadow-xl shadow-brand-900/10 ring-1 ring-brand-100 sm:p-8">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-brand-900">Notifications</h1>
-          <p className="mt-1 text-sm text-slate-500">Updates from your community.</p>
+          <h1 className="text-2xl font-bold text-brand-900">{t("notifications.title")}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t("notifications.subtitle")}</p>
         </div>
         <button
           type="button"
           onClick={markAllRead}
           className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"
         >
-          Mark all read
+          {t("notifications.markAllRead")}
         </button>
       </div>
 
       {loading ? (
-        <p className="mt-8 text-sm text-slate-500">Loading notifications…</p>
+        <p className="mt-8 text-sm text-slate-500">{t("notifications.loading")}</p>
       ) : error ? (
         <p role="alert" className="mt-8 text-sm text-rose-600">{error}</p>
       ) : items.length === 0 ? (
         <p className="mt-8 rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
-          You are all caught up.
+          {t("notifications.caughtUp")}
         </p>
       ) : (
         <div className="mt-6 divide-y divide-slate-100">
@@ -123,22 +132,22 @@ export function NotificationCenter({ userId }: Props) {
               type="button"
               key={notification.id}
               onClick={() => markRead(notification)}
-              className={`block w-full rounded-xl px-3 py-4 text-left transition hover:bg-brand-50 ${
+              className={`block w-full rounded-xl px-3 py-4 text-start transition hover:bg-brand-50 ${
                 notification.is_read ? "" : "bg-brand-50/60"
               }`}
             >
               {notification.target_url ? (
                 <Link href={notification.target_url} className="block">
-                  <span className="font-semibold text-brand-900">{notification.message}</span>
+                  <span className="font-semibold text-brand-900">{notificationMessage(notification)}</span>
                   <time className="mt-1 block text-xs text-slate-400" dateTime={notification.created_at}>
-                    {new Date(notification.created_at).toLocaleString()}
+                    {new Date(notification.created_at).toLocaleString(locale)}
                   </time>
                 </Link>
               ) : (
                 <>
-                  <span className="font-semibold text-brand-900">{notification.message}</span>
+                  <span className="font-semibold text-brand-900">{notificationMessage(notification)}</span>
                   <time className="mt-1 block text-xs text-slate-400" dateTime={notification.created_at}>
-                    {new Date(notification.created_at).toLocaleString()}
+                    {new Date(notification.created_at).toLocaleString(locale)}
                   </time>
                 </>
               )}

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
 import { formatChatTime } from "@/lib/chat-time";
+import { useI18n } from "@/lib/i18n";
 
 type Contact = {
   id: number;
@@ -41,6 +42,7 @@ function MessagesIcon() {
 
 export default function MessengerPanel() {
   const { user } = useCurrentUser();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [activeContact, setActiveContact] = useState<Contact | null>(null);
@@ -65,7 +67,7 @@ export default function MessengerPanel() {
           credentials: "same-origin",
           cache: "no-store",
         });
-        if (!response.ok) throw new Error("Unable to load conversations.");
+        if (!response.ok) throw new Error(t("chat.loadError"));
         const data: Contact[] = await response.json();
         if (active) {
           setContacts(data);
@@ -76,7 +78,7 @@ export default function MessengerPanel() {
         }
       } catch (cause) {
         if (active) {
-          setError(cause instanceof Error ? cause.message : "Unable to load conversations.");
+          setError(cause instanceof Error ? cause.message : t("chat.loadError"));
         }
       }
     };
@@ -87,7 +89,7 @@ export default function MessengerPanel() {
       active = false;
       window.clearInterval(interval);
     };
-  }, [user?.id]);
+  }, [user?.id, t]);
 
   useEffect(() => {
     if (!open) return;
@@ -145,7 +147,7 @@ export default function MessengerPanel() {
         try {
           data = JSON.parse(event.data);
         } catch {
-          setError("The server sent an unreadable message.");
+          setError(t("chat.malformed"));
           return;
         }
         if (data.type === "history" && Array.isArray(data.messages)) {
@@ -169,7 +171,7 @@ export default function MessengerPanel() {
                     ...contact,
                     last_message: {
                       content: nextMessage.message,
-                      time: data.created_at ?? "Just now",
+                      time: data.created_at ?? t("chat.justNow"),
                       is_me: data.username === user.username,
                     },
                   }
@@ -177,7 +179,7 @@ export default function MessengerPanel() {
             ),
           );
         } else if (data.type === "error") {
-          setError(data.message ?? "The message could not be sent.");
+          setError(t("chat.sendError"));
         }
       };
 
@@ -187,10 +189,10 @@ export default function MessengerPanel() {
         wsRef.current = null;
         setConnected(false);
         if (event.code === 4401 || event.code === 4403) {
-          setError("You do not have access to this conversation.");
+          setError(t("chat.accessError"));
           return;
         }
-        setError("Connection interrupted. Reconnecting…");
+        setError(t("chat.reconnecting"));
         retryTimer = window.setTimeout(connect, retryDelay);
         retryDelay = Math.min(retryDelay * 2, 15000);
       };
@@ -214,6 +216,7 @@ export default function MessengerPanel() {
     activeContact?.room_name,
     activeContact?.blocked_by_me,
     activeContact?.blocked_me,
+    t,
   ]);
 
   useEffect(() => {
@@ -232,7 +235,7 @@ export default function MessengerPanel() {
     const text = messageText.trim();
     if (!text) return;
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
-      setError("Messenger is reconnecting. Please try again.");
+      setError(t("chat.reconnecting"));
       return;
     }
     wsRef.current.send(JSON.stringify({ message: text }));
@@ -252,7 +255,7 @@ export default function MessengerPanel() {
     <>
       <button
         type="button"
-        aria-label="Messages"
+        aria-label={t("navigation.messages")}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
         className={`relative inline-flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold transition hover:bg-brand-50 sm:px-3 ${
@@ -260,21 +263,21 @@ export default function MessengerPanel() {
         }`}
       >
         <MessagesIcon />
-        <span className="hidden lg:inline">Messages</span>
+        <span className="hidden lg:inline">{t("navigation.messages")}</span>
         {contacts.some((contact) => contact.unread_count > 0) && (
-          <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
+          <span className="absolute end-1 top-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
         )}
       </button>
 
       {open && (
-        <div className="fixed inset-x-2 bottom-3 top-[4.5rem] z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:right-6 sm:top-[4.75rem] sm:h-[80vh] sm:max-h-[42rem] sm:w-[25rem]">
+        <div className="fixed inset-x-2 bottom-3 top-[4.5rem] z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:end-6 sm:top-[4.75rem] sm:h-[80vh] sm:max-h-[42rem] sm:w-[25rem]">
           <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <div className="flex min-w-0 items-center gap-3">
               {activeContact && (
                 <button
                   type="button"
                   onClick={() => setActiveContact(null)}
-                  aria-label="Back to conversations"
+                  aria-label={t("common.back")}
                   className="rounded-lg px-2 py-1 text-slate-500 transition hover:bg-slate-100"
                 >
                   ←
@@ -292,7 +295,7 @@ export default function MessengerPanel() {
                       {activeContact.display_name}
                     </span>
                     <span className="block text-xs text-slate-500">
-                      {activeContact.is_online ? "Online" : "Messenger"}
+                      {activeContact.is_online ? t("common.online") : "Messenger"}
                     </span>
                   </span>
                 </Link>
@@ -303,7 +306,7 @@ export default function MessengerPanel() {
             <button
               type="button"
               onClick={closePanel}
-              aria-label="Close Messenger"
+              aria-label={t("chat.closeMessenger")}
               className="grid h-9 w-9 place-items-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-brand-900"
             >
               <span aria-hidden="true">×</span>
@@ -315,7 +318,7 @@ export default function MessengerPanel() {
               <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4">
                 {activeContact.blocked_by_me || activeContact.blocked_me ? (
                   <p className="rounded-xl bg-white p-3 text-center text-sm text-slate-500">
-                    Messaging is unavailable for this conversation.
+                    {t("chat.unavailable")}
                   </p>
                 ) : messages.length ? (
                   messages.map((message) => {
@@ -325,14 +328,14 @@ export default function MessengerPanel() {
                         <div
                           className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm ${
                             mine
-                              ? "rounded-br-md bg-brand-600 text-white"
-                              : "rounded-bl-md bg-white text-slate-800 shadow-sm"
+                              ? "rounded-ee-md bg-brand-600 text-white"
+                              : "rounded-es-md bg-white text-slate-800 shadow-sm"
                           }`}
                         >
                           <p className="whitespace-pre-wrap break-words">{message.message}</p>
                           {message.created_at !== undefined && (
                             <time className={`mt-1 block text-[10px] ${mine ? "text-white/70" : "text-slate-400"}`}>
-                              {formatChatTime(message.created_at)}
+                              {formatChatTime(message.created_at, locale, t("chat.timeUnavailable"), t("chat.justNow"))}
                             </time>
                           )}
                         </div>
@@ -341,7 +344,7 @@ export default function MessengerPanel() {
                   })
                 ) : (
                   <p className="py-8 text-center text-sm text-slate-500">
-                    {connected ? "Start the conversation." : "Connecting to conversation…"}
+                    {connected ? t("chat.start") : t("chat.connecting")}
                   </p>
                 )}
                 {error && <p role="alert" className="text-center text-xs text-rose-600">{error}</p>}
@@ -352,8 +355,8 @@ export default function MessengerPanel() {
                   value={messageText}
                   onChange={(event) => setMessageText(event.target.value)}
                   disabled={!connected || activeContact.blocked_by_me || activeContact.blocked_me}
-                  aria-label="Write a message"
-                  placeholder="Write a message…"
+                  aria-label={t("chat.writeMessage")}
+                  placeholder={t("chat.writeMessage")}
                   className="min-w-0 flex-1 rounded-full bg-slate-100 px-4 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-brand-500/25 disabled:opacity-60"
                 />
                 <button
@@ -361,20 +364,20 @@ export default function MessengerPanel() {
                   disabled={!connected || !messageText.trim()}
                   className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Send
+                  {t("chat.send")}
                 </button>
               </form>
             </>
           ) : (
             <>
               <div className="border-b border-slate-100 p-3">
-                <label htmlFor="conversation-search" className="sr-only">Search conversations</label>
+                <label htmlFor="conversation-search" className="sr-only">{t("chat.searchConversations")}</label>
                 <input
                   id="conversation-search"
                   type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search conversations"
+                  placeholder={t("chat.searchConversations")}
                   className="w-full rounded-full bg-slate-100 px-4 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-brand-500/25"
                 />
               </div>
@@ -389,12 +392,12 @@ export default function MessengerPanel() {
                         setError(null);
                         setActiveContact(contact);
                       }}
-                      className="flex w-full items-center gap-3 border-b border-slate-50 px-4 py-3 text-left transition hover:bg-slate-50"
+                      className="flex w-full items-center gap-3 border-b border-slate-50 px-4 py-3 text-start transition hover:bg-slate-50"
                     >
                       <span className="relative shrink-0">
                         <Avatar name={contact.display_name} src={contact.avatar} className="h-12 w-12 text-sm" />
                         {contact.is_online && (
-                          <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+                          <span className="absolute bottom-0 end-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" />
                         )}
                       </span>
                       <span className="min-w-0 flex-1">
@@ -404,14 +407,14 @@ export default function MessengerPanel() {
                           </span>
                           {contact.last_message && (
                             <span className="shrink-0 text-[10px] text-slate-400">
-                              {formatChatTime(contact.last_message.time)}
+                              {formatChatTime(contact.last_message.time, locale, t("chat.timeUnavailable"), t("chat.justNow"))}
                             </span>
                           )}
                         </span>
                         <span className="mt-1 block truncate text-xs text-slate-500">
                           {contact.last_message
-                            ? `${contact.last_message.is_me ? "You: " : ""}${contact.last_message.content}`
-                            : "Start a conversation"}
+                            ? `${contact.last_message.is_me ? `${t("common.you")}: ` : ""}${contact.last_message.content}`
+                            : t("chat.start")}
                         </span>
                       </span>
                       {contact.unread_count > 0 && (
@@ -424,8 +427,8 @@ export default function MessengerPanel() {
                 ) : (
                   <p className="px-5 py-10 text-center text-sm text-slate-500">
                     {contacts.length
-                      ? "No conversations match your search."
-                      : "No conversations yet. Find people to start one."}
+                      ? t("chat.emptySearch")
+                      : t("chat.empty")}
                   </p>
                 )}
               </div>
@@ -434,7 +437,7 @@ export default function MessengerPanel() {
                 onClick={closePanel}
                 className="border-t border-slate-100 px-4 py-3 text-center text-sm font-semibold text-brand-700 transition hover:bg-brand-50"
               >
-                Open full Messenger
+                {t("chat.openFull")}
               </Link>
             </>
           )}

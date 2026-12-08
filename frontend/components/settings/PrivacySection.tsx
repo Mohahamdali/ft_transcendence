@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Notice, cardClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { apiPost, errorText, notifyAuthChanged } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 type Feedback = { type: "success" | "error"; message: string } | null;
 
@@ -13,6 +14,7 @@ const dangerButtonClass =
   "inline-flex items-center justify-center rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-500/30 disabled:cursor-not-allowed disabled:opacity-60";
 
 export function PrivacySection({ username }: { username: string }) {
+  const { t } = useI18n();
   const router = useRouter();
 
   const [exporting, setExporting] = useState(false);
@@ -31,7 +33,7 @@ export function PrivacySection({ username }: { username: string }) {
     try {
       const { ok, data } = await apiPost("/api/users/me/export/");
       if (!ok || !data) {
-        setExportFeedback({ type: "error", message: errorText(data) ?? "Could not export your data. Try again." });
+        setExportFeedback({ type: "error", message: "privacy.downloadError" });
         return;
       }
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -43,9 +45,9 @@ export function PrivacySection({ username }: { username: string }) {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setExportFeedback({ type: "success", message: "Your data was downloaded as my-data.json." });
+      setExportFeedback({ type: "success", message: "privacy.downloaded" });
     } catch {
-      setExportFeedback({ type: "error", message: "Can't reach the server. Try again." });
+      setExportFeedback({ type: "error", message: "settings.connectionError" });
     } finally {
       setExporting(false);
     }
@@ -79,7 +81,7 @@ export function PrivacySection({ username }: { username: string }) {
         setConfirmValue("");
         setDeleteFeedback({
           type: "error",
-          message: "Your account has no password (42 login). Type your username to confirm instead.",
+          message: "privacy.oauthConfirm",
         });
         return;
       }
@@ -89,13 +91,13 @@ export function PrivacySection({ username }: { username: string }) {
         type: "error",
         message:
           error === "Wrong password"
-            ? "That password is not correct."
+            ? "privacy.wrongPassword"
             : error === NEEDS_USERNAME
-              ? "That username doesn't match."
-              : error ?? "Could not delete your account. Try again.",
+              ? "privacy.usernameMismatch"
+              : "privacy.deleteError",
       });
     } catch {
-      setDeleteFeedback({ type: "error", message: "Can't reach the server. Try again." });
+      setDeleteFeedback({ type: "error", message: "settings.connectionError" });
     } finally {
       setDeleting(false);
     }
@@ -106,15 +108,15 @@ export function PrivacySection({ username }: { username: string }) {
       <section className={`${cardClass} space-y-4 p-6 sm:p-8`} aria-labelledby="export-title">
         <div>
           <h2 id="export-title" className="text-lg font-semibold text-brand-900">
-            Download your data
+            {t("privacy.downloadTitle")}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Get a copy of your personal account data as a JSON file. We'll also email you to let you know.
+            {t("privacy.downloadDescription")}
           </p>
         </div>
         <Notice feedback={exportFeedback} />
         <button type="button" onClick={exportData} disabled={exporting} className={secondaryButtonClass}>
-          {exporting ? "Preparing..." : "Download my data"}
+          {exporting ? t("privacy.preparing") : t("privacy.downloadButton")}
         </button>
       </section>
 
@@ -124,10 +126,10 @@ export function PrivacySection({ username }: { username: string }) {
       >
         <div>
           <h2 id="delete-title" className="text-lg font-semibold text-red-700">
-            Delete account
+            {t("privacy.deleteTitle")}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            This permanently deletes your account and your personal data. It can't be undone.
+            {t("privacy.deleteDescription")}
           </p>
         </div>
 
@@ -136,10 +138,10 @@ export function PrivacySection({ username }: { username: string }) {
             <div>
               <label htmlFor="delete-confirm" className="mb-2 block text-sm font-semibold text-brand-900">
                 {confirmMode === "password" ? (
-                  "Enter your password to confirm"
+                  t("privacy.enterPassword")
                 ) : (
                   <>
-                    Type <span className="font-mono">{username}</span> to confirm
+                    {t("privacy.typeUsername", { username })}
                   </>
                 )}
               </label>
@@ -161,16 +163,16 @@ export function PrivacySection({ username }: { username: string }) {
             <Notice feedback={deleteFeedback} />
             <div className="flex flex-wrap gap-3">
               <button type="submit" disabled={deleting || !confirmValue} className={dangerButtonClass}>
-                {deleting ? "Deleting..." : "Delete my account forever"}
+                {deleting ? t("privacy.deleteBusy") : t("privacy.deleteForever")}
               </button>
               <button type="button" onClick={closeDelete} disabled={deleting} className={secondaryButtonClass}>
-                Cancel
+                {t("privacy.cancel")}
               </button>
             </div>
           </form>
         ) : (
           <button type="button" onClick={() => setDeleteOpen(true)} className={dangerButtonClass}>
-            Delete my account
+            {t("privacy.deleteButton")}
           </button>
         )}
       </section>

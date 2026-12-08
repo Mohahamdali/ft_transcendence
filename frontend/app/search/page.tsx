@@ -8,6 +8,7 @@ import {
   secondaryButtonClass,
 } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
+import { useI18n } from "@/lib/i18n";
 
 type UserResult = {
   id: number;
@@ -44,6 +45,7 @@ const emptyPage = <T,>(): Page<T> => ({
 
 export default function SearchPage() {
   const { user, loading: accountLoading } = useCurrentUser();
+  const { t, locale } = useI18n();
   const [queryInput, setQueryInput] = useState("");
   const [query, setQuery] = useState("");
   const [searchType, setSearchType] = useState<"all" | "users" | "posts">("all");
@@ -103,18 +105,18 @@ export default function SearchPage() {
       signal: controller.signal,
     })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Search request failed.");
+        if (!response.ok) throw new Error(t("errors.searchRequest"));
         const data = await response.json() as SearchResponse;
         setResults(data);
       })
       .catch((cause: unknown) => {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
-        setError("Search could not be completed. Please try again.");
+        setError(t("errors.searchFailed"));
       })
       .finally(() => setLoading(false));
 
     return () => controller.abort();
-  }, [author, onlineOnly, page, query, retryIndex, searchType, sort, user]);
+  }, [author, onlineOnly, page, query, retryIndex, searchType, sort, user, t]);
 
   const showUsers = searchType !== "posts";
   const showPosts = searchType !== "users";
@@ -126,14 +128,14 @@ export default function SearchPage() {
   if (accountLoading) {
     return (
       <p role="status" className="mx-auto p-8 text-sm text-slate-500">
-        Loading your account…
+        {t("search.loadingAccount")}
       </p>
     );
   }
   if (!user) {
     return (
       <p className="mx-auto max-w-xl rounded-2xl bg-white p-8 text-center text-brand-900">
-        Sign in to search users and posts.
+        {t("search.signIn")}
       </p>
     );
   }
@@ -141,9 +143,9 @@ export default function SearchPage() {
   return (
     <section className="mx-auto w-full max-w-5xl space-y-6">
       <header>
-        <h1 className="text-3xl font-bold text-brand-900">Search Connecta</h1>
+        <h1 className="text-3xl font-bold text-brand-900">{t("search.label")}</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Find people and posts by username, name, or post text.
+          {t("search.description")}
         </p>
       </header>
 
@@ -158,20 +160,20 @@ export default function SearchPage() {
       >
         <label className="sm:col-span-2">
           <span className="mb-1 block text-sm font-semibold text-brand-900">
-            Search terms
+            {t("search.terms")}
           </span>
           <input
             type="search"
             value={queryInput}
             onChange={(event) => setQueryInput(event.target.value)}
             maxLength={100}
-            placeholder="Try a username or phrase"
+            placeholder={t("search.tryTerm")}
             className={inputClass}
           />
         </label>
         <label>
           <span className="mb-1 block text-sm font-semibold text-brand-900">
-            Search in
+            {t("search.in")}
           </span>
           <select
             value={searchType}
@@ -185,14 +187,14 @@ export default function SearchPage() {
             }}
             className={inputClass}
           >
-            <option value="all">People and posts</option>
-            <option value="users">People</option>
-            <option value="posts">Posts</option>
+            <option value="all">{t("search.peopleAndPosts")}</option>
+            <option value="users">{t("search.people")}</option>
+            <option value="posts">{t("search.posts")}</option>
           </select>
         </label>
         <label>
           <span className="mb-1 block text-sm font-semibold text-brand-900">
-            Sort
+            {t("search.sort")}
           </span>
           <select
             value={sort}
@@ -202,10 +204,10 @@ export default function SearchPage() {
             }}
             className={inputClass}
           >
-            <option value="relevance">Most relevant</option>
-            <option value="newest" disabled={searchType === "users"}>Newest posts</option>
-            <option value="oldest" disabled={searchType === "users"}>Oldest posts</option>
-            <option value="username">Username / author</option>
+            <option value="relevance">{t("search.relevance")}</option>
+            <option value="newest" disabled={searchType === "users"}>{t("search.newest")}</option>
+            <option value="oldest" disabled={searchType === "users"}>{t("search.oldest")}</option>
+            <option value="username">{t("search.usernameAuthor")}</option>
           </select>
         </label>
         {searchType !== "posts" && (
@@ -216,13 +218,13 @@ export default function SearchPage() {
               onChange={(event) => setOnlineOnly(event.target.checked)}
               className="h-4 w-4 accent-brand-600"
             />
-            Online users only
+            {t("search.onlineOnly")}
           </label>
         )}
         {searchType !== "users" && (
           <label>
             <span className="mb-1 block text-sm font-semibold text-brand-900">
-              Post author
+              {t("search.postAuthor")}
             </span>
             <input
               type="search"
@@ -232,15 +234,15 @@ export default function SearchPage() {
                 setPage(1);
               }}
               maxLength={150}
-              placeholder="Exact username"
+              placeholder={t("search.exactUsername")}
               className={inputClass}
             />
           </label>
         )}
         <div className="flex items-center justify-between gap-3 sm:col-span-2">
-          <p className="text-xs text-slate-500">Results update as you type.</p>
+          <p className="text-xs text-slate-500">{t("search.liveUpdate")}</p>
           <button type="submit" className={secondaryButtonClass}>
-            Search
+            {t("search.submit")}
           </button>
         </div>
       </form>
@@ -251,26 +253,26 @@ export default function SearchPage() {
           <button
             type="button"
             onClick={() => setRetryIndex((current) => current + 1)}
-            className="ml-2 font-semibold underline"
+            className="ms-2 font-semibold underline"
           >
-            Retry
+            {t("common.retry")}
           </button>
         </p>
       )}
       {!query ? (
         <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-          Enter a word or phrase to see matching people and posts.
+          {t("search.emptyPrompt")}
         </p>
       ) : loading ? (
         <p role="status" className="rounded-2xl bg-white p-8 text-center text-sm text-slate-500">
-          Searching…
+          {t("search.searching")}
         </p>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           {showUsers && (
             <section className={`${cardClass} p-5`} aria-labelledby="people-results">
               <h2 id="people-results" className="mb-4 text-xl font-bold text-brand-900">
-                People ({results.users.count})
+                {t("search.people")} ({results.users.count})
               </h2>
               {results.users.results.length ? (
                 <ul className="space-y-2">
@@ -284,21 +286,21 @@ export default function SearchPage() {
                           {person.username}
                         </span>
                         <span className="text-xs text-slate-500">
-                          {person.is_online ? "Online" : "Offline"}
+                          {person.is_online ? t("common.online") : t("common.offline")}
                         </span>
                       </Link>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-slate-500">No matching people.</p>
+                <p className="text-sm text-slate-500">{t("search.matchingPeople")}</p>
               )}
             </section>
           )}
           {showPosts && (
             <section className={`${cardClass} p-5`} aria-labelledby="post-results">
               <h2 id="post-results" className="mb-4 text-xl font-bold text-brand-900">
-                Posts ({results.posts.count})
+                {t("search.posts")} ({results.posts.count})
               </h2>
               {results.posts.results.length ? (
                 <ul className="space-y-3">
@@ -308,20 +310,20 @@ export default function SearchPage() {
                         {post.content}
                       </p>
                       <p className="mt-3 text-xs text-slate-500">
-                        By{" "}
+                        {t("search.by")}{" "}
                         <Link
                           href={`/profile/${post.author.id}`}
                           className="font-semibold text-brand-700 hover:underline"
                         >
                           {post.author.username}
                         </Link>{" "}
-                        · {new Date(post.created_at).toLocaleDateString()}
+                        · {new Date(post.created_at).toLocaleDateString(locale)}
                       </p>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-slate-500">No matching posts.</p>
+                <p className="text-sm text-slate-500">{t("search.matchingPosts")}</p>
               )}
             </section>
           )}
@@ -329,23 +331,23 @@ export default function SearchPage() {
       )}
 
       {query && !loading && (canGoBack || canGoForward) && (
-        <nav aria-label="Search result pages" className="flex justify-center gap-3">
+        <nav aria-label={t("search.resultPages")} className="flex justify-center gap-3">
           <button
             type="button"
             disabled={!canGoBack}
             onClick={() => setPage((current) => Math.max(1, current - 1))}
             className={`${secondaryButtonClass} disabled:opacity-50`}
           >
-            Previous
+            {t("search.previous")}
           </button>
-          <span className="self-center text-sm text-slate-600">Page {page}</span>
+          <span className="self-center text-sm text-slate-600">{t("search.page", { page })}</span>
           <button
             type="button"
             disabled={!canGoForward}
             onClick={() => setPage((current) => current + 1)}
             className={`${secondaryButtonClass} disabled:opacity-50`}
           >
-            Next
+            {t("search.next")}
           </button>
         </nav>
       )}

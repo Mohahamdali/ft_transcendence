@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { apiPost } from "@/lib/api";
 import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
+import { useI18n } from "@/lib/i18n";
 
 type SearchUser = {
   id: number;
@@ -28,7 +29,11 @@ type Relationships = {
   sent: FriendshipRequest[];
 };
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function getJson<T>(
+  path: string,
+  signal: AbortSignal | undefined,
+  errorLabel: string,
+): Promise<T> {
   const response = await fetch(path, {
     credentials: "same-origin",
     cache: "no-store",
@@ -36,9 +41,7 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail =
-      typeof data?.detail === "string" ? data.detail : "Unable to load search data.";
-    throw new Error(detail);
+    throw new Error(errorLabel);
   }
   return data as T;
 }
@@ -55,6 +58,7 @@ function SearchIcon() {
 export default function GlobalSearch() {
   const router = useRouter();
   const { user } = useCurrentUser();
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchUser[]>([]);
   const [relationships, setRelationships] = useState<Relationships>({
@@ -71,9 +75,9 @@ export default function GlobalSearch() {
     if (!user) return;
     const controller = new AbortController();
     Promise.all([
-      getJson<FriendshipRequest[]>("/api/friends/", controller.signal),
-      getJson<FriendshipRequest[]>("/api/friends/requests/", controller.signal),
-      getJson<FriendshipRequest[]>("/api/friends/sent-requests/", controller.signal),
+      getJson<FriendshipRequest[]>("/api/friends/", controller.signal, t("search.relationshipError")),
+      getJson<FriendshipRequest[]>("/api/friends/requests/", controller.signal, t("search.relationshipError")),
+      getJson<FriendshipRequest[]>("/api/friends/sent-requests/", controller.signal, t("search.relationshipError")),
     ])
       .then(([friends, incoming, sent]) => {
         setRelationships({ friends, incoming, sent });
@@ -82,11 +86,11 @@ export default function GlobalSearch() {
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
           setRelationshipsReady(false);
-          setError(cause instanceof Error ? cause.message : "Unable to load relationships.");
+          setError(cause instanceof Error ? cause.message : t("search.relationshipError"));
         }
       });
     return () => controller.abort();
-  }, [user?.id]);
+  }, [user?.id, t]);
 
   useEffect(() => {
     const term = query.trim();
@@ -103,12 +107,13 @@ export default function GlobalSearch() {
       getJson<SearchUser[]>(
         `/api/chat/users/search/?q=${encodeURIComponent(term)}`,
         controller.signal,
+        t("search.loadError"),
       )
         .then(setResults)
         .catch((cause: unknown) => {
           if (!controller.signal.aborted) {
             setResults([]);
-            setError(cause instanceof Error ? cause.message : "Search failed.");
+            setError(cause instanceof Error ? cause.message : t("search.failed"));
           }
         })
         .finally(() => {
@@ -119,10 +124,10 @@ export default function GlobalSearch() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, user?.id]);
+  }, [query, user?.id, t]);
 
   function relationshipLabel(personId: number) {
-    if (!relationshipsReady) return "View profile";
+    if (!relationshipsReady) return t("search.viewProfile");
     if (
       relationships.friends.some(
         (row) =>
@@ -130,23 +135,23 @@ export default function GlobalSearch() {
           (row.sender === personId || row.receiver === personId),
       )
     ) {
-      return "Friends";
+      return t("search.friends");
     }
     if (
       relationships.incoming.some(
         (row) => row.sender === personId && row.status === "pending",
       )
     ) {
-      return "Accept Request";
+      return t("search.incomingRequest");
     }
     if (
       relationships.sent.some(
         (row) => row.receiver === personId && row.status === "pending",
       )
     ) {
-      return "Request Sent";
+      return t("search.requestSent");
     }
-    return "Add Friend";
+    return t("search.addFriend");
   }
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
@@ -168,13 +173,13 @@ export default function GlobalSearch() {
         { recipient_id: person.id },
       );
       if (!response.ok || !response.data?.name) {
-        setError("Unable to start this conversation.");
+        setError(t("search.startConversationError"));
         return;
       }
       setOpen(false);
       router.push(`/chat?room=${encodeURIComponent(response.data.name)}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to start this conversation.");
+      setError(cause instanceof Error ? cause.message : t("search.startConversationError"));
     }
   }
 
@@ -184,7 +189,7 @@ export default function GlobalSearch() {
     <div className="relative order-3 w-full min-w-0 md:order-none md:w-auto md:max-w-md md:flex-1">
       <form onSubmit={submitSearch} role="search">
         <label htmlFor="global-user-search" className="sr-only">
-          Search Connecta
+          {t("search.label")}
         </label>
         <div className="flex items-center gap-2 rounded-full bg-slate-100 px-4 transition focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-500/30">
           <span className="text-slate-500">
@@ -199,7 +204,7 @@ export default function GlobalSearch() {
               setQuery(event.target.value);
               setOpen(true);
             }}
-            placeholder="Search Connecta"
+            placeholder={t("search.placeholder")}
             autoComplete="off"
             aria-expanded={showDropdown}
             aria-controls="global-search-results"
@@ -211,16 +216,16 @@ export default function GlobalSearch() {
       {showDropdown && (
         <div
           id="global-search-results"
-          className="absolute left-0 right-0 top-[calc(100%+0.6rem)] z-50 max-h-[min(70vh,32rem)] w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl md:min-w-[26rem]"
+          className="absolute inset-x-0 top-[calc(100%+0.6rem)] z-50 max-h-[min(70vh,32rem)] w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl md:min-w-[26rem]"
         >
           {!query.trim() ? (
-            <p className="px-3 py-4 text-sm text-slate-500">Search for people by name or username.</p>
+            <p className="px-3 py-4 text-sm text-slate-500">{t("search.peopleHint")}</p>
           ) : searching ? (
-            <p className="px-3 py-4 text-sm text-slate-500">Searching people…</p>
+            <p className="px-3 py-4 text-sm text-slate-500">{t("search.searchingPeople")}</p>
           ) : error ? (
             <p role="alert" className="px-3 py-4 text-sm text-rose-600">{error}</p>
           ) : results.length === 0 ? (
-            <p className="px-3 py-4 text-sm text-slate-500">No people found.</p>
+            <p className="px-3 py-4 text-sm text-slate-500">{t("search.noPeople")}</p>
           ) : (
             <div className="divide-y divide-slate-100">
               {results.map((person) => (
@@ -257,7 +262,7 @@ export default function GlobalSearch() {
                       onClick={() => void messageUser(person)}
                       className="shrink-0 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
                     >
-                      Message
+                      {t("search.message")}
                     </button>
                   )}
                 </div>
@@ -270,7 +275,7 @@ export default function GlobalSearch() {
               onClick={() => setOpen(false)}
               className="mt-1 block rounded-xl px-3 py-3 text-center text-sm font-semibold text-brand-700 transition hover:bg-brand-50"
             >
-              See all results
+              {t("search.allResults")}
             </Link>
           )}
         </div>

@@ -9,6 +9,7 @@ import {
 	type CurrentUser,
 } from "@/lib/api";
 import { REACTIONS } from "./types";
+import { useI18n } from "@/lib/i18n";
 import type {
 	Comment,
 	PaginatedPosts,
@@ -34,6 +35,7 @@ export type UsePostsFeedOptions = {
 };
 
 export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
+	const { t } = useI18n();
 	const authorId = options?.authorId;
 	const authorUsername = options?.authorUsername;
 	const uploadStartedAt = useRef<number | null>(null);
@@ -102,12 +104,12 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 					signal: controller.signal,
 				});
 				if (!response.ok) {
-					throw new Error(`Failed to load posts. Status: ${response.status}`);
+					throw new Error(t("errors.postsLoad"));
 				}
 
 				const data: unknown = await response.json();
 				if (!isPaginatedPosts(data)) {
-					throw new Error("Invalid posts response.");
+					throw new Error(t("errors.invalidResponse"));
 				}
 
 				const filteredResults = authorUsername
@@ -123,7 +125,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 				setError(
 					loadError instanceof Error
 						? loadError.message
-						: "Something went wrong while loading posts.",
+						: t("errors.failedToLoadPosts"),
 				);
 			} finally {
 				if (!controller.signal.aborted) setLoadingPosts(false);
@@ -133,7 +135,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		setLoadingPosts(true);
 		loadPosts();
 		return () => controller.abort();
-	}, [user.id, authorId, authorUsername]);
+	}, [user.id, authorId, authorUsername, t]);
 
 	async function loadMorePosts() {
 		if (!nextPageUrl || loadingMore) return;
@@ -146,12 +148,12 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 				cache: "no-store",
 			});
 			if (!response.ok) {
-				throw new Error(`Failed to load more posts. Status: ${response.status}`);
+				throw new Error(t("errors.postsLoadMore"));
 			}
 
 			const data: unknown = await response.json();
 			if (!isPaginatedPosts(data)) {
-				throw new Error("Invalid posts response.");
+				throw new Error(t("errors.invalidResponse"));
 			}
 			const filteredResults = authorUsername
 				? data.results.filter((post) => post.author === authorUsername)
@@ -162,7 +164,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 			setError(
 				loadError instanceof Error
 					? loadError.message
-					: "Something went wrong while loading more posts.",
+					: t("errors.failedToLoadMorePosts"),
 			);
 		} finally {
 			setLoadingMore(false);
@@ -194,7 +196,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 				selectedFiles.length > 0 ? setUploadProgress : undefined,
 			);
 			if (!result.ok || result.status !== 201 || !result.data) {
-				throw new Error(`Failed to publish post. Status: ${result.status}`);
+				throw new Error(t("errors.postsPublish"));
 			}
 
 			setPosts((current) => [result.data!, ...current]);
@@ -224,7 +226,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 			setError(
 				publishError instanceof Error
 					? publishError.message
-					: "Something went wrong while publishing.",
+					: t("errors.failedToPublish"),
 			);
 		} finally {
 			setPublishing(false);
@@ -267,7 +269,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 					({ value }) => typeof data.reaction_counts?.[value] === "number",
 				)
 			) {
-				throw new Error(`Failed to update reaction. Status: ${result.status}`);
+				throw new Error(t("errors.postsReaction"));
 			}
 
 			setPosts((current) =>
@@ -296,7 +298,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 			setError(
 				reactionError instanceof Error
 					? reactionError.message
-					: "Something went wrong while updating the reaction.",
+					: t("errors.failedToUpdateReaction"),
 			);
 		} finally {
 			setLikingPostIds((current) => current.filter((id) => id !== post.id));
@@ -322,10 +324,10 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 				cache: "no-store",
 			});
 			if (!response.ok) {
-				throw new Error(`Failed to load comments. Status: ${response.status}`);
+				throw new Error(t("errors.failedToLoadComments"));
 			}
 			const data: unknown = await response.json();
-			if (!Array.isArray(data)) throw new Error("Invalid comments response.");
+			if (!Array.isArray(data)) throw new Error(t("errors.postsCommentsResponse"));
 
 			setCommentsByPost((current) => ({
 				...current,
@@ -335,7 +337,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 			setError(
 				loadError instanceof Error
 					? loadError.message
-					: "Something went wrong while loading comments.",
+					: t("errors.failedToLoadComments"),
 			);
 		} finally {
 			setLoadingCommentPostIds((current) =>
@@ -360,7 +362,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 				{ content: comment },
 			);
 			if (!result.ok || result.status !== 201 || !result.data) {
-				throw new Error(`Failed to publish comment. Status: ${result.status}`);
+				throw new Error(t("errors.postsComment"));
 			}
 
 			setCommentsByPost((current) => ({
@@ -372,7 +374,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 			setError(
 				publishError instanceof Error
 					? publishError.message
-					: "Something went wrong while publishing the comment.",
+					: t("errors.failedToPublishComment"),
 			);
 		} finally {
 			setSubmittingCommentPostIds((current) =>
@@ -383,21 +385,21 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 
 	async function deletePost(postId: number) {
 		if (deletingPostIds.includes(postId)) return;
-		if (!window.confirm("Are you sure you want to delete this post?")) return;
+		if (!window.confirm(t("posts.deleteConfirm"))) return;
 
 		setDeletingPostIds((current) => [...current, postId]);
 		setError(null);
 		try {
 			const result = await apiDelete(`/api/posts/${postId}/`);
 			if (!result.ok || result.status !== 204) {
-				throw new Error(`Failed to delete post. Status: ${result.status}`);
+				throw new Error(t("errors.postsDelete"));
 			}
 			setPosts((current) => current.filter((post) => post.id !== postId));
 		} catch (deleteError) {
 			setError(
 				deleteError instanceof Error
 					? deleteError.message
-					: "Something went wrong while deleting the post.",
+					: t("errors.failedToDeletePost"),
 			);
 		} finally {
 			setDeletingPostIds((current) => current.filter((id) => id !== postId));
@@ -414,7 +416,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 				`/api/posts/${postId}/comments/${commentId}/`,
 			);
 			if (!result.ok || result.status !== 204) {
-				throw new Error(`Failed to delete comment. Status: ${result.status}`);
+				throw new Error(t("errors.commentsDelete"));
 			}
 			setCommentsByPost((current) => ({
 				...current,
@@ -426,7 +428,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 			setError(
 				deleteError instanceof Error
 					? deleteError.message
-					: "Something went wrong while deleting the comment.",
+					: t("errors.failedToDeleteComment"),
 			);
 		} finally {
 			setDeletingCommentIds((current) =>
@@ -450,7 +452,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		if (savingEdit) return;
 		const updatedContent = editContent.trim();
 		if (!updatedContent) {
-			setError("Post content cannot be empty.");
+			setError(t("posts.contentRequired"));
 			return;
 		}
 
@@ -461,7 +463,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 				content: updatedContent,
 			});
 			if (!result.ok || result.status !== 200 || !result.data) {
-				throw new Error(`Failed to update post. Status: ${result.status}`);
+				throw new Error(t("errors.postsUpdate"));
 			}
 
 			setPosts((current) =>
@@ -480,7 +482,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 			setError(
 				saveError instanceof Error
 					? saveError.message
-					: "Something went wrong while updating the post.",
+					: t("errors.failedToUpdatePost"),
 			);
 		} finally {
 			setSavingEdit(false);
