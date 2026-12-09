@@ -15,6 +15,7 @@ from apps.profiles.models import Profile
 from .models import ChatBlock, Conversation
 from .serializers import ConversationSerializer, MessageSerializer
 from .services import (
+    chat_block_status,
     direct_room_name,
     get_conversation_for_room,
     other_user_id_from_room,
@@ -27,17 +28,7 @@ class ChatContactsListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        blocked_by_me = set(
-            ChatBlock.objects.filter(blocker=request.user).values_list(
-                "blocked_id", flat=True
-            )
-        )
-        blocked_me = set(
-            ChatBlock.objects.filter(blocked=request.user).values_list(
-                "blocker_id", flat=True
-            )
-        )
-        blocked_ids = blocked_by_me | blocked_me
+        blocked_by_me, blocked_me, blocked_ids = chat_block_status(request.user)
         conversations = (
             request.user.chat_conversations
             .annotate(
@@ -125,13 +116,7 @@ class ConversationListCreateView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        blocked_pairs = ChatBlock.objects.filter(
-            Q(blocker=self.request.user) | Q(blocked=self.request.user)
-        ).values_list("blocker_id", "blocked_id")
-        blocked_ids = {
-            blocked_id if blocker_id == self.request.user.pk else blocker_id
-            for blocker_id, blocked_id in blocked_pairs
-        }
+        _, _, blocked_ids = chat_block_status(self.request.user)
         blocked_room_names = [
             direct_room_name(self.request.user.pk, user_id)
             for user_id in blocked_ids
@@ -196,13 +181,7 @@ class UserSearchView(APIView):
         profiles = Profile.objects.filter(
             user_id__in=[user.pk for user in users]
         ).only("user_id", "avatar").in_bulk(field_name="user_id")
-        blocked_pairs = ChatBlock.objects.filter(
-            Q(blocker=request.user) | Q(blocked=request.user)
-        ).values_list("blocker_id", "blocked_id")
-        blocked_user_ids = {
-            blocked_id if blocker_id == request.user.pk else blocker_id
-            for blocker_id, blocked_id in blocked_pairs
-        }
+        _, _, blocked_ids = chat_block_status(request.user)
 
         return Response(
             [
@@ -215,7 +194,7 @@ class UserSearchView(APIView):
                         if user.pk in profiles and profiles[user.pk].avatar
                         else None
                     ),
-                    "can_message": user.pk not in blocked_user_ids,
+                    "can_message": user.pk not in blocked_ids,
                 }
                 for user in users
             ]

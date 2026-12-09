@@ -41,6 +41,17 @@ def users_cannot_chat(first_user_id, second_user_id):
     ).exists()
 
 
+def chat_block_status(user):
+    pairs = list(
+        ChatBlock.objects.filter(Q(blocker=user) | Q(blocked=user)).values_list(
+            "blocker_id", "blocked_id"
+        )
+    )
+    blocked_by_me = {blocked for blocker, blocked in pairs if blocker == user.pk}
+    blocked_me = {blocker for blocker, _ in pairs if blocker != user.pk}
+    return blocked_by_me, blocked_me, blocked_by_me | blocked_me
+
+
 def get_direct_conversation(user, other_user_id, create=True):
     if not user.is_authenticated or user.pk == other_user_id:
         return None
