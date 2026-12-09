@@ -54,9 +54,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             )
 
         history = await self.get_last_messages(self.conversation_id)
-        await self.send(
-            text_data=json.dumps({"type": "history", "messages": history})
-        )
+        await self.send_event({"type": "history", "messages": history})
 
     async def disconnect(self, close_code):
         if hasattr(self, "room_group_name"):
@@ -160,47 +158,42 @@ class ChatConsumer(AsyncWebsocketConsumer):
                     },
                 )
 
-        await self.send(
-            text_data=json.dumps(
-                {
-                    "type": "message",
-                    "id": event["id"],
-                    "message": event["message"],
-                    "username": event["username"],
-                    "created_at": event["created_at"],
-                }
-            )
+        await self.send_event(
+            {
+                "type": "message",
+                "id": event["id"],
+                "message": event["message"],
+                "username": event["username"],
+                "created_at": event["created_at"],
+            }
         )
 
     async def read_receipt(self, event):
-        await self.send(
-            text_data=json.dumps(
-                {
-                    "type": "read_receipt",
-                    "message_ids": event["message_ids"],
-                    "username": event["username"],
-                }
-            )
+        await self.send_event(
+            {
+                "type": "read_receipt",
+                "message_ids": event["message_ids"],
+                "username": event["username"],
+            }
         )
 
     async def typing_indicator(self, event):
         if await self.is_blocked(self.scope["user"].id, self.other_user_id):
             return
-        await self.send(
-            text_data=json.dumps(
-                {
-                    "type": "typing",
-                    "user_id": event["user_id"],
-                    "username": event["username"],
-                    "is_typing": event["is_typing"],
-                }
-            )
+        await self.send_event(
+            {
+                "type": "typing",
+                "user_id": event["user_id"],
+                "username": event["username"],
+                "is_typing": event["is_typing"],
+            }
         )
 
     async def send_error(self, message):
-        await self.send(
-            text_data=json.dumps({"type": "error", "message": message})
-        )
+        await self.send_event({"type": "error", "message": message})
+
+    async def send_event(self, event):
+        await self.send(text_data=json.dumps(event))
 
     async def update_presence(self, user, connected):
         key = f"chat:presence:{user.id}"
@@ -232,11 +225,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
         if conversation is None:
             return None
         other_user_id = other_user_id_from_room(room_name, user.pk)
-        if (
-            other_user_id is None
-            or not conversation.participants.filter(pk=user.pk).exists()
-            or not conversation.participants.filter(pk=other_user_id).exists()
-        ):
+        if other_user_id is None:
             return None
         return {"id": conversation.pk, "other_user_id": other_user_id}
 
