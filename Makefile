@@ -80,7 +80,7 @@ test: docker-check ## Lancer les tests Django (option : ARGS=apps.users).
 	$(DJANGO) test $(ARGS)
 
 makemigrations: docker-check ## Créer les fichiers de migration dans backend/ (option : ARGS=users).
-	$(DJANGO) makemigrations $(ARGS)
+	$(COMPOSE) run --rm --user "$$(id -u):$$(id -g)" -v ./backend:/app backend python manage.py makemigrations $(ARGS)
 
 migrate: docker-check ## Appliquer les migrations à la base de données.
 	$(DJANGO) migrate $(ARGS)
