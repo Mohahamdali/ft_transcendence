@@ -54,8 +54,12 @@ export default function RegisterForm() {
       const error = errorText(data);
       let message = "auth.registrationFailed";
 
-      if (status === 403) {
+      if (status === 400 && error) {
+        message = error;
+      } else if (status === 403) {
         message = "auth.securityFailed";
+      } else if (status === 429) {
+        message = "auth.tooManyRequests";
       } else if (status === 409) {
         if (error === "Email already exists") {
           message = "auth.emailExists";

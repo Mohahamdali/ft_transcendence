@@ -4,7 +4,15 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LockIcon, MailIcon } from "@/components/icons";
-import { AuthCard, AuthDivider, Field, FortyTwoButton, Notice, SubmitButton } from "@/components/ui";
+import {
+  AuthCard,
+  AuthDivider,
+  Field,
+  FortyTwoButton,
+  Notice,
+  SubmitButton,
+  secondaryButtonClass,
+} from "@/components/ui";
 import { apiPost, errorText, notifyAuthChanged } from "@/lib/api";
 import { TwoFactorCodeInput } from "@/components/two-factor-code-input";
 import { useI18n } from "@/lib/i18n";
@@ -18,6 +26,7 @@ export default function LoginForm() {
   const justRegistered = searchParams.get("registered") === "1";
   const oauthFailed = searchParams.get("error") === "oauth";
   const accountDeleted = searchParams.get("deleted") === "1";
+  const verified = searchParams.get("verified");
   const [step, setStep] = useState<"password" | "code">(
     searchParams.get("step") === "2fa" ? "code" : "password",
   );
@@ -28,10 +37,16 @@ export default function LoginForm() {
       ? { type: "error", message: "auth.oauthFailed" }
       : accountDeleted
         ? { type: "success", message: "auth.accountDeleted" }
+        : verified === "1"
+        ? { type: "success", message: "auth.emailVerified" }
+        : verified === "0"
+        ? { type: "error", message: "auth.emailVerifyFailed" }
         : justRegistered
-        ? { type: "success", message: "auth.accountReady" }
+        ? { type: "success", message: "auth.checkEmail" }
         : null,
   );
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const requestPending = useRef(false);
 
   useEffect(() => {
@@ -47,12 +62,16 @@ export default function LoginForm() {
     requestPending.current = true;
     setIsSubmitting(true);
     setFeedback(null);
+    setUnverifiedEmail(null);
 
     try {
-      const { status, data } = await apiPost<{ two_factor_required?: boolean }>("/api/users/login/", {
-        email: fields.get("email"),
-        password: fields.get("password"),
-      });
+      const { status, data } = await apiPost<{ two_factor_required?: boolean; email_not_verified?: boolean }>(
+        "/api/users/login/",
+        {
+          email: fields.get("email"),
+          password: fields.get("password"),
+        },
+      );
 
       if (status === 200 && data?.two_factor_required === true) {
         setStep("code");
@@ -66,10 +85,17 @@ export default function LoginForm() {
         return;
       }
 
+      if (status === 403 && data?.email_not_verified === true) {
+        setUnverifiedEmail(String(fields.get("email") ?? ""));
+        setFeedback({ type: "error", message: "auth.emailNotVerified" });
+        return;
+      }
+
       let message = "auth.loginFailed";
       if (status === 401) message = "auth.wrongCredentials";
       else if (status === 400) message = "auth.fillCredentials";
       else if (status === 403) message = "auth.securityFailed";
+      else if (status === 429) message = "auth.tooManyRequests";
 
       setFeedback({ type: "error", message });
     } catch {
@@ -120,6 +146,7 @@ export default function LoginForm() {
       let message = "auth.verificationFailed";
       if (status === 400) message = "auth.invalidCode";
       else if (status === 403) message = "auth.securityFailed";
+      else if (status === 429) message = "auth.tooManyRequests";
       setCode("");
       setFeedback({ type: "error", message });
     } catch {
@@ -130,6 +157,27 @@ export default function LoginForm() {
     } finally {
       requestPending.current = false;
       setIsSubmitting(false);
+    }
+  }
+
+  async function resendVerification() {
+    if (!unverifiedEmail || resending) return;
+    setResending(true);
+    try {
+      const { status } = await apiPost("/api/users/verify-email/resend/", { email: unverifiedEmail });
+      if (status === 200) {
+        setUnverifiedEmail(null);
+        setFeedback({ type: "success", message: "auth.verificationResent" });
+      } else {
+        setFeedback({
+          type: "error",
+          message: status === 429 ? "auth.tooManyRequests" : "settings.genericError",
+        });
+      }
+    } catch {
+      setFeedback({ type: "error", message: "auth.connectionFailed" });
+    } finally {
+      setResending(false);
     }
   }
 
@@ -189,7 +237,10 @@ export default function LoginForm() {
       <form
         method="post"
         onSubmit={handleSubmit}
-        onChange={() => feedback?.type === "error" && setFeedback(null)}
+        onChange={() => {
+          if (feedback?.type === "error") setFeedback(null);
+          setUnverifiedEmail(null);
+        }}
         aria-busy={isSubmitting}
         className="space-y-5"
       >
@@ -213,7 +264,22 @@ export default function LoginForm() {
           required
           disabled={isSubmitting}
         />
+        <div className="text-end text-sm">
+          <Link href="/forgot-password" className="font-semibold text-brand-600 hover:underline">
+            {t("auth.forgotPassword")}
+          </Link>
+        </div>
         <Notice feedback={feedback} />
+        {unverifiedEmail && (
+          <button
+            type="button"
+            onClick={resendVerification}
+            disabled={resending}
+            className={`${secondaryButtonClass} w-full`}
+          >
+            {resending ? t("auth.resendingVerification") : t("auth.resendVerification")}
+          </button>
+        )}
         <SubmitButton loading={isSubmitting} loadingText={t("auth.loggingIn")}>
           {t("auth.login")}
         </SubmitButton>

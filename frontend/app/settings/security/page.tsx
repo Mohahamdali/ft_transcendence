@@ -15,7 +15,7 @@ import { apiPost, errorText } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
 type Feedback = { type: "success" | "error"; message: string } | null;
-type Setup = { qr_code: string };
+type Setup = { qr_code: string; secret: string };
 
 export default function SecuritySettingsPage() {
   const { t } = useI18n();
@@ -54,7 +54,7 @@ export default function SecuritySettingsPage() {
     try {
       const { ok, data } = await apiPost<Setup & { error?: string }>("/api/users/2fa/setup/");
       if (ok && typeof data?.qr_code === "string" && data.qr_code.startsWith("data:image/")) {
-        setSetup({ qr_code: data.qr_code });
+        setSetup({ qr_code: data.qr_code, secret: typeof data.secret === "string" ? data.secret : "" });
         setCode("");
       } else {
         setFeedback({ type: "error", message: "settings.setupFailed" });
@@ -97,7 +97,9 @@ export default function SecuritySettingsPage() {
         message:
           status === 400 && errorText(data) === "Invalid code"
             ? "settings.invalidCode"
-            : "settings.genericError",
+            : status === 429
+              ? "auth.tooManyRequests"
+              : "settings.genericError",
       });
     } catch {
       setFeedback({ type: "error", message: "settings.connectionError" });
@@ -164,6 +166,17 @@ export default function SecuritySettingsPage() {
               height={224}
               className="h-56 w-56 rounded-2xl bg-white p-3 ring-1 ring-brand-100 [image-rendering:pixelated]"
             />
+            {setup.secret && (
+              <div className="space-y-1">
+                <p>{t("settings.manualKey")}</p>
+                <code
+                  dir="ltr"
+                  className="block select-all break-all rounded-xl bg-slate-50 px-4 py-2 font-mono text-sm tracking-widest text-brand-900 ring-1 ring-slate-200"
+                >
+                  {setup.secret.match(/.{1,4}/g)?.join(" ")}
+                </code>
+              </div>
+            )}
             <p>
               <span className="font-semibold text-brand-900">2.</span> {t("settings.enterCodeStep")}
             </p>
