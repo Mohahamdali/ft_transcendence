@@ -1,12 +1,8 @@
 import json
-import time
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
-from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.utils import timezone
-from redis.asyncio import Redis
 
 from .models import Conversation, Message
 from .services import (
@@ -16,8 +12,6 @@ from .services import (
 )
 
 MESSAGE_LIMIT = 2000
-PRESENCE_TTL_SECONDS = 120
-PRESENCE_STALE_SECONDS = 90
 
 
 class ChatConsumer(AsyncWebsocketConsumer):
@@ -39,9 +33,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_add(self.room_group_name, self.channel_name)
         await self.accept()
 
-        self.redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
-        await self.update_presence(user, connected=True)
-
         read_ids = await self.mark_unread_messages_read(self.conversation_id, user)
         if read_ids:
             await self.channel_layer.group_send(
@@ -61,13 +52,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.channel_layer.group_discard(
                 self.room_group_name, self.channel_name
             )
-
-        user = self.scope.get("user")
-        if user and user.is_authenticated and hasattr(self, "redis"):
-            try:
-                await self.update_presence(user, connected=False)
-            finally:
-                await self.redis.aclose()
 
     async def receive(self, text_data=None, bytes_data=None):
         user = self.scope.get("user")
@@ -89,7 +73,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
         event_type = data.get("type", "message")
         if event_type == "heartbeat":
-            await self.update_presence(user, connected=True)
             return
         if event_type == "typing":
             if not await self.can_send(user):
@@ -144,6 +127,17 @@ class ChatConsumer(AsyncWebsocketConsumer):
         user = self.scope["user"]
         if await self.is_blocked(user.id, self.other_user_id):
             return
+
+        await self.send_event(
+            {
+                "type": "message",
+                "id": event["id"],
+                "message": event["message"],
+                "username": event["username"],
+                "created_at": event["created_at"],
+            }
+        )
+
         if event["sender_id"] != user.id:
             read_at = await self.mark_message_read(
                 self.conversation_id, user, event["id"]
@@ -157,16 +151,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
                         "username": user.username,
                     },
                 )
-
-        await self.send_event(
-            {
-                "type": "message",
-                "id": event["id"],
-                "message": event["message"],
-                "username": event["username"],
-                "created_at": event["created_at"],
-            }
-        )
 
     async def read_receipt(self, event):
         await self.send_event(
@@ -195,30 +179,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
     async def send_event(self, event):
         await self.send(text_data=json.dumps(event))
 
-    async def update_presence(self, user, connected):
-        key = f"chat:presence:{user.id}"
-        now = time.time()
-        if connected:
-            await self.redis.zadd(key, {self.channel_name: now})
-        else:
-            await self.redis.zrem(key, self.channel_name)
-        await self.redis.zremrangebyscore(
-            key, "-inf", now - PRESENCE_STALE_SECONDS
-        )
-        await self.redis.expire(key, PRESENCE_TTL_SECONDS)
-        is_online = await self.redis.zcard(key) > 0
-        await self.set_online_status(user, is_online)
-        channel_layer = getattr(self, "channel_layer", None)
-        if channel_layer is not None:
-            await channel_layer.group_send(
-                "profile_updates",
-                {
-                    "type": "user_status",
-                    "user_id": user.pk,
-                    "is_online": is_online,
-                },
-            )
-
     @database_sync_to_async
     def get_conversation(self, user, room_name):
         conversation = get_conversation_for_room(user, room_name, create=False)
@@ -228,14 +188,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
         if other_user_id is None:
             return None
         return {"id": conversation.pk, "other_user_id": other_user_id}
-
-    @database_sync_to_async
-    def set_online_status(self, user, is_online):
-        User = get_user_model()
-        User.objects.filter(pk=user.pk).update(
-            is_online=is_online,
-            last_seen=timezone.now(),
-        )
 
     @database_sync_to_async
     def get_last_messages(self, conversation_id):

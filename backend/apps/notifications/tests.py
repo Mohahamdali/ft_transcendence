@@ -5,7 +5,7 @@ from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
 from django.test import TestCase, TransactionTestCase, override_settings
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from apps.friends.models import Friendship
 from apps.posts.models import Post
@@ -286,6 +286,17 @@ class NotificationConsumerTests(TransactionTestCase):
 
         return app
 
+    @database_sync_to_async
+    def send_friend_request(self):
+        client = APIClient()
+        client.force_authenticate(self.alice)
+        response = client.post(
+            "/api/friends/send-request/",
+            {"receiver_id": self.bob.pk},
+            format="json",
+        )
+        return response.status_code
+
     async def test_only_authenticated_user_can_connect_and_receive_own_events(self):
         with override_settings(
             CHANNEL_LAYERS={
@@ -315,4 +326,25 @@ class NotificationConsumerTests(TransactionTestCase):
             self.assertEqual(event["type"], "notification")
             self.assertEqual(event["notification"]["actor_username"], "bob")
 
+            await socket.disconnect()
+
+    async def test_friend_request_is_pushed_to_connected_recipient(self):
+        with override_settings(
+            CHANNEL_LAYERS={
+                "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+            }
+        ):
+            socket = WebsocketCommunicator(
+                self.make_socket_app(self.bob), "/ws/notifications/"
+            )
+            self.assertTrue((await socket.connect())[0])
+
+            self.assertEqual(await self.send_friend_request(), 201)
+            event = json.loads(await socket.receive_from())
+            self.assertEqual(event["type"], "notification")
+            self.assertEqual(
+                event["notification"]["event_type"],
+                Notification.EventType.FRIEND_REQUEST,
+            )
+            self.assertEqual(event["notification"]["actor_username"], "alice")
             await socket.disconnect()
