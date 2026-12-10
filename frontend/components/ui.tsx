@@ -105,7 +105,7 @@ export function SubmitButton({
 export function Notice({
   feedback,
 }: {
-  feedback: { type: "success" | "error"; message: string } | null;
+  feedback: { type: "success" | "error"; message: string; values?: Record<string, number> } | null;
 }) {
   const { t } = useI18n();
   if (!feedback) return <p role="status" className="sr-only" />;
@@ -117,7 +117,7 @@ export function Notice({
         isError ? "bg-red-50 text-red-700 ring-1 ring-red-200" : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
       }`}
     >
-      {t(feedback.message)}
+      {t(feedback.message, feedback.values)}
     </p>
   );
 }

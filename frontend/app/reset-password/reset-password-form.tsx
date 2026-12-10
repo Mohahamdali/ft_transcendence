@@ -5,10 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LockIcon } from "@/components/icons";
 import { AuthCard, Field, Notice, SubmitButton } from "@/components/ui";
-import { apiPost, errorText } from "@/lib/api";
+import { apiPost, errorText, tooManyRequests } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
-type Feedback = { type: "success" | "error"; message: string } | null;
+type Feedback = { type: "success" | "error"; message: string; values?: Record<string, number> } | null;
 
 const INVALID_LINK = "This link is invalid or expired.";
 
@@ -47,7 +47,7 @@ export default function ResetPasswordForm() {
     setFeedback(null);
 
     try {
-      const { status, data } = await apiPost("/api/users/password-reset/confirm/", {
+      const { status, data, retryAfter } = await apiPost("/api/users/password-reset/confirm/", {
         uid,
         token,
         new_password: fields.get("password"),
@@ -68,10 +68,14 @@ export default function ResetPasswordForm() {
         return;
       }
 
+      if (status === 429) {
+        setFeedback({ type: "error", ...tooManyRequests(retryAfter) });
+        return;
+      }
+
       let message = "settings.genericError";
       if (status === 400 && error) message = error;
       else if (status === 403) message = "auth.securityFailed";
-      else if (status === 429) message = "auth.tooManyRequests";
       setFeedback({ type: "error", message });
     } catch {
       setFeedback({ type: "error", message: "auth.connectionFailed" });

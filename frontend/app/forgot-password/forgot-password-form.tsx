@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MailIcon } from "@/components/icons";
 import { AuthCard, Field, Notice, SubmitButton } from "@/components/ui";
-import { apiPost } from "@/lib/api";
+import { apiPost, tooManyRequests } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
-type Feedback = { type: "success" | "error"; message: string } | null;
+type Feedback = { type: "success" | "error"; message: string; values?: Record<string, number> } | null;
 
 export default function ForgotPasswordForm() {
   const { t } = useI18n();
@@ -30,7 +30,7 @@ export default function ForgotPasswordForm() {
     setFeedback(null);
 
     try {
-      const { status } = await apiPost("/api/users/password-reset/", {
+      const { status, retryAfter } = await apiPost("/api/users/password-reset/", {
         email: fields.get("email"),
       });
 
@@ -39,9 +39,13 @@ export default function ForgotPasswordForm() {
         return;
       }
 
+      if (status === 429) {
+        setFeedback({ type: "error", ...tooManyRequests(retryAfter) });
+        return;
+      }
+
       let message = "settings.genericError";
-      if (status === 429) message = "auth.tooManyRequests";
-      else if (status === 403) message = "auth.securityFailed";
+      if (status === 403) message = "auth.securityFailed";
       setFeedback({ type: "error", message });
     } catch {
       setFeedback({ type: "error", message: "auth.connectionFailed" });

@@ -140,6 +140,7 @@
   "auth.resetLinkInvalid": "رابط إعادة التعيين غير صالح أو منتهي الصلاحية. اطلب رابطًا جديدًا.",
   "auth.requestNewLink": "طلب رابط جديد",
   "auth.tooManyRequests": "محاولات كثيرة جدًا. انتظر قليلًا ثم حاول مرة أخرى.",
+  "auth.tryAgainIn": "محاولات كثيرة جدًا. حاول مرة أخرى بعد {minutes} دقيقة.",
   "auth.emailNotVerified": "يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول. ستجد الرابط في بريدك الوارد.",
   "auth.resendVerification": "إعادة إرسال رسالة التأكيد",
   "auth.resendingVerification": "جارٍ الإرسال...",

@@ -140,6 +140,7 @@
   "auth.resetLinkInvalid": "This reset link is invalid or expired. Ask for a new one.",
   "auth.requestNewLink": "Ask for a new link",
   "auth.tooManyRequests": "Too many attempts. Please wait a moment and try again.",
+  "auth.tryAgainIn": "Too many attempts. Please try again in {minutes} min.",
   "auth.emailNotVerified": "Please confirm your email before logging in. Check your inbox for the link.",
   "auth.resendVerification": "Resend confirmation email",
   "auth.resendingVerification": "Sending...",

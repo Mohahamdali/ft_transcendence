@@ -11,10 +11,10 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/ui";
-import { apiPost, errorText } from "@/lib/api";
+import { apiPost, errorText, tooManyRequests } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
-type Feedback = { type: "success" | "error"; message: string } | null;
+type Feedback = { type: "success" | "error"; message: string; values?: Record<string, number> } | null;
 type Setup = { qr_code: string; secret: string };
 
 export default function SecuritySettingsPage() {
@@ -76,7 +76,7 @@ export default function SecuritySettingsPage() {
     setBusy(true);
     setFeedback(null);
     try {
-      const { ok, status, data } = await apiPost(
+      const { ok, status, data, retryAfter } = await apiPost(
         turningOn ? "/api/users/2fa/enable/" : "/api/users/2fa/disable/",
         { code },
       );
@@ -92,14 +92,16 @@ export default function SecuritySettingsPage() {
         return;
       }
       setCode("");
+      if (status === 429) {
+        setFeedback({ type: "error", ...tooManyRequests(retryAfter) });
+        return;
+      }
       setFeedback({
         type: "error",
         message:
           status === 400 && errorText(data) === "Invalid code"
             ? "settings.invalidCode"
-            : status === 429
-              ? "auth.tooManyRequests"
-              : "settings.genericError",
+            : "settings.genericError",
       });
     } catch {
       setFeedback({ type: "error", message: "settings.connectionError" });

@@ -13,11 +13,11 @@ import {
   SubmitButton,
   secondaryButtonClass,
 } from "@/components/ui";
-import { apiPost, errorText, notifyAuthChanged } from "@/lib/api";
+import { apiPost, errorText, notifyAuthChanged, tooManyRequests } from "@/lib/api";
 import { TwoFactorCodeInput } from "@/components/two-factor-code-input";
 import { useI18n } from "@/lib/i18n";
 
-type Feedback = { type: "success" | "error"; message: string } | null;
+type Feedback = { type: "success" | "error"; message: string; values?: Record<string, number> } | null;
 
 export default function LoginForm() {
   const { t } = useI18n();
@@ -65,7 +65,7 @@ export default function LoginForm() {
     setUnverifiedEmail(null);
 
     try {
-      const { status, data } = await apiPost<{ two_factor_required?: boolean; email_not_verified?: boolean }>(
+      const { status, data, retryAfter } = await apiPost<{ two_factor_required?: boolean; email_not_verified?: boolean }>(
         "/api/users/login/",
         {
           email: fields.get("email"),
@@ -91,11 +91,15 @@ export default function LoginForm() {
         return;
       }
 
+      if (status === 429) {
+        setFeedback({ type: "error", ...tooManyRequests(retryAfter) });
+        return;
+      }
+
       let message = "auth.loginFailed";
       if (status === 401) message = "auth.wrongCredentials";
       else if (status === 400) message = "auth.fillCredentials";
       else if (status === 403) message = "auth.securityFailed";
-      else if (status === 429) message = "auth.tooManyRequests";
 
       setFeedback({ type: "error", message });
     } catch {
@@ -122,7 +126,7 @@ export default function LoginForm() {
     setFeedback(null);
 
     try {
-      const { status, data } = await apiPost("/api/users/2fa/verify/", { code });
+      const { status, data, retryAfter } = await apiPost("/api/users/2fa/verify/", { code });
 
       if (status === 200) {
         notifyAuthChanged();
@@ -143,11 +147,15 @@ export default function LoginForm() {
         return;
       }
 
+      setCode("");
+      if (status === 429) {
+        setFeedback({ type: "error", ...tooManyRequests(retryAfter) });
+        return;
+      }
+
       let message = "auth.verificationFailed";
       if (status === 400) message = "auth.invalidCode";
       else if (status === 403) message = "auth.securityFailed";
-      else if (status === 429) message = "auth.tooManyRequests";
-      setCode("");
       setFeedback({ type: "error", message });
     } catch {
       setFeedback({
@@ -164,15 +172,16 @@ export default function LoginForm() {
     if (!unverifiedEmail || resending) return;
     setResending(true);
     try {
-      const { status } = await apiPost("/api/users/verify-email/resend/", { email: unverifiedEmail });
+      const { status, retryAfter } = await apiPost("/api/users/verify-email/resend/", { email: unverifiedEmail });
       if (status === 200) {
         setUnverifiedEmail(null);
         setFeedback({ type: "success", message: "auth.verificationResent" });
       } else {
-        setFeedback({
-          type: "error",
-          message: status === 429 ? "auth.tooManyRequests" : "settings.genericError",
-        });
+        setFeedback(
+          status === 429
+            ? { type: "error", ...tooManyRequests(retryAfter) }
+            : { type: "error", message: "settings.genericError" },
+        );
       }
     } catch {
       setFeedback({ type: "error", message: "auth.connectionFailed" });

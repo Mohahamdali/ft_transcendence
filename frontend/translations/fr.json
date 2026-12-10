@@ -140,6 +140,7 @@
   "auth.resetLinkInvalid": "Ce lien de réinitialisation est invalide ou expiré. Demandez-en un nouveau.",
   "auth.requestNewLink": "Demander un nouveau lien",
   "auth.tooManyRequests": "Trop de tentatives. Patientez un instant puis réessayez.",
+  "auth.tryAgainIn": "Trop de tentatives. Réessayez dans {minutes} min.",
   "auth.emailNotVerified": "Veuillez confirmer votre adresse e-mail avant de vous connecter. Le lien se trouve dans votre boîte de réception.",
   "auth.resendVerification": "Renvoyer l’e-mail de confirmation",
   "auth.resendingVerification": "Envoi...",

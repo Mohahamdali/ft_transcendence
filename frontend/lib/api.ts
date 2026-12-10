@@ -2,6 +2,7 @@ export type ApiResult<T = Record<string, unknown>> = {
   ok: boolean;
   status: number;
   data: T | null;
+  retryAfter?: number;
 };
 
 export type CurrentUser = { id: number; username: string };
@@ -50,7 +51,8 @@ export async function apiPost<T = Record<string, unknown>>(
       signal: controller.signal,
     });
     const data = (await response.json().catch(() => null)) as T | null;
-    return { ok: response.ok, status: response.status, data };
+    const retryAfter = Number(response.headers.get("Retry-After")) || undefined;
+    return { ok: response.ok, status: response.status, data, retryAfter };
   } finally {
     window.clearTimeout(timeout);
   }
@@ -125,6 +127,12 @@ export async function fetchCurrentUser(): Promise<CurrentUser | null> {
   } catch {
     return null;
   }
+}
+
+export function tooManyRequests(retryAfter?: number) {
+  return retryAfter
+    ? { message: "auth.tryAgainIn", values: { minutes: Math.max(1, Math.ceil(retryAfter / 60)) } }
+    : { message: "auth.tooManyRequests" };
 }
 
 export function notifyAuthChanged() {
