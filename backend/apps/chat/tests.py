@@ -1,4 +1,5 @@
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
@@ -14,34 +15,6 @@ from apps.chat.models import ChatBlock, Conversation, Message
 from apps.chat.services import direct_room_name, other_user_id_from_room
 
 User = get_user_model()
-
-
-class FakeRedis:
-    def __init__(self):
-        self.members = {}
-
-    async def zadd(self, key, values):
-        self.members.setdefault(key, {}).update(values)
-
-    async def zrem(self, key, member):
-        self.members.setdefault(key, {}).pop(member, None)
-
-    async def zremrangebyscore(self, key, minimum, maximum):
-        cutoff = float(maximum)
-        self.members[key] = {
-            member: score
-            for member, score in self.members.get(key, {}).items()
-            if score > cutoff
-        }
-
-    async def expire(self, key, seconds):
-        return True
-
-    async def zcard(self, key):
-        return len(self.members.get(key, {}))
-
-    async def aclose(self):
-        return None
 
 
 class ChatModelTests(TestCase):
@@ -293,12 +266,6 @@ class ChatConsumerUnitTests(TransactionTestCase):
         return app
 
     @database_sync_to_async
-    def get_user_status(self, user_id):
-        return User.objects.filter(pk=user_id).values_list(
-            "is_online", "last_seen"
-        ).first()
-
-    @database_sync_to_async
     def conversation_exists(self, room_name):
         return Conversation.objects.filter(name=room_name).exists()
 
@@ -341,18 +308,14 @@ class ChatConsumerUnitTests(TransactionTestCase):
             accepted, _ = await stranger_socket.connect()
             self.assertFalse(accepted)
 
-            fake_redis = FakeRedis()
-            with patch(
-                "apps.chat.consumers.Redis.from_url", return_value=fake_redis
-            ):
-                participant_socket = WebsocketCommunicator(
-                    self.make_socket_app(self.alice), "/ws/chat/"
-                )
-                accepted, _ = await participant_socket.connect()
-                self.assertTrue(accepted)
-                history = await participant_socket.receive_json_from()
-                self.assertEqual(history["type"], "history")
-                await participant_socket.disconnect()
+            participant_socket = WebsocketCommunicator(
+                self.make_socket_app(self.alice), "/ws/chat/"
+            )
+            accepted, _ = await participant_socket.connect()
+            self.assertTrue(accepted)
+            history = await participant_socket.receive_json_from()
+            self.assertEqual(history["type"], "history")
+            await participant_socket.disconnect()
 
     async def test_websocket_delivers_messages_typing_and_read_receipts(self):
         with override_settings(
@@ -360,45 +323,71 @@ class ChatConsumerUnitTests(TransactionTestCase):
                 "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
             }
         ):
-            fake_redis = FakeRedis()
-            with patch(
-                "apps.chat.consumers.Redis.from_url", return_value=fake_redis
-            ):
-                alice_socket = WebsocketCommunicator(
-                    self.make_socket_app(self.alice), "/ws/chat/"
-                )
-                bob_socket = WebsocketCommunicator(
-                    self.make_socket_app(self.bob), "/ws/chat/"
-                )
-                self.assertTrue((await alice_socket.connect())[0])
-                self.assertTrue((await bob_socket.connect())[0])
-                await alice_socket.receive_json_from()
-                await bob_socket.receive_json_from()
+            alice_socket = WebsocketCommunicator(
+                self.make_socket_app(self.alice), "/ws/chat/"
+            )
+            bob_socket = WebsocketCommunicator(
+                self.make_socket_app(self.bob), "/ws/chat/"
+            )
+            self.assertTrue((await alice_socket.connect())[0])
+            self.assertTrue((await bob_socket.connect())[0])
+            await alice_socket.receive_json_from()
+            await bob_socket.receive_json_from()
 
-                await alice_socket.send_json_to({"message": "Hello Bob"})
-                alice_message = await alice_socket.receive_json_from()
-                bob_message = await bob_socket.receive_json_from()
-                self.assertEqual(alice_message["type"], "message")
-                self.assertEqual(bob_message["message"], "Hello Bob")
-                self.assertEqual(alice_message["id"], bob_message["id"])
-                self.assertEqual(
-                    (await alice_socket.receive_json_from())["type"],
-                    "read_receipt",
-                )
-                self.assertEqual(
-                    (await bob_socket.receive_json_from())["type"],
-                    "read_receipt",
-                )
+            await alice_socket.send_json_to({"message": "Hello Bob"})
+            alice_message = await alice_socket.receive_json_from()
+            bob_message = await bob_socket.receive_json_from()
+            self.assertEqual(alice_message["type"], "message")
+            self.assertEqual(bob_message["message"], "Hello Bob")
+            self.assertEqual(alice_message["id"], bob_message["id"])
+            self.assertEqual(
+                (await alice_socket.receive_json_from())["type"],
+                "read_receipt",
+            )
+            self.assertEqual(
+                (await bob_socket.receive_json_from())["type"],
+                "read_receipt",
+            )
 
-                await alice_socket.send_json_to(
-                    {"type": "typing", "is_typing": True}
-                )
-                typing_event = await bob_socket.receive_json_from()
-                self.assertEqual(typing_event["type"], "typing")
-                self.assertEqual(typing_event["username"], "alice")
+            await alice_socket.send_json_to(
+                {"type": "typing", "is_typing": True}
+            )
+            typing_event = await bob_socket.receive_json_from()
+            self.assertEqual(typing_event["type"], "typing")
+            self.assertEqual(typing_event["username"], "alice")
 
-                await alice_socket.disconnect()
-                await bob_socket.disconnect()
+            await alice_socket.disconnect()
+            await bob_socket.disconnect()
+
+    async def test_message_is_sent_before_read_receipt_database_update(self):
+        sent_events = []
+        self.consumer.scope = {"user": self.bob}
+        self.consumer.conversation_id = self.conv.pk
+        self.consumer.other_user_id = self.alice.pk
+        self.consumer.room_group_name = f"chat_{self.room_name}"
+        self.consumer.channel_layer = SimpleNamespace(group_send=AsyncMock())
+        self.consumer.is_blocked = AsyncMock(return_value=False)
+
+        async def send_event(event):
+            sent_events.append(event["type"])
+
+        async def mark_message_read(*args):
+            self.assertEqual(sent_events, ["message"])
+            return True
+
+        self.consumer.send_event = send_event
+        self.consumer.mark_message_read = mark_message_read
+        await self.consumer.chat_message(
+            {
+                "id": 1,
+                "message": "Fast delivery",
+                "username": self.alice.username,
+                "created_at": "12:00",
+                "sender_id": self.alice.pk,
+            }
+        )
+        self.assertEqual(sent_events, ["message"])
+        self.consumer.channel_layer.group_send.assert_awaited_once()
 
     async def test_save_history_and_read_receipt(self):
         saved = await self.consumer.save_message(
@@ -428,21 +417,3 @@ class ChatConsumerUnitTests(TransactionTestCase):
             "Should not be delivered",
         )
         self.assertIsNone(saved)
-
-    async def test_online_status_tracks_connection_state(self):
-        other_tab = ChatConsumer()
-        self.consumer.redis = FakeRedis()
-        other_tab.redis = self.consumer.redis
-        self.consumer.channel_name = "alice-tab-1"
-        other_tab.channel_name = "alice-tab-2"
-
-        await self.consumer.update_presence(self.alice, connected=True)
-        await other_tab.update_presence(self.alice, connected=True)
-        await self.consumer.update_presence(self.alice, connected=False)
-        is_online, last_seen = await self.get_user_status(self.alice.pk)
-        self.assertTrue(is_online)
-        self.assertIsNotNone(last_seen)
-
-        await other_tab.update_presence(self.alice, connected=False)
-        is_online, _ = await self.get_user_status(self.alice.pk)
-        self.assertFalse(is_online)

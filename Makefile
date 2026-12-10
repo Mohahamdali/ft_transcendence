@@ -9,7 +9,7 @@ ARGS ?=
 DJANGO = $(COMPOSE) exec -T backend python manage.py
 
 .PHONY: all help init up build down clean stop restart re logs ps health check test \
-        makemigrations migrate superuser manage shell dbshell fclean docker-check
+        makemigrations migrate superuser manage shell dbshell fclean
 
 all: up ## Préparer et démarrer le projet (commande par défaut).
 
@@ -36,66 +36,61 @@ init: ## Créer .env avec des secrets aléatoires, sans écraser un fichier exis
 		printf '%s\n' '.env créé avec de nouveaux secrets.'; \
 	fi
 
-docker-check:
-	@$(COMPOSE) version >/dev/null 2>&1 || { printf '%s\n' 'Docker Compose V2 est requis pour cette commande.' >&2; exit 1; }
-
-up: init docker-check ## Construire et démarrer les services en arrière-plan.
+up: init ## Construire et démarrer les services en arrière-plan.
 	$(COMPOSE) up --build -d
 	@printf '%s\n' 'Application : https://localhost' 'État des services : make ps'
 
-build: init docker-check ## Construire les images (option : SERVICE=backend).
+build: init ## Construire les images (option : SERVICE=backend).
 	$(COMPOSE) build $(SERVICE)
 
-down: docker-check ## Arrêter et supprimer les conteneurs, en conservant les données.
+down: ## Arrêter et supprimer les conteneurs, en conservant les données.
 	$(COMPOSE) down
 
 clean: down ## Même chose que down ; les données sont conservées.
 
-stop: docker-check ## Arrêter les conteneurs sans les supprimer (option : SERVICE=backend).
+stop: ## Arrêter les conteneurs sans les supprimer (option : SERVICE=backend).
 	$(COMPOSE) stop $(SERVICE)
 
-restart: docker-check ## Redémarrer sans reconstruire les images (option : SERVICE=backend).
+restart: ## Redémarrer sans reconstruire les images (option : SERVICE=backend).
 	$(COMPOSE) restart $(SERVICE)
 
-re: ## Arrêter, reconstruire et relancer le projet, en conservant les données.
-	$(MAKE) down
-	$(MAKE) up
+re: up ## Reconstruire et relancer les services, en conservant les données.
 
-logs: docker-check ## Suivre les 100 dernières lignes de logs (option : SERVICE=backend).
+logs: ## Suivre les 100 dernières lignes de logs (option : SERVICE=backend).
 	$(COMPOSE) logs --follow --tail=100 $(SERVICE)
 
-ps: docker-check ## Afficher l'état des services.
+ps: ## Afficher l'état des services.
 	$(COMPOSE) ps
 
 health: ## Vérifier la santé de l'API via HTTPS local (nécessite curl).
 	curl --fail --silent --show-error --insecure https://localhost/api/health/
 	@printf '\n'
 
-check: docker-check ## Vérifier Compose, Django et les types TypeScript ; services démarrés requis.
+check: ## Vérifier Compose, Django et les types TypeScript ; services démarrés requis.
 	$(COMPOSE) config --quiet
 	$(DJANGO) check
 	$(COMPOSE) exec -T frontend npm run lint
 
-test: docker-check ## Lancer les tests Django (option : ARGS=apps.users).
+test: ## Lancer les tests Django (option : ARGS=apps.users).
 	$(DJANGO) test $(ARGS)
 
-makemigrations: docker-check ## Créer les fichiers de migration dans backend/ (option : ARGS=users).
+makemigrations: ## Créer les fichiers de migration dans backend/ (option : ARGS=users).
 	$(DJANGO) makemigrations $(ARGS)
 
-migrate: docker-check ## Appliquer les migrations à la base de données.
+migrate: ## Appliquer les migrations à la base de données.
 	$(DJANGO) migrate $(ARGS)
 
-superuser: docker-check ## Créer un administrateur Django.
+superuser: ## Créer un administrateur Django.
 	$(DJANGO) createsuperuser
 
-manage: docker-check ## Exécuter une commande Django, par exemple ARGS="showmigrations".
+manage: ## Exécuter une commande Django, par exemple ARGS="showmigrations".
 	$(DJANGO) $(ARGS)
 
-shell: docker-check ## Ouvrir un terminal dans un service (backend par défaut).
+shell: ## Ouvrir un terminal dans un service (backend par défaut).
 	$(COMPOSE) exec $(or $(SERVICE),backend) sh
 
-dbshell: docker-check ## Ouvrir la console PostgreSQL.
+dbshell: ## Ouvrir la console PostgreSQL.
 	$(COMPOSE) exec db sh -c 'exec psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
-fclean: docker-check ## Supprimer les conteneurs ET toutes les données locales (volumes).
+fclean: ## Supprimer les conteneurs ET toutes les données locales (volumes).
 	$(COMPOSE) down --volumes

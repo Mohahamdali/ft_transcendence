@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui";
 import { apiDelete, apiPost } from "@/lib/api";
 import { formatChatTime } from "@/lib/chat-time";
 import { useI18n } from "@/lib/i18n";
+import { useChatSocket, type ChatSocketEvent } from "@/lib/use-chat-socket";
 
 type Contact = {
   id: number;
@@ -58,16 +59,85 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [inputText, setInputText] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [connected, setConnected] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [typingUsername, setTypingUsername] = useState<string | null>(null);
-  const wsRef = useRef<WebSocket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingSendTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingSentRef = useRef(false);
   const requestedRoomRef = useRef<string | null>(null);
   const requestedUserIdRef = useRef<number | null>(null);
+
+  const handleChatEvent = (data: ChatSocketEvent) => {
+    if (data.type === "opened") {
+      typingSentRef.current = false;
+      setErrorMessage(null);
+    } else if (data.type === "closed") {
+      setErrorMessage(
+        data.code === 4401 || data.code === 4403
+          ? t("chat.accessError")
+          : t("chat.reconnecting"),
+      );
+    } else if (data.type === "malformed") {
+      setErrorMessage(t("chat.malformed"));
+    } else if (data.type === "history" && Array.isArray(data.messages)) {
+      setMessages(data.messages as ChatMsg[]);
+    } else if (
+      data.type === "message" &&
+      typeof data.id === "number" &&
+      typeof data.username === "string"
+    ) {
+      const message: ChatMsg = {
+        id: data.id,
+        username: data.username,
+        message: typeof data.message === "string" ? data.message : "",
+        created_at: typeof data.created_at === "string" ? data.created_at : undefined,
+        read_at: null,
+      };
+      setMessages((current) =>
+        current.some((item) => item.id === message.id) ? current : [...current, message],
+      );
+      setContacts((current) =>
+        current.map((contact) =>
+          contact.id === activeContact?.id
+            ? {
+                ...contact,
+                last_message: {
+                  content: message.message,
+                  time: message.created_at || t("chat.justNow"),
+                  is_me: message.username === user?.username,
+                },
+              }
+            : contact,
+        ),
+      );
+    } else if (data.type === "read_receipt" && Array.isArray(data.message_ids)) {
+      const ids = new Set(data.message_ids);
+      setMessages((current) =>
+        current.map((message) =>
+          ids.has(message.id) && message.username === user?.username
+            ? { ...message, read_at: new Date().toISOString() }
+            : message,
+        ),
+      );
+    } else if (data.type === "typing" && data.username !== user?.username) {
+      setTypingUsername(data.is_typing === true ? String(data.username ?? "") || null : null);
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      if (data.is_typing === true) {
+        typingTimeoutRef.current = setTimeout(() => setTypingUsername(null), 3000);
+      }
+    } else if (data.type === "error") {
+      setErrorMessage(t("chat.sendError"));
+    }
+  };
+
+  const { connected, send } = useChatSocket(
+    activeContact?.room_name ?? null,
+    Boolean(
+      user && activeContact && !activeContact.blocked_by_me && !activeContact.blocked_me,
+    ),
+    handleChatEvent,
+  );
 
   const loadContacts = async () => {
     try {
@@ -144,163 +214,33 @@ export default function ChatPage() {
   }, [messages]);
 
   useEffect(() => {
-    if (!user || !activeContact) return;
-
     setMessages([]);
-    setConnected(false);
     setTypingUsername(null);
-    if (activeContact.blocked_by_me || activeContact.blocked_me) return;
-
-    let disposed = false;
-    let retryDelay = 1000;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
-    let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
-
-    const connect = () => {
-      if (disposed) return;
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const ws = new WebSocket(
-        `${protocol}//${window.location.host}/ws/chat/${activeContact.room_name}/`
-      );
-      wsRef.current = ws;
-
-      ws.onopen = () => {
-        if (disposed) return;
-        typingSentRef.current = false;
-        retryDelay = 1000;
-        setConnected(true);
-        setErrorMessage(null);
-        heartbeatTimer = setInterval(() => {
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: "heartbeat" }));
-          }
-        }, 25000);
-      };
-
-      ws.onclose = (event) => {
-        if (heartbeatTimer) clearInterval(heartbeatTimer);
-        if (disposed || wsRef.current !== ws) return;
-        setConnected(false);
-        wsRef.current = null;
-        if (event.code === 4401 || event.code === 4403) {
-          setErrorMessage(t("chat.accessError"));
-          return;
-        }
-        setErrorMessage(t("chat.reconnecting"));
-        retryTimer = setTimeout(connect, retryDelay);
-        retryDelay = Math.min(retryDelay * 2, 15000);
-      };
-
-      ws.onmessage = (event) => {
-        if (wsRef.current !== ws) return;
-        let data: {
-          type?: string;
-          messages?: ChatMsg[];
-          id?: number;
-          username?: string;
-          message?: string;
-          created_at?: string;
-          message_ids?: number[];
-          is_typing?: boolean;
-        };
-        try {
-          data = JSON.parse(event.data);
-        } catch {
-          setErrorMessage(t("chat.malformed"));
-          return;
-        }
-
-        if (data.type === "history" && Array.isArray(data.messages)) {
-          setMessages(data.messages);
-        } else if (data.type === "message" && data.id && data.username) {
-          const newMessage: ChatMsg = {
-            id: data.id,
-            username: data.username,
-            message: data.message ?? "",
-            created_at: data.created_at,
-            read_at: null,
-          };
-          setMessages((previous) =>
-            previous.some((message) => message.id === newMessage.id)
-              ? previous
-              : [...previous, newMessage]
-          );
-          setContacts((previous) =>
-            previous.map((contact) =>
-              contact.id === activeContact.id
-                ? {
-                    ...contact,
-                    last_message: {
-                      content: newMessage.message,
-                      time: data.created_at || t("chat.justNow"),
-                      is_me: data.username === user.username,
-                    },
-                  }
-                : contact
-            )
-          );
-        } else if (data.type === "read_receipt" && Array.isArray(data.message_ids)) {
-          const readIds = new Set(data.message_ids);
-          setMessages((previous) =>
-            previous.map((message) =>
-              readIds.has(message.id) && message.username === user.username
-                ? { ...message, read_at: new Date().toISOString() }
-                : message
-            )
-          );
-        } else if (data.type === "typing" && data.username !== user.username) {
-          setTypingUsername(data.is_typing ? data.username ?? null : null);
-          if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-          if (data.is_typing) {
-            typingTimeoutRef.current = setTimeout(() => setTypingUsername(null), 3000);
-          }
-        } else if (data.type === "error") {
-          setErrorMessage(t("chat.sendError"));
-        }
-      };
-    };
-
-    connect();
-    return () => {
-      disposed = true;
-      if (retryTimer) clearTimeout(retryTimer);
-      if (heartbeatTimer) clearInterval(heartbeatTimer);
-      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-      if (typingSendTimeoutRef.current) clearTimeout(typingSendTimeoutRef.current);
-      typingSentRef.current = false;
-      if (wsRef.current) wsRef.current.close();
-      wsRef.current = null;
-    };
+    typingSentRef.current = false;
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    if (typingSendTimeoutRef.current) clearTimeout(typingSendTimeoutRef.current);
   }, [
-    user,
     activeContact?.room_name,
     activeContact?.blocked_by_me,
     activeContact?.blocked_me,
-    t,
   ]);
 
   const sendMessage = (e: FormEvent) => {
     e.preventDefault();
     const text = inputText.trim();
     if (!text) return;
-    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+    if (!send({ message: text })) {
       setErrorMessage(t("chat.reconnecting"));
       return;
     }
 
-    wsRef.current.send(JSON.stringify({ message: text }));
     updateTyping(false);
     setInputText("");
   };
 
   const updateTyping = (isTyping: boolean) => {
-    const socket = wsRef.current;
-    if (
-      socket?.readyState === WebSocket.OPEN &&
-      typingSentRef.current !== isTyping
-    ) {
+    if (typingSentRef.current !== isTyping && send({ type: "typing", is_typing: isTyping })) {
       typingSentRef.current = isTyping;
-      socket.send(JSON.stringify({ type: "typing", is_typing: isTyping }));
     }
   };
 

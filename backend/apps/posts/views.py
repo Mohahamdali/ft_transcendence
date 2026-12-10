@@ -1,4 +1,8 @@
 
+import logging
+
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
 from django.db import models, transaction
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
@@ -23,6 +27,25 @@ from .serializers import (
 )
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
+
+
+def publish_post_reaction(post_id, user_id, reaction, reaction_counts):
+    try:
+        channel_layer = get_channel_layer()
+        if channel_layer is not None:
+            async_to_sync(channel_layer.group_send)(
+                "profile_updates",
+                {
+                    "type": "post_reaction",
+                    "post_id": post_id,
+                    "user_id": user_id,
+                    "reaction": reaction,
+                    "reaction_counts": reaction_counts,
+                },
+            )
+    except Exception:
+        logger.exception("Could not broadcast reaction update for post %s", post_id)
 
 
 class PostsPagination(PageNumberPagination):
@@ -189,6 +212,11 @@ def post_like_toggle(request, pk):
     reaction_counts = {reaction: 0 for reaction in Like.Reaction.values}
     for item in post.likes.values("reaction").annotate(count=Count("id")):
         reaction_counts[item["reaction"]] = item["count"]
+    transaction.on_commit(
+        lambda: publish_post_reaction(
+            post.pk, request.user.pk, current_reaction, reaction_counts
+        )
+    )
 
     return Response(
         {
