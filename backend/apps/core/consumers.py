@@ -2,6 +2,8 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.utils import timezone
 
+from .presence import async_redis, update_presence
+
 class PingConsumer(AsyncJsonWebsocketConsumer):
     """Development-only connectivity check. Not a real chat endpoint."""
 
@@ -16,39 +18,52 @@ class PingConsumer(AsyncJsonWebsocketConsumer):
 
 
 class ProfileUpdatesConsumer(AsyncJsonWebsocketConsumer):
-    """Broadcasts profile avatar updates to connected clients."""
+    """Broadcasts profile/status updates and tracks the user's online presence.
+
+    The client sends {"type": "heartbeat"} every ~30s while the site is open.
+    """
 
     GROUP_NAME = 'profile_updates'
 
+    def _user(self):
+        user = self.scope.get('user')
+        return user if user and user.is_authenticated else None
+
     async def connect(self):
+        self.redis = None
         await self.channel_layer.group_add(self.GROUP_NAME, self.channel_name)
         await self.accept()
-        user = self.scope.get('user')
-        if user and user.is_authenticated:
-            await self._set_user_online(user.pk, True)
-            await self.channel_layer.group_send(
-                self.GROUP_NAME,
-                {'type': 'user_status', 'user_id': user.pk, 'is_online': True},
-            )
+        user = self._user()
+        if user:
+            self.redis = async_redis()
+            await update_presence(self.redis, self.channel_layer, user.pk, self.channel_name, True)
+
+    async def receive_json(self, content, **kwargs):
+        user = self._user()
+        if not user or not isinstance(content, dict) or content.get('type') != 'heartbeat':
+            return
+        # After logout the session is deleted: stop counting this tab as online.
+        if not await self._session_alive():
+            await self.close(code=4401)
+            return
+        await update_presence(self.redis, self.channel_layer, user.pk, self.channel_name, True)
 
     async def disconnect(self, close_code):
-        user = self.scope.get('user')
-        if user and user.is_authenticated:
-            await self._set_user_online(user.pk, False)
-            await self.channel_layer.group_send(
-                self.GROUP_NAME,
-                {'type': 'user_status', 'user_id': user.pk, 'is_online': False},
-            )
+        user = self._user()
+        if user and self.redis is not None:
+            try:
+                await update_presence(self.redis, self.channel_layer, user.pk, self.channel_name, False)
+            finally:
+                await self.redis.aclose()
+                self.redis = None
         await self.channel_layer.group_discard(self.GROUP_NAME, self.channel_name)
 
     @database_sync_to_async
-    def _set_user_online(self, user_id, is_online):
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
-        User.objects.filter(pk=user_id).update(
-            is_online=is_online,
-            last_seen=timezone.now(),
-        )
+    def _session_alive(self):
+        session = self.scope.get('session')
+        if session is None or not session.session_key:
+            return True
+        return session.exists(session.session_key)
 
     async def profile_updated(self, event):
         await self.send_json({

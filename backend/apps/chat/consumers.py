@@ -8,6 +8,8 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from redis.asyncio import Redis
 
+from apps.core.presence import update_presence
+
 from .models import Conversation, Message
 from .services import (
     get_conversation_for_room,
@@ -203,28 +205,11 @@ class ChatConsumer(AsyncWebsocketConsumer):
         )
 
     async def update_presence(self, user, connected):
-        key = f"chat:presence:{user.id}"
-        now = time.time()
-        if connected:
-            await self.redis.zadd(key, {self.channel_name: now})
-        else:
-            await self.redis.zrem(key, self.channel_name)
-        await self.redis.zremrangebyscore(
-            key, "-inf", now - PRESENCE_STALE_SECONDS
+        # Shared with the site-wide connection (apps.core.presence), so closing a
+        # chat does not mark the user offline while the site is still open.
+        await update_presence(
+            self.redis, getattr(self, "channel_layer", None), user.pk, self.channel_name, connected
         )
-        await self.redis.expire(key, PRESENCE_TTL_SECONDS)
-        is_online = await self.redis.zcard(key) > 0
-        await self.set_online_status(user, is_online)
-        channel_layer = getattr(self, "channel_layer", None)
-        if channel_layer is not None:
-            await channel_layer.group_send(
-                "profile_updates",
-                {
-                    "type": "user_status",
-                    "user_id": user.pk,
-                    "is_online": is_online,
-                },
-            )
 
     @database_sync_to_async
     def get_conversation(self, user, room_name):
