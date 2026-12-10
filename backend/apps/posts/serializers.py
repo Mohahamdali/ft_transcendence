@@ -12,6 +12,7 @@ ALLOWED_ATTACHMENT_TYPES = {
     "image/webp",
     "application/pdf",
 }
+ALLOWED_ATTACHMENT_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".pdf"}
 MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024
 MAX_ATTACHMENTS_PER_POST = 10
 

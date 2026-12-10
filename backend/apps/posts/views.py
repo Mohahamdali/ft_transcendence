@@ -1,3 +1,4 @@
+import os
 
 from django.db import models, transaction
 from django.db.models import Count
@@ -14,6 +15,7 @@ from apps.notifications.services import create_notification, notify_post_interac
 from apps.friends.models import Friendship
 from .models import Comment, Like, Post, PostAttachment
 from .serializers import (
+    ALLOWED_ATTACHMENT_EXTENSIONS,
     ALLOWED_ATTACHMENT_TYPES,
     MAX_ATTACHMENTS_PER_POST,
     MAX_ATTACHMENT_SIZE,
@@ -75,7 +77,11 @@ def posts_list(request):
         )
 
     for uploaded_file in attachments:
-        if uploaded_file.content_type not in ALLOWED_ATTACHMENT_TYPES:
+        extension = os.path.splitext(uploaded_file.name)[1].lower()
+        if (
+            uploaded_file.content_type not in ALLOWED_ATTACHMENT_TYPES
+            or extension not in ALLOWED_ATTACHMENT_EXTENSIONS
+        ):
             return Response(
                 {
                     "attachments": (

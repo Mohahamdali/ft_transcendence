@@ -1,8 +1,14 @@
+import tempfile
+
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
-from .models import Like, Post
+from .models import Like, Post, PostAttachment
+
+User = get_user_model()
 
 
 class PostReactionTests(APITestCase):
@@ -105,3 +111,26 @@ class ProfilePostsAndPhotosTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]["file_name"], "photo.png")
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class AttachmentTypeTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="uploader", email="uploader@example.com", password="pass12345")
+        self.client.force_authenticate(self.user)
+
+    def upload(self, name, content_type):
+        return self.client.post(
+            "/api/posts/",
+            {"content": "file", "attachments": SimpleUploadedFile(name, b"\x89PNG\r\n\x1a\n", content_type=content_type)},
+            format="multipart",
+        )
+
+    def test_html_file_declared_as_image_is_rejected(self):
+        response = self.upload("page.html", "image/png")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(PostAttachment.objects.exists())
+
+    def test_image_with_matching_extension_is_accepted(self):
+        response = self.upload("photo.PNG", "image/png")
+        self.assertEqual(response.status_code, 201)
