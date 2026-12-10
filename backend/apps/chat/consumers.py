@@ -4,8 +4,6 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from django.utils import timezone
 
-from apps.core.presence import update_presence
-
 from .models import Conversation, Message
 from .services import (
     get_conversation_for_room,
@@ -178,17 +176,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
     async def send_error(self, message):
         await self.send_event({"type": "error", "message": message})
 
-<<<<<<< HEAD
-    async def update_presence(self, user, connected):
-        # Shared with the site-wide connection (apps.core.presence), so closing a
-        # chat does not mark the user offline while the site is still open.
-        await update_presence(
-            self.redis, getattr(self, "channel_layer", None), user.pk, self.channel_name, connected
-        )
-=======
     async def send_event(self, event):
         await self.send(text_data=json.dumps(event))
->>>>>>> origin/main
 
     @database_sync_to_async
     def get_conversation(self, user, room_name):

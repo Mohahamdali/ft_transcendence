@@ -74,13 +74,8 @@ check: ## Vérifier Compose, Django et les types TypeScript ; services démarré
 test: ## Lancer les tests Django (option : ARGS=apps.users).
 	$(DJANGO) test $(ARGS)
 
-<<<<<<< HEAD
-makemigrations: docker-check ## Créer les fichiers de migration dans backend/ (option : ARGS=users).
-	$(COMPOSE) run --rm --user "$$(id -u):$$(id -g)" -v ./backend:/app backend python manage.py makemigrations $(ARGS)
-=======
 makemigrations: ## Créer les fichiers de migration dans backend/ (option : ARGS=users).
-	$(DJANGO) makemigrations $(ARGS)
->>>>>>> origin/main
+	$(COMPOSE) run --rm --user "$$(id -u):$$(id -g)" -v ./backend:/app backend python manage.py makemigrations $(ARGS)
 
 migrate: ## Appliquer les migrations à la base de données.
 	$(DJANGO) migrate $(ARGS)
