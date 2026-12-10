@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     'apps.friends.apps.FriendsConfig',
     'apps.profiles.apps.ProfilesConfig',
     'apps.notifications.apps.NotificationsConfig',
+    'apps.search.apps.SearchConfig',
 ]
 
 REST_FRAMEWORK = {
