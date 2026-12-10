@@ -2,25 +2,17 @@
 
 # Mini Facebook — ft_transcendence
 
-> **Work in progress.** Replace the placeholder 42 logins, confirm the PO and PM roles, and update the "Status" column of the Modules table before the evaluation. Nothing in this file may claim a feature or a module that is not working during the defense.
+> **Development prototype.** The implementation is broader than the original scaffold, but it is not ready to claim the subject's 14 module points. See `docs/SUBJECT_COMPLIANCE.md` for current evidence and known failures.
 
 ## Description
 
-**Mini Facebook** is an educational social network web application. Users create an account, build a profile, add friends, publish posts with images, like and comment, chat in real time, receive notifications and search the content. The application is available in three languages, including Arabic with a full right-to-left layout.
+**Mini Facebook (Connecta)** is an educational social network. The current code includes accounts, profiles, friends, posts and reactions, comments, real-time chat, notifications, search, and English/French/Arabic interface resources. Some integrations are incomplete; verified status is recorded in `docs/PROJECT_AUDIT.md`.
 
-**Goal:** deliver a complete, secure, multi-user web application as a team of five, reaching **19 points** (the 14 mandatory points plus the 5-point bonus ceiling), with every module demonstrable during the evaluation.
+**Evaluation status:** the latest conservative module audit verifies **10 of the required 14 points**. Search routing, GDPR completeness, and browser-level verification remain open; friend-request notification delivery passes backend tests.
 
-**Key features (target):**
-- Secure sign-up and login (email/password, OAuth 42, two-factor authentication)
-- Profiles with avatar, friends system with online status
-- Posts with image upload, likes, comments and a paginated feed
-- Real-time chat over WebSockets, with history, typing indicators, read receipts and blocking
-- Real-time notifications for creations, updates and deletions
-- Advanced search with filters, sorting and pagination
-- Internationalization (3 languages) and right-to-left support (Arabic)
-- GDPR tools: data export and account deletion
-- Custom design system of reusable components
-- Privacy Policy and Terms of Service pages
+**Implemented features:** email/password accounts, profiles and avatars, friends and presence, paginated posts with images/reactions/comments, persistent real-time chat with typing/read receipts/blocking, and Docker deployment over local HTTPS/WSS.
+
+**Partial or unverified:** 42 OAuth, 2FA, complete translations/RTL, notifications, advanced search, GDPR export/deletion, upload safety, browser/device behavior, and legal review. Do not claim these as complete modules without re-testing them.
 
 ## Instructions
 
@@ -49,7 +41,7 @@ Common commands:
 | `make down` / `make clean` | Stop and remove containers, keeping stored data |
 | `make stop` | Stop containers without removing them |
 | `make restart SERVICE=backend` | Restart an existing service without rebuilding its image |
-| `make re` | Stop, rebuild and start the project, keeping stored data |
+| `make re` | Rebuild and start the project, keeping stored data |
 | `make build SERVICE=backend` | Build one service's image without starting it; omit `SERVICE` to build all |
 | `make logs` | Follow logs for all services; use `SERVICE=backend` to filter |
 | `make check` | Validate Compose, run Django checks and check TypeScript types |
@@ -62,7 +54,7 @@ Common commands:
 | `make dbshell` | Open the PostgreSQL console |
 | `make fclean` | **Permanently delete all project volumes**, including database data and development certificates |
 
-Start the project before running checks, tests, database commands or shells. Django management commands use a temporary container with the local backend source mounted, so generated migrations remain on your machine and belong to your user. The backend also applies migrations automatically at startup. Run `make up` after changing code or generating migrations: the running services use code copied into their images, and `make restart` does not update it.
+Start the project before running checks, tests, database commands or shells. Django management commands run in the backend container. The backend applies migrations automatically at startup. Run `make up` after changing code or generating migrations: the running services use code copied into their images, and `make restart` does not update it.
 
 Environment variables are read from `.env` (never committed). `.env.example` lists every variable with a safe placeholder value.
 
@@ -110,67 +102,57 @@ See `docs/database-schema.md` for the diagram. Core entities and relations:
 
 | Entity | Key fields | Relations |
 |---|---|---|
-| `User` (exists) | email (unique), username, password (hashed), bio, is_online, last_seen | author of posts, comments, messages; member of friendships |
-| `Post` (exists) | author, content, created and updated dates | belongs to a User; has many Likes and Comments |
-| `Like` (exists) | user, post, date | unique per (user, post) |
-| `Comment` (exists) | user, post, content, date | belongs to a User and a Post |
-| `Conversation` (planned) | participants, created date | many-to-many with User; has many Messages |
-| `Message` (planned) | conversation, sender, content, created date, read date | belongs to a Conversation and a User |
-| `Friendship` (planned) | requester, receiver, status, date | between two Users |
-| `Block` (planned) | blocker, blocked user | between two Users |
-| `Notification` (planned) | recipient, type, target, read flag, date | belongs to a User |
-| Upload metadata (planned) | owner, file path, type, size | belongs to a User |
-| OAuth identity and 2FA secret (planned) | user, provider, external id, TOTP secret | one per User |
+| `User` | email/username, encoded password, profile/auth fields | Owns posts, reactions, comments and messages; joins friendships and conversations |
+| `Profile` | one-to-one user, avatar, cover, location, birth date | Extended profile data |
+| `Post` / `PostAttachment` | author/content/dates; file metadata | Posts own attachments, likes and comments |
+| `Like` / `Comment` | user, post, reaction/content | Unique reaction per user and post |
+| `Conversation` / `Message` | participants, direct-room name; sender/content/read date | Persistent two-person chat history |
+| `ChatBlock` / `Friendship` | two user references and timestamps/status | Directed chat blocks; directed friend requests |
+| `Notification` | recipient, optional actor, event and read state | Persistent in PostgreSQL; delivered over a user Channels group |
 
-Entities marked *planned* are not yet in the migrations; update this table as they are created.
+Presence connection IDs are temporary Redis data; `User.is_online` and `last_seen` are PostgreSQL fields. See `docs/database-schema.md` for fields, constraints, and the relationship diagram.
 
 ## Features List
 
-| Feature | Description | Team member(s) |
+| Feature | Current implementation / status | Assigned owner(s) |
 |---|---|---|
-| Registration and login | Email/password, hashed passwords, session cookie, CSRF protection | S1 |
-| OAuth 42 and 2FA | Sign-in with 42, one-time codes as second factor | S1 |
-| Profile and avatar | View and edit profile, upload an avatar (default avatar if none) | S4 (+ S1) |
-| Friends | Send, accept and reject requests, remove friends, friends list with online status | S4 (+ S3 for status) |
-| Posts and feed | Create, edit and delete posts, images, paginated feed | S2 |
-| Likes and comments | Like toggle, comments on posts | S2 |
-| Chat | Real-time messaging between users with persistent history | S3 |
-| Advanced chat | Typing indicators, read receipts, blocking, profile access from chat | S3 |
-| Notifications | Real-time notifications for creation, update and deletion actions | S5 (+ S3) |
-| Search | Users and posts, with filters, sorting and pagination | S5 (+ S2) |
-| Languages and RTL | Three languages with a language switcher, Arabic right-to-left layout | S4 |
-| GDPR tools | Data export, account deletion with confirmation, confirmation emails | S1 (+ S4) |
-| Legal pages | Privacy Policy and Terms of Service, linked from the footer | S5 |
-| Deployment | Docker Compose, Nginx, HTTPS, `.env` and `.env.example` | S5 |
-
-*Only the features that actually work at the time of the evaluation may stay in this table.*
+| Registration and login | Email/password and session cookies exist; live login was verified. Automated tests submit outdated payloads. | S1 |
+| OAuth 42 and 2FA | Code exists; external OAuth and full TOTP journey not verified in this audit. | S1 |
+| Profile and avatar | Profile editing and image upload endpoints exist; upload security needs hardening. | S4 (+ S1) |
+| Friends and presence | Friend APIs and online fields exist; presence is tracked across profile WebSocket tabs. | S4 (+ S3) |
+| Posts, reactions and comments | CRUD/feed and server-side reaction update exist; Like/Unlike broadcasts to open feeds. | S2 |
+| Chat | Persistent WebSocket messaging, history, typing/read receipts and block checks; backend tests pass. | S3 |
+| Notifications | Friend-request lifecycle and Channels delivery pass backend tests; browser UI was not manually verified. | S5 (+ S3) |
+| Search | Search implementation exists but is not included in root URL routes; endpoint tests return 404. | S5 (+ S2) |
+| Languages and RTL | Three locale files and direction handling exist; full coverage is unverified. | S4 |
+| GDPR | Export omits social content; deletion may leave uploaded files; email delivery is not configured. | S1 (+ S4) |
+| Legal pages | Translated copy now reflects implemented and incomplete data practices; legal review remains required. | S5 |
+| Deployment | One Compose file, HTTPS/WSS gateway, PostgreSQL, Django/Channels, Redis and Next.js. | S5 |
 
 ## Modules
 
-**Target: 19 points** = 14 mandatory points + 5 bonus points (the maximum). We deliberately plan more than 14 points because a module that is not functional during the evaluation counts for **0**.
+**Audit result: 10 verified points of the required 14.** The table marks modules that have evidence separately from those not counted. A module earns points only when the full feature works and can be demonstrated.
 
-| # | Module | Category | Type | Pts | Owner(s) | Status |
+| # | Module | Category | Type | Pts | Owner(s) | Audit |
 |---|---|---|---|---|---|---|
-| 1 | Framework for frontend and backend (Next.js + Django) | Web | Major | 2 | All | Planned |
-| 2 | Real-time features with WebSockets | Web | Major | 2 | S3 | Planned |
-| 3 | User interaction (chat, profile, friends) | Web | Major | 2 | S3 (chat), S4 (profile, friends) | Planned |
-| 4 | Standard user management and authentication | User Management | Major | 2 | S1 | Planned |
-| 5 | ORM for the database | Web | Minor | 1 | S2 (+ S1) | Planned |
-| 6 | Notification system | Web | Minor | 1 | S5 (+ S3) | Planned |
-| 7 | File upload and management | Web | Minor | 1 | S2 (+ S4) | Planned |
-| 8 | Advanced search (filters, sorting, pagination) | Web | Minor | 1 | S5 (+ S2) | Planned |
-| 9 | Custom design system (10+ reusable components) | Web | Minor | 1 | S2 | Planned |
-| 10 | Remote authentication with OAuth 2.0 (42) | User Management | Minor | 1 | S1 | Planned |
-| 11 | Two-factor authentication (2FA) | User Management | Minor | 1 | S1 | Planned |
-| 12 | Support for multiple languages (3) | Accessibility and i18n | Minor | 1 | S4 | Planned |
-| 13 | Right-to-left language support (Arabic) | Accessibility and i18n | Minor | 1 | S4 | Planned |
-| 14 | GDPR compliance features | Data and Analytics | Minor | 1 | S1 (+ S4) | Planned |
-| 15 | Advanced chat features | Gaming and UX | Minor | 1 | S3 | Planned |
-| | **Total** | | | **19** | | |
+| 1 | Framework for frontend and backend (Next.js + Django) | Web | Major | 2 | All | Verified |
+| 2 | Real-time features with WebSockets | Web | Major | 2 | S3 | Verified |
+| 3 | User interaction (chat, profile, friends) | Web | Major | 2 | S3 (chat), S4 (profile, friends) | Verified on backend |
+| 4 | Standard user management and authentication | User Management | Major | 2 | S1 | Implemented; old tests fail |
+| 5 | ORM for the database | Web | Minor | 1 | S2 (+ S1) | Verified |
+| 6 | Notification system | Web | Minor | 1 | S5 (+ S3) | Candidate; see audit |
+| 7 | File upload and management | Web | Minor | 1 | S2 (+ S4) | Candidate; see audit |
+| 8 | Advanced search (filters, sorting, pagination) | Web | Minor | 1 | S5 (+ S2) | Candidate; see audit |
+| 9 | Custom design system (10+ reusable components) | Web | Minor | 1 | S2 | Candidate; see audit |
+| 10 | Remote authentication with OAuth 2.0 (42) | User Management | Minor | 1 | S1 | Candidate; see audit |
+| 11 | Two-factor authentication (2FA) | User Management | Minor | 1 | S1 | Candidate; see audit |
+| 12 | Support for multiple languages (3) | Accessibility and i18n | Minor | 1 | S4 | Candidate; see audit |
+| 13 | Right-to-left language support (Arabic) | Accessibility and i18n | Minor | 1 | S4 | Candidate; see audit |
+| 14 | GDPR compliance features | Data and Analytics | Minor | 1 | S1 (+ S4) | Candidate; see audit |
+| 15 | Advanced chat features | Gaming and UX | Minor | 1 | S3 | Verified |
+| | **Potential total** | | | **19** | | Only 10 currently verified |
 
-Point check: Major 2+2+2+2 = 8, Minor 11 modules x 1 = 11, total **19**.
-
-Update the **Status** column to *Validated by the team* only after testing the module end to end. The evaluation team decides which modules qualify.
+The project contains 15 candidate modules (8 major points and 11 minor points, maximum 19). The current evidence supports 10 points; do not present the potential total as achieved. Search routing, notifications, uploads, GDPR, and browser-level checks remain incomplete or unverified.
 
 ### Justification and implementation
 
@@ -218,4 +200,4 @@ Update the **Status** column to *Validated by the team* only after testing the m
 
 ## Known limitations and security warning
 
-This is a **development setup**: the TLS certificate is self-signed and the legal pages must be updated with the actual data practices before real users are enabled. Do not deploy it publicly or store real personal data. Features and modules that are not working at the time of the evaluation are listed as such and are not claimed.
+This is a **development setup**: the TLS certificate is self-signed and the legal pages describe known data practices but require team and legal review before real users are enabled. Do not deploy it publicly or store real personal data. Features and modules that are not working at the time of the evaluation are listed as such and are not claimed.

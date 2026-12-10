@@ -1,12 +1,8 @@
 import json
-import time
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
-from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.utils import timezone
-from redis.asyncio import Redis
 
 from apps.core.presence import update_presence
 
@@ -18,8 +14,6 @@ from .services import (
 )
 
 MESSAGE_LIMIT = 2000
-PRESENCE_TTL_SECONDS = 120
-PRESENCE_STALE_SECONDS = 90
 
 
 class ChatConsumer(AsyncWebsocketConsumer):
@@ -41,9 +35,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_add(self.room_group_name, self.channel_name)
         await self.accept()
 
-        self.redis = Redis.from_url(settings.REDIS_URL, decode_responses=True)
-        await self.update_presence(user, connected=True)
-
         read_ids = await self.mark_unread_messages_read(self.conversation_id, user)
         if read_ids:
             await self.channel_layer.group_send(
@@ -56,22 +47,13 @@ class ChatConsumer(AsyncWebsocketConsumer):
             )
 
         history = await self.get_last_messages(self.conversation_id)
-        await self.send(
-            text_data=json.dumps({"type": "history", "messages": history})
-        )
+        await self.send_event({"type": "history", "messages": history})
 
     async def disconnect(self, close_code):
         if hasattr(self, "room_group_name"):
             await self.channel_layer.group_discard(
                 self.room_group_name, self.channel_name
             )
-
-        user = self.scope.get("user")
-        if user and user.is_authenticated and hasattr(self, "redis"):
-            try:
-                await self.update_presence(user, connected=False)
-            finally:
-                await self.redis.aclose()
 
     async def receive(self, text_data=None, bytes_data=None):
         user = self.scope.get("user")
@@ -93,7 +75,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
         event_type = data.get("type", "message")
         if event_type == "heartbeat":
-            await self.update_presence(user, connected=True)
             return
         if event_type == "typing":
             if not await self.can_send(user):
@@ -148,6 +129,17 @@ class ChatConsumer(AsyncWebsocketConsumer):
         user = self.scope["user"]
         if await self.is_blocked(user.id, self.other_user_id):
             return
+
+        await self.send_event(
+            {
+                "type": "message",
+                "id": event["id"],
+                "message": event["message"],
+                "username": event["username"],
+                "created_at": event["created_at"],
+            }
+        )
+
         if event["sender_id"] != user.id:
             read_at = await self.mark_message_read(
                 self.conversation_id, user, event["id"]
@@ -162,54 +154,41 @@ class ChatConsumer(AsyncWebsocketConsumer):
                     },
                 )
 
-        await self.send(
-            text_data=json.dumps(
-                {
-                    "type": "message",
-                    "id": event["id"],
-                    "message": event["message"],
-                    "username": event["username"],
-                    "created_at": event["created_at"],
-                }
-            )
-        )
-
     async def read_receipt(self, event):
-        await self.send(
-            text_data=json.dumps(
-                {
-                    "type": "read_receipt",
-                    "message_ids": event["message_ids"],
-                    "username": event["username"],
-                }
-            )
+        await self.send_event(
+            {
+                "type": "read_receipt",
+                "message_ids": event["message_ids"],
+                "username": event["username"],
+            }
         )
 
     async def typing_indicator(self, event):
         if await self.is_blocked(self.scope["user"].id, self.other_user_id):
             return
-        await self.send(
-            text_data=json.dumps(
-                {
-                    "type": "typing",
-                    "user_id": event["user_id"],
-                    "username": event["username"],
-                    "is_typing": event["is_typing"],
-                }
-            )
+        await self.send_event(
+            {
+                "type": "typing",
+                "user_id": event["user_id"],
+                "username": event["username"],
+                "is_typing": event["is_typing"],
+            }
         )
 
     async def send_error(self, message):
-        await self.send(
-            text_data=json.dumps({"type": "error", "message": message})
-        )
+        await self.send_event({"type": "error", "message": message})
 
+<<<<<<< HEAD
     async def update_presence(self, user, connected):
         # Shared with the site-wide connection (apps.core.presence), so closing a
         # chat does not mark the user offline while the site is still open.
         await update_presence(
             self.redis, getattr(self, "channel_layer", None), user.pk, self.channel_name, connected
         )
+=======
+    async def send_event(self, event):
+        await self.send(text_data=json.dumps(event))
+>>>>>>> origin/main
 
     @database_sync_to_async
     def get_conversation(self, user, room_name):
@@ -217,21 +196,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
         if conversation is None:
             return None
         other_user_id = other_user_id_from_room(room_name, user.pk)
-        if (
-            other_user_id is None
-            or not conversation.participants.filter(pk=user.pk).exists()
-            or not conversation.participants.filter(pk=other_user_id).exists()
-        ):
+        if other_user_id is None:
             return None
         return {"id": conversation.pk, "other_user_id": other_user_id}
-
-    @database_sync_to_async
-    def set_online_status(self, user, is_online):
-        User = get_user_model()
-        User.objects.filter(pk=user.pk).update(
-            is_online=is_online,
-            last_seen=timezone.now(),
-        )
 
     @database_sync_to_async
     def get_last_messages(self, conversation_id):

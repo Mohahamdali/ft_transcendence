@@ -5,7 +5,10 @@ from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
-from rest_framework.test import APITestCase
+from channels.db import database_sync_to_async
+from channels.testing import WebsocketCommunicator
+from django.test import Client, TransactionTestCase
+from rest_framework.test import APIClient, APITestCase
 
 from .models import Like, Post, PostAttachment
 
@@ -63,6 +66,74 @@ class PostReactionTests(APITestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Like.objects.filter(post=self.post).exists())
+
+
+class PostReactionRealtimeTests(TransactionTestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.alice = user_model.objects.create_user(
+            username="alice", email="alice@example.com", password="test-password"
+        )
+        self.bob = user_model.objects.create_user(
+            username="bob", email="bob@example.com", password="test-password"
+        )
+        self.post = Post.objects.create(author=self.bob, content="A post")
+
+    @database_sync_to_async
+    def session_cookie(self, user):
+        client = Client()
+        client.force_login(user)
+        return client.cookies["sessionid"].value
+
+    @database_sync_to_async
+    def toggle_reaction(self, reaction):
+        client = APIClient()
+        client.force_authenticate(user=self.alice)
+        return client.post(
+            reverse("post-like-toggle", args=[self.post.pk]),
+            {"reaction": reaction},
+            format="json",
+        )
+
+    async def test_like_and_unlike_broadcast_to_another_user(self):
+        from config.asgi import application
+
+        session_id = await self.session_cookie(self.bob)
+        socket = WebsocketCommunicator(
+            application,
+            "/ws/profile-updates/",
+            headers=[
+                (b"origin", b"https://localhost"),
+                (b"cookie", f"sessionid={session_id}".encode()),
+            ],
+        )
+        self.assertTrue((await socket.connect())[0])
+        self.assertEqual(
+            (await socket.receive_json_from())["type"], "user.status"
+        )
+
+        async def reaction_event():
+            for _ in range(5):
+                event = await socket.receive_json_from()
+                if event["type"] == "post.reaction":
+                    return event
+            self.fail("No post reaction event was broadcast")
+
+        liked = await self.toggle_reaction(Like.Reaction.LIKED)
+        self.assertEqual(liked.status_code, 200)
+        like_event = await reaction_event()
+        self.assertEqual(like_event["type"], "post.reaction")
+        self.assertEqual(like_event["post_id"], self.post.pk)
+        self.assertEqual(like_event["user_id"], self.alice.pk)
+        self.assertEqual(like_event["reaction"], Like.Reaction.LIKED)
+        self.assertEqual(like_event["reaction_counts"]["liked"], 1)
+
+        unliked = await self.toggle_reaction(None)
+        self.assertEqual(unliked.status_code, 200)
+        unlike_event = await reaction_event()
+        self.assertIsNone(unlike_event["reaction"])
+        self.assertEqual(unlike_event["reaction_counts"]["liked"], 0)
+        await socket.disconnect()
 
 
 class ProfilePostsAndPhotosTests(APITestCase):

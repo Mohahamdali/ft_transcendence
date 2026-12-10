@@ -32,7 +32,14 @@ export function NotificationCenter({ userId }: Props) {
       if (!response.ok) throw new Error(t("errors.loadNotifications"));
       const data = await response.json();
       if (!Array.isArray(data.results)) throw new Error(t("errors.invalidResponse"));
-      setItems(data.results);
+      setItems((current) => {
+        const notifications = new Map(current.map((item) => [item.id, item]));
+        data.results.forEach((item: Notification) => notifications.set(item.id, item));
+        return [...notifications.values()].sort(
+          (first, second) =>
+            new Date(second.created_at).getTime() - new Date(first.created_at).getTime(),
+        );
+      });
       setError(null);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : t("errors.loadNotifications"));
@@ -46,32 +53,16 @@ export function NotificationCenter({ userId }: Props) {
   }, [userId, t]);
 
   useEffect(() => {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const socket = new WebSocket(`${protocol}//${window.location.host}/ws/notifications/`);
-    socket.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === "notification" && data.notification) {
-          setItems((current) => [
-            data.notification,
-            ...current.filter((item) => item.id !== data.notification.id),
-          ]);
-        }
-        if (data.type === "read_all") {
-          setItems((current) => current.map((item) => ({ ...item, is_read: true })));
-        }
-        if (data.type === "read_state") {
-          setItems((current) =>
-            current.map((item) =>
-              item.id === data.id ? { ...item, is_read: data.is_read } : item,
-            ),
-          );
-        }
-      } catch {
-        // Ignore malformed server events.
-      }
+    const onNotification = (event: Event) => {
+      const notification = (event as CustomEvent<Notification>).detail;
+      if (!notification?.id) return;
+      setItems((current) => [
+        notification,
+        ...current.filter((item) => item.id !== notification.id),
+      ]);
     };
-    return () => socket.close();
+    window.addEventListener("notification-received", onNotification);
+    return () => window.removeEventListener("notification-received", onNotification);
   }, []);
 
   async function markRead(notification: Notification) {
@@ -84,6 +75,7 @@ export function NotificationCenter({ userId }: Props) {
       setItems((current) =>
         current.map((item) => (item.id === notification.id ? result.data! : item)),
       );
+      window.dispatchEvent(new Event("notifications-read"));
     }
   }
 
@@ -91,6 +83,7 @@ export function NotificationCenter({ userId }: Props) {
     const result = await apiPost("/api/notifications/read-all/");
     if (result.ok) {
       setItems((current) => current.map((item) => ({ ...item, is_read: true })));
+      window.dispatchEvent(new Event("notifications-read"));
     }
   }
 

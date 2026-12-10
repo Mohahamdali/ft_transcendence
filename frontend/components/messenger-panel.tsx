@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
 import { formatChatTime } from "@/lib/chat-time";
 import { useI18n } from "@/lib/i18n";
+import { useChatSocket, type ChatSocketEvent } from "@/lib/use-chat-socket";
 
 type Contact = {
   id: number;
@@ -50,9 +51,57 @@ export default function MessengerPanel() {
   const [search, setSearch] = useState("");
   const [messageText, setMessageText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [connected, setConnected] = useState(false);
-  const wsRef = useRef<WebSocket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  const handleChatEvent = (data: ChatSocketEvent) => {
+    if (data.type === "opened") setError(null);
+    else if (data.type === "closed") {
+      setError(
+        data.code === 4401 || data.code === 4403
+          ? t("chat.accessError")
+          : t("chat.reconnecting"),
+      );
+    } else if (data.type === "malformed") setError(t("chat.malformed"));
+    else if (data.type === "history" && Array.isArray(data.messages)) {
+      setMessages(data.messages as ChatMessage[]);
+    } else if (
+      data.type === "message" &&
+      typeof data.id === "number" &&
+      typeof data.username === "string"
+    ) {
+      const message: ChatMessage = {
+        id: data.id,
+        username: data.username,
+        message: typeof data.message === "string" ? data.message : "",
+        created_at: typeof data.created_at === "string" ? data.created_at : undefined,
+      };
+      setMessages((current) =>
+        current.some((item) => item.id === message.id) ? current : [...current, message],
+      );
+      setContacts((current) =>
+        current.map((contact) =>
+          contact.id === activeContact?.id
+            ? {
+                ...contact,
+                last_message: {
+                  content: message.message,
+                  time: message.created_at ?? t("chat.justNow"),
+                  is_me: message.username === user?.username,
+                },
+              }
+            : contact,
+        ),
+      );
+    } else if (data.type === "error") setError(t("chat.sendError"));
+  };
+
+  const { connected, send } = useChatSocket(
+    activeContact?.room_name ?? null,
+    Boolean(
+      open && user && activeContact && !activeContact.blocked_by_me && !activeContact.blocked_me,
+    ),
+    handleChatEvent,
+  );
 
   useEffect(() => {
     if (!user) {
@@ -104,120 +153,8 @@ export default function MessengerPanel() {
   }, [open]);
 
   useEffect(() => {
-    if (!open || !user || !activeContact) return;
     setMessages([]);
-    setConnected(false);
-    if (activeContact.blocked_by_me || activeContact.blocked_me) return;
-
-    let disposed = false;
-    let heartbeat: number | null = null;
-    let retryTimer: number | null = null;
-    let retryDelay = 1000;
-
-    const connect = () => {
-      if (disposed) return;
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const socket = new WebSocket(
-        `${protocol}//${window.location.host}/ws/chat/${activeContact.room_name}/`,
-      );
-      wsRef.current = socket;
-
-      socket.onopen = () => {
-        if (disposed) return;
-        retryDelay = 1000;
-        setConnected(true);
-        setError(null);
-        heartbeat = window.setInterval(() => {
-          if (socket.readyState === WebSocket.OPEN) {
-            socket.send(JSON.stringify({ type: "heartbeat" }));
-          }
-        }, 25000);
-      };
-
-      socket.onmessage = (event) => {
-        if (disposed || wsRef.current !== socket) return;
-        let data: {
-          type?: string;
-          messages?: ChatMessage[];
-          id?: number;
-          username?: string;
-          message?: string;
-          created_at?: string;
-        };
-        try {
-          data = JSON.parse(event.data);
-        } catch {
-          setError(t("chat.malformed"));
-          return;
-        }
-        if (data.type === "history" && Array.isArray(data.messages)) {
-          setMessages(data.messages);
-        } else if (data.type === "message" && data.id !== undefined && data.username) {
-          const nextMessage: ChatMessage = {
-            id: data.id,
-            username: data.username,
-            message: data.message ?? "",
-            created_at: data.created_at,
-          };
-          setMessages((current) =>
-            current.some((message) => message.id === nextMessage.id)
-              ? current
-              : [...current, nextMessage],
-          );
-          setContacts((current) =>
-            current.map((contact) =>
-              contact.id === activeContact.id
-                ? {
-                    ...contact,
-                    last_message: {
-                      content: nextMessage.message,
-                      time: data.created_at ?? t("chat.justNow"),
-                      is_me: data.username === user.username,
-                    },
-                  }
-                : contact,
-            ),
-          );
-        } else if (data.type === "error") {
-          setError(t("chat.sendError"));
-        }
-      };
-
-      socket.onclose = (event) => {
-        if (heartbeat) window.clearInterval(heartbeat);
-        if (disposed || wsRef.current !== socket) return;
-        wsRef.current = null;
-        setConnected(false);
-        if (event.code === 4401 || event.code === 4403) {
-          setError(t("chat.accessError"));
-          return;
-        }
-        setError(t("chat.reconnecting"));
-        retryTimer = window.setTimeout(connect, retryDelay);
-        retryDelay = Math.min(retryDelay * 2, 15000);
-      };
-
-      socket.onerror = () => {
-        if (!disposed) setConnected(false);
-      };
-    };
-
-    connect();
-    return () => {
-      disposed = true;
-      if (retryTimer) window.clearTimeout(retryTimer);
-      if (heartbeat) window.clearInterval(heartbeat);
-      if (wsRef.current) wsRef.current.close();
-      wsRef.current = null;
-    };
-  }, [
-    open,
-    user?.id,
-    activeContact?.room_name,
-    activeContact?.blocked_by_me,
-    activeContact?.blocked_me,
-    t,
-  ]);
+  }, [activeContact?.room_name, activeContact?.blocked_by_me, activeContact?.blocked_me]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -234,11 +171,10 @@ export default function MessengerPanel() {
     event.preventDefault();
     const text = messageText.trim();
     if (!text) return;
-    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+    if (!send({ message: text })) {
       setError(t("chat.reconnecting"));
       return;
     }
-    wsRef.current.send(JSON.stringify({ message: text }));
     setMessageText("");
   }
 

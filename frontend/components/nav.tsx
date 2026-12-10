@@ -72,6 +72,7 @@ export default function Nav() {
   const pathname = usePathname();
   const [avatar, setAvatar] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   // Reload the avatar after navigation or profile updates so changes show up immediately.
   useEffect(() => {
@@ -109,12 +110,20 @@ export default function Nav() {
     if (!user) return;
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
     let closed = false;
 
     const connect = () => {
       if (closed) return;
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
       ws = new WebSocket(`${protocol}//${window.location.host}/ws/profile-updates/`);
+      ws.onopen = () => {
+        heartbeatTimer = setInterval(() => {
+          if (ws?.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "heartbeat" }));
+          }
+        }, 25000);
+      };
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
@@ -142,12 +151,17 @@ export default function Nav() {
                 },
               }),
             );
+          } else if (data.type === "post.reaction") {
+            window.dispatchEvent(
+              new CustomEvent("post-reaction-changed", { detail: data }),
+            );
           }
         } catch {
           // ignore malformed messages
         }
       };
       ws.onclose = () => {
+        if (heartbeatTimer) clearInterval(heartbeatTimer);
         if (!closed) {
           reconnectTimer = setTimeout(connect, 3000);
         }
@@ -158,7 +172,67 @@ export default function Nav() {
     return () => {
       closed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
       ws?.close();
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user) {
+      setUnreadNotifications(0);
+      return;
+    }
+
+    let closed = false;
+    let socket: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const loadUnreadCount = () => {
+      fetch("/api/notifications/unread-count/", {
+        credentials: "same-origin",
+        cache: "no-store",
+      })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => {
+          if (!closed && typeof data?.count === "number") {
+            setUnreadNotifications(data.count);
+          }
+        })
+        .catch(() => {});
+    };
+
+    const connect = () => {
+      if (closed) return;
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      socket = new WebSocket(`${protocol}//${window.location.host}/ws/notifications/`);
+      socket.onmessage = ({ data }) => {
+        try {
+          const event = JSON.parse(data);
+          if (event.type === "notification" && event.notification) {
+            window.dispatchEvent(
+              new CustomEvent("notification-received", { detail: event.notification }),
+            );
+            loadUnreadCount();
+          } else if (event.type === "read_all" || event.type === "read_state") {
+            loadUnreadCount();
+          }
+        } catch {
+          // Ignore malformed server events.
+        }
+      };
+      socket.onclose = () => {
+        if (!closed) reconnectTimer = setTimeout(connect, 3000);
+      };
+    };
+
+    loadUnreadCount();
+    connect();
+    window.addEventListener("notifications-read", loadUnreadCount);
+    return () => {
+      closed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      window.removeEventListener("notifications-read", loadUnreadCount);
+      socket?.close();
     };
   }, [user?.id]);
 
@@ -203,9 +277,19 @@ export default function Nav() {
                   pathname.startsWith("/notification") ? "bg-brand-50 text-brand-700" : "text-slate-600"
                 }`}
               >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <span className="relative">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  {unreadNotifications > 0 && (
+                    <span
+                      aria-label={`${unreadNotifications} unread notifications`}
+                      className="absolute -right-2 -top-2 min-w-4 rounded-full bg-rose-600 px-1 text-center text-[10px] leading-4 text-white"
+                    >
+                      {unreadNotifications > 99 ? "99+" : unreadNotifications}
+                    </span>
+                  )}
+                </span>
                 <span className="hidden lg:inline">{t("navigation.notifications")}</span>
               </Link>
               <LanguageSelector />

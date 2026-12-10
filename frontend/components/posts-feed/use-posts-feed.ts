@@ -95,6 +95,36 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 	);
 
 	useEffect(() => {
+		const updateReaction = (event: Event) => {
+			const update = (event as CustomEvent<{
+				post_id: number;
+				user_id: number;
+				reaction: Reaction | null;
+				reaction_counts: Post["reaction_counts"];
+			}>).detail;
+			if (!update) return;
+
+			setPosts((current) =>
+				current.map((post) =>
+					post.id === update.post_id
+						? {
+								...post,
+								reaction_counts: update.reaction_counts,
+								...(update.user_id === user.id
+									? { my_reaction: update.reaction }
+									: {}),
+							}
+						: post,
+				),
+			);
+		};
+
+		window.addEventListener("post-reaction-changed", updateReaction);
+		return () =>
+			window.removeEventListener("post-reaction-changed", updateReaction);
+	}, [user.id]);
+
+	useEffect(() => {
 		const controller = new AbortController();
 
 		async function loadPosts() {

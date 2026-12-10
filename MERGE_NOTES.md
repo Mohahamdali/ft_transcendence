@@ -21,16 +21,13 @@ This archive is based on `ft_transcendence-main` and integrates the Friends and 
 From the project root, configure `.env` using `.env.example`, then run:
 
 ```bash
-docker compose up -d --build
-docker compose exec backend python manage.py migrate
+make
 ```
 
 If the services were already running, rebuild after extracting this merged project:
 
 ```bash
-docker compose down
-docker compose up -d --build
-docker compose exec backend python manage.py migrate
+make re
 ```
 
 Then open `https://localhost` (accept the local development certificate if prompted).
