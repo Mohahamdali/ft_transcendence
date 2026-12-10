@@ -18,3 +18,10 @@ def current_user(request):
         },
         status=200
     )
+
+
+@require_GET
+def current_session(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"is_authenticated": False}, status=200)
+    return current_user(request)

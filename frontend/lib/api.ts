@@ -115,7 +115,7 @@ export async function apiPostMultipart<T = Record<string, unknown>>(
 
 export async function fetchCurrentUser(): Promise<CurrentUser | null> {
   try {
-    const response = await fetch("/api/users/me/", {
+    const response = await fetch("/api/users/session/", {
       credentials: "same-origin",
       cache: "no-store",
     });

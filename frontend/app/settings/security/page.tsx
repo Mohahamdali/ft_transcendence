@@ -30,10 +30,11 @@ export default function SecuritySettingsPage() {
   const [feedback, setFeedback] = useState<Feedback>(null);
 
   useEffect(() => {
-    fetch("/api/users/me/", { credentials: "same-origin", cache: "no-store" })
+    fetch("/api/users/session/", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) return;
         const data = await response.json();
+        if (data?.is_authenticated !== true) return;
         setSignedIn(true);
         setUsername(typeof data?.username === "string" ? data.username : "");
         setEnabled(data?.two_factor_enabled === true);
