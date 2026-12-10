@@ -12,7 +12,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .emails import send_password_reset_email
-from ..throttles import PasswordResetThrottle
+from ..throttles import PasswordResetEmailThrottle, PasswordResetThrottle
 
 User = get_user_model()
 
@@ -21,7 +21,7 @@ SAME_ANSWER = "If this email exists, we sent a reset link."
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@throttle_classes([PasswordResetThrottle])
+@throttle_classes([PasswordResetThrottle, PasswordResetEmailThrottle])
 def password_reset_request(request):
     data = request.data if isinstance(request.data, dict) else {}
     email = str(data.get("email", "")).strip()

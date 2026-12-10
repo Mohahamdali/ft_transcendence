@@ -47,9 +47,12 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/minute",
         "two_factor": "5/minute",
-        "password_reset": "5/hour",
-        "email_verification": "5/hour",
+        "password_reset": "20/hour",
+        "password_reset_email": "3/15m",
+        "email_verification": "20/hour",
+        "email_verification_email": "3/15m",
     },
+    "NUM_PROXIES": 1,
 }
 
 FT_CLIENT_ID = os.environ.get("FT_CLIENT_ID", "")

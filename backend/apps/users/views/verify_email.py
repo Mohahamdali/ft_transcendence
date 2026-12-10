@@ -10,7 +10,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from ..throttles import EmailVerificationThrottle
+from ..throttles import EmailVerificationEmailThrottle, EmailVerificationThrottle
 from ..tokens import email_verification_token
 from .emails import send_verification_email
 
@@ -46,7 +46,7 @@ def verify_email(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@throttle_classes([EmailVerificationThrottle])
+@throttle_classes([EmailVerificationThrottle, EmailVerificationEmailThrottle])
 def resend_verification_email(request):
     data = request.data if isinstance(request.data, dict) else {}
     email = str(data.get("email", "")).strip()
