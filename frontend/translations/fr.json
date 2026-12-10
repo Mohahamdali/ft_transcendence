@@ -415,6 +415,7 @@
   "posts.placeholder": "À quoi pensez-vous ?",
   "posts.addPhotos": "Ajouter des photos ou un PDF",
   "posts.attachmentHint": "Images et PDF · 5 Mo maximum chacun",
+  "posts.invalidAttachment": "Chaque fichier doit être une image JPEG, PNG, GIF ou WebP ou un PDF de 5 Mo maximum (10 fichiers au plus).",
   "posts.selectedAttachments": "Pièces jointes sélectionnées",
   "posts.uploadComplete": "Envoi terminé",
   "posts.finishingUpload": "Finalisation de votre publication...",

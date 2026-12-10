@@ -415,6 +415,7 @@
   "posts.placeholder": "بماذا تفكر؟",
   "posts.addPhotos": "إضافة صور أو ملف PDF",
   "posts.attachmentHint": "صور وPDF · حتى 5 ميغابايت لكل ملف",
+  "posts.invalidAttachment": "يجب أن يكون كل ملف صورة JPEG أو PNG أو GIF أو WebP أو ملف PDF لا يتجاوز 5 ميغابايت (10 ملفات كحد أقصى).",
   "posts.selectedAttachments": "المرفقات المحددة",
   "posts.uploadComplete": "اكتمل الرفع",
   "posts.finishingUpload": "جارٍ إنهاء منشورك...",

@@ -415,6 +415,7 @@
   "posts.placeholder": "What's on your mind?",
   "posts.addPhotos": "Add photos or PDF",
   "posts.attachmentHint": "Images and PDF · Up to 5 MB each",
+  "posts.invalidAttachment": "Each file must be a JPEG, PNG, GIF or WebP image or a PDF, of 5 MB or less (up to 10 files).",
   "posts.selectedAttachments": "Selected attachments",
   "posts.uploadComplete": "Upload complete",
   "posts.finishingUpload": "Finishing your post...",

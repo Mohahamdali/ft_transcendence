@@ -18,6 +18,11 @@ import type {
 	ReactionResponse,
 } from "./types";
 
+const MAX_ATTACHMENTS = 10;
+const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024;
+const ALLOWED_ATTACHMENT = /\.(jpe?g|png|gif|webp|pdf)$/i;
+const ALLOWED_ATTACHMENT_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"];
+
 function isPaginatedPosts(value: unknown): value is PaginatedPosts {
 	return (
 		typeof value === "object" &&
@@ -175,6 +180,18 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		event.preventDefault();
 		const text = content.trim();
 		if ((!text && selectedFiles.length === 0) || publishing) return;
+		if (
+			selectedFiles.length > MAX_ATTACHMENTS ||
+			selectedFiles.some(
+				(file) =>
+					file.size > MAX_ATTACHMENT_SIZE ||
+					!ALLOWED_ATTACHMENT.test(file.name) ||
+					!ALLOWED_ATTACHMENT_TYPES.includes(file.type),
+			)
+		) {
+			setError(t("posts.invalidAttachment"));
+			return;
+		}
 
 		if (uploadProgressTimer.current) {
 			clearTimeout(uploadProgressTimer.current);
