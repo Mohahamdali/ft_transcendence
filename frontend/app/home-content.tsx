@@ -110,7 +110,7 @@ if (user) {
 
           <h1 className="mt-4 text-2xl font-bold">{user.username}</h1>
 
-          <p className="text-sm text-slate-500">@{user.username}</p>
+          <p dir="ltr" className="text-sm text-slate-500">@{user.username}</p>
 
           <p className="mt-5 max-w-sm text-slate-600">
             {t("home.welcomeBack")}

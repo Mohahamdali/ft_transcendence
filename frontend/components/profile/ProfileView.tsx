@@ -364,7 +364,7 @@ export function ProfileView({
             {profile.username}
           </h1>
 
-          <p className="text-sm text-slate-500">@{profile.username}</p>
+          <p dir="ltr" className="text-sm text-slate-500">@{profile.username}</p>
 
           <div className="mt-5 flex flex-nowrap items-center justify-center gap-2 sm:gap-3">
             {isMe ? (
