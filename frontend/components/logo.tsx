@@ -24,7 +24,7 @@ export function LogoMark({ className = "h-10 w-10" }: { className?: string }) {
 export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
   const large = size === "lg";
   return (
-    <Link href="/" className="inline-flex items-center gap-2.5" aria-label="Connecta home">
+    <Link href="/" prefetch={false} className="inline-flex items-center gap-2.5" aria-label="Connecta home">
       <LogoMark className={large ? "h-14 w-14" : "h-9 w-9"} />
       <span
         className={`font-bold tracking-tight text-brand-900 ${large ? "text-4xl" : "text-xl"}`}

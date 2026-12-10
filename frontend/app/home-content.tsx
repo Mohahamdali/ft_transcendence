@@ -93,7 +93,6 @@ if (user) {
               fill
               sizes="(min-width: 640px) 576px, 100vw"
               className="object-cover"
-              priority
             />
           )}
         </div>

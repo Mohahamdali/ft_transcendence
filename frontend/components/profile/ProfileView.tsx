@@ -339,7 +339,6 @@ export function ProfileView({
               fill
               sizes="(min-width: 1024px) 1056px, 100vw"
               className="object-cover"
-              priority
             />
           )}
         </div>
