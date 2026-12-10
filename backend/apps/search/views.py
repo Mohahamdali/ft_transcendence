@@ -42,7 +42,7 @@ class SearchView(APIView):
             | Q(first_name__icontains=query)
             | Q(last_name__icontains=query)
         )
-        if "online" in values:
+        if "online" in request.query_params:
             users = users.filter(is_online=values["online"])
         if sort == "username":
             users = users.order_by("username", "pk")

@@ -84,3 +84,16 @@ class SearchApiTests(APITestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 400)
+
+    def test_search_users_without_online_filter_includes_online_users(self):
+        self.client.force_authenticate(self.alice)
+        response = self.client.get("/api/search/?q=bo&type=users")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([user["username"] for user in response.data["users"]["results"]], ["bob"])
+
+    def test_online_false_returns_only_offline_users(self):
+        self.client.force_authenticate(self.alice)
+        online = self.client.get("/api/search/?q=bo&type=users&online=false")
+        offline = self.client.get("/api/search/?q=ch&type=users&online=false")
+        self.assertEqual(online.data["users"]["results"], [])
+        self.assertEqual([user["username"] for user in offline.data["users"]["results"]], ["charlie"])
