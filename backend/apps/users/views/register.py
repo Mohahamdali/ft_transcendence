@@ -1,3 +1,5 @@
+from smtplib import SMTPException
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
@@ -10,6 +12,7 @@ from ..validators import (
     validate_user_password,
     validate_user_email,
 )
+from .emails import send_verification_email
 
 User = get_user_model()
 
@@ -28,9 +31,14 @@ def register(request):
     email = data.get("email")
     try:
         validate_username(username)
-        validate_user_password(password)
         email = validate_user_email(email)
-    except (ValueError, ValidationError) as e:
+        validate_user_password(password, username=username, email=email)
+    except ValidationError as e:
+        return Response(
+            {"error": " ".join(e.messages)},
+            status=400
+        )
+    except ValueError as e:
         return Response(
             {"error": str(e)},
             status=400
@@ -48,6 +56,11 @@ def register(request):
         )
     except IntegrityError:
         return Response({"error": "Username or email already exists"}, status=409)
+
+    try:
+        send_verification_email(user)
+    except (SMTPException, OSError):
+        pass
 
     return Response(
     {

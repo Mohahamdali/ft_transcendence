@@ -1,13 +1,15 @@
 from django.contrib.auth import authenticate, get_user_model, login
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from .two_factor import start_two_factor
+from ..throttles import LoginThrottle
 User = get_user_model()
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([LoginThrottle])
 def login_view(request):
     data = request.data
     if not isinstance(data, dict):
@@ -23,12 +25,20 @@ def login_view(request):
         return Response({"error": "Invalid input"}, status=400)
 
     email = email.strip().lower()
-    found = User.objects.filter(email=email).first()
+    found = User.objects.filter(email__iexact=email).first()
     login_name = found.username if found else email
 
     user = authenticate(request, username=login_name, password=password)
     if user is None:
         return Response({"error": "Invalid credentials"}, status=401)
+    if not user.email_verified:
+        return Response(
+            {
+                "error": "Please confirm your email before logging in. Check your inbox for the link.",
+                "email_not_verified": True,
+            },
+            status=403,
+        )
     if user.two_factor_enabled:
         start_two_factor(request, user)
         return Response({"two_factor_required": True}, status=200)
