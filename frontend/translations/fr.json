@@ -99,6 +99,7 @@
   "auth.username": "Nom d’utilisateur",
   "auth.confirmPassword": "Confirmer le mot de passe",
   "auth.passwordHint": "8 caractères minimum. Évitez les mots de passe courants ou uniquement numériques.",
+  "auth.usernameHint": "Lettres, chiffres et . _ + - uniquement (sans espace ni @).",
   "auth.creatingAccount": "Création du compte...",
   "auth.signup42": "S’inscrire avec 42",
   "auth.oauthFailed": "Échec de la connexion avec 42. Réessayez.",

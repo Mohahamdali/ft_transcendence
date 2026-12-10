@@ -99,6 +99,7 @@
   "auth.username": "Username",
   "auth.confirmPassword": "Confirm password",
   "auth.passwordHint": "At least 8 characters. Avoid common or all-numeric passwords.",
+  "auth.usernameHint": "Letters, numbers and . _ + - only (no spaces or @).",
   "auth.creatingAccount": "Creating account...",
   "auth.signup42": "Sign up with 42",
   "auth.oauthFailed": "42 sign-in failed. Please try again.",

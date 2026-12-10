@@ -111,6 +111,9 @@ export default function RegisterForm() {
           type="text"
           autoComplete="username"
           maxLength={150}
+          pattern="[\p{L}\p{N}_.+\-]+"
+          title={t("auth.usernameHint")}
+          hint={t("auth.usernameHint")}
           required
           disabled={isSubmitting}
         />
