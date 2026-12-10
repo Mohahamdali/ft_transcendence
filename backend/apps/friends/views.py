@@ -13,6 +13,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated # pour verife que l utilisateur est connecter 9bal m use API
 from rest_framework.response import Response #kan raj3o bih l resultat dyal had API bach ytsift l frontend
 
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification
+
 from .models import Friendship
 from .serializers import FriendshipSerializer
 
@@ -26,6 +29,16 @@ def _broadcast_friends_changed(*user_ids):
     async_to_sync(channel_layer.group_send)(
         "profile_updates",
         {"type": "friends.changed", "user_ids": list(user_ids)},
+    )
+
+
+def _notify_friend(recipient, actor, event_type, message):
+    return create_notification(
+        recipient=recipient,
+        actor=actor,
+        event_type=event_type,
+        message=message,
+        target_url="/friends",
     )
 
 
@@ -146,6 +159,12 @@ def send_friend_request(request):
             if reverse_pending:
                 reverse_pending.status = Friendship.Status.ACCEPTED
                 reverse_pending.save(update_fields=["status", "updated_at"])
+                _notify_friend(
+                    receiver,
+                    request.user,
+                    Notification.EventType.FRIEND_REQUEST_ACCEPTED,
+                    f"{request.user.username} accepted your friend request.",
+                )
                 transaction.on_commit(
                     lambda: _broadcast_friends_changed(request.user.pk, receiver.pk)
                 )
@@ -160,6 +179,12 @@ def send_friend_request(request):
                 if existing.status == Friendship.Status.REJECTED:
                     existing.status = Friendship.Status.PENDING
                     existing.save(update_fields=["status", "updated_at"])
+                    _notify_friend(
+                        receiver,
+                        request.user,
+                        Notification.EventType.FRIEND_REQUEST,
+                        f"{request.user.username} sent you a friend request.",
+                    )
                     transaction.on_commit(
                         lambda: _broadcast_friends_changed(request.user.pk, receiver.pk)
                     )
@@ -168,6 +193,12 @@ def send_friend_request(request):
             # hna ila ma kanch chi wahed msift liya demmande o ana bghit nsifto lih daba
             #  ghadi ncreate lih had demmande
             friendship = Friendship.objects.create(sender=request.user, receiver=receiver)
+            _notify_friend(
+                receiver,
+                request.user,
+                Notification.EventType.FRIEND_REQUEST,
+                f"{request.user.username} sent you a friend request.",
+            )
     except IntegrityError: #Exception  jaya Django Database layer
         return Response({"error": "Friend request already exists"}, status=409)
 
@@ -185,6 +216,19 @@ def _change_request(request, request_id, new_status):
         return Response({"error": "Friend request not found"}, status=404)
     friendship.status = new_status
     friendship.save(update_fields=["status", "updated_at"])
+    accepted = new_status == Friendship.Status.ACCEPTED
+    event_type = (
+        Notification.EventType.FRIEND_REQUEST_ACCEPTED
+        if accepted
+        else Notification.EventType.FRIEND_REQUEST_REJECTED
+    )
+    action = "accepted" if accepted else "declined"
+    _notify_friend(
+        friendship.sender,
+        request.user,
+        event_type,
+        f"{request.user.username} {action} your friend request.",
+    )
     transaction.on_commit(
         lambda: _broadcast_friends_changed(friendship.sender_id, friendship.receiver_id)
     )
@@ -209,13 +253,21 @@ def remove_friend(request):
         return Response({"error": "Invalid friend_id"}, status=400)
     if friend_id == request.user.pk:
         return Response({"error": "You cannot remove yourself"}, status=400)
-    deleted, _ = Friendship.objects.filter(
-        Q(sender=request.user, receiver_id=friend_id) |
-        Q(sender_id=friend_id, receiver=request.user),
+    friendship = Friendship.objects.filter(
+        Q(sender=request.user, receiver_id=friend_id)
+        | Q(sender_id=friend_id, receiver=request.user),
         status=Friendship.Status.ACCEPTED,
-    ).delete()
-    if not deleted:
+    ).select_related("sender", "receiver").first()
+    if friendship is None:
         return Response({"error": "Friendship not found"}, status=404)
+    friend = friendship.receiver if friendship.sender_id == request.user.pk else friendship.sender
+    friendship.delete()
+    _notify_friend(
+        friend,
+        request.user,
+        Notification.EventType.FRIEND_REMOVED,
+        f"{request.user.username} removed you as a friend.",
+    )
     transaction.on_commit(
         lambda: _broadcast_friends_changed(request.user.pk, friend_id)
     )
@@ -232,6 +284,12 @@ def cancel_friend_request(request, request_id):
     sender_id = friendship.sender_id
     receiver_id = friendship.receiver_id
     friendship.delete()
+    _notify_friend(
+        friendship.receiver,
+        request.user,
+        Notification.EventType.FRIEND_REQUEST_CANCELLED,
+        f"{request.user.username} cancelled a friend request.",
+    )
     transaction.on_commit(
         lambda: _broadcast_friends_changed(sender_id, receiver_id)
     )
