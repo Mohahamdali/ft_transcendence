@@ -1,6 +1,7 @@
 import tempfile
 
 from django.contrib.auth import get_user_model
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
@@ -134,3 +135,10 @@ class AttachmentTypeTests(APITestCase):
     def test_image_with_matching_extension_is_accepted(self):
         response = self.upload("photo.PNG", "image/png")
         self.assertEqual(response.status_code, 201)
+
+    def test_deleting_a_post_removes_its_files(self):
+        response = self.upload("photo.png", "image/png")
+        name = PostAttachment.objects.get().file.name
+        self.assertTrue(default_storage.exists(name))
+        self.assertEqual(self.client.delete(f"/api/posts/{response.data['id']}/").status_code, 204)
+        self.assertFalse(default_storage.exists(name))

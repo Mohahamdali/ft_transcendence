@@ -47,5 +47,11 @@ def post_detail(request, pk):
         event_type=Notification.EventType.POST_DELETED,
         message=f"{request.user.username} deleted a post.",
     )
+    files = [(attachment.file.storage, attachment.file.name) for attachment in post.attachments.all() if attachment.file]
     post.delete()
+    for storage, name in files:
+        try:
+            storage.delete(name)
+        except OSError:
+            pass
     return Response(status=status.HTTP_204_NO_CONTENT)
