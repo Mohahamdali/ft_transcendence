@@ -1,13 +1,17 @@
 import json
+import tempfile
 from datetime import date
 from unittest import mock
 
 import pyotp
 from django.core import mail
+from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 
 from apps.chat.models import Conversation, Message
 from apps.friends.models import Friendship
-from apps.posts.models import Comment, Like, Post
+from apps.posts.models import Comment, Like, Post, PostAttachment
 from apps.profiles.models import Profile
 
 from .helpers import DELETE_URL, EXPORT_URL, PASSWORD, User, UsersTestCase, make_user
@@ -116,3 +120,42 @@ class DeleteTests(UsersTestCase):
         response = self.post(DELETE_URL, {"confirm": "alice"})
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(pk=self.user.pk).exists())
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class DeleteFilesTests(UsersTestCase):
+    def attach(self, author, name):
+        post = Post.objects.create(author=author, content="with file")
+        return PostAttachment.objects.create(
+            post=post,
+            file=SimpleUploadedFile(name, b"data", content_type="text/plain"),
+            file_name=name,
+            file_type="text/plain",
+            file_size=4,
+        ).file.name
+
+    def test_delete_removes_the_users_uploaded_files_only(self):
+        user = make_user()
+        other = make_user(username="bob", email="bob@example.com")
+        profile, _ = Profile.objects.get_or_create(user=user)
+        profile.avatar = SimpleUploadedFile("a.png", b"avatar", content_type="image/png")
+        profile.cover = SimpleUploadedFile("c.png", b"cover", content_type="image/png")
+        profile.save()
+        mine = [profile.avatar.name, profile.cover.name, self.attach(user, "mine.txt")]
+        theirs = self.attach(other, "theirs.txt")
+        for name in mine + [theirs]:
+            self.assertTrue(default_storage.exists(name))
+
+        self.client.force_login(user)
+        self.assertEqual(self.post(DELETE_URL, {"password": PASSWORD}).status_code, 200)
+
+        for name in mine:
+            self.assertFalse(default_storage.exists(name))
+        self.assertTrue(default_storage.exists(theirs))
+
+    def test_wrong_password_keeps_files(self):
+        user = make_user()
+        name = self.attach(user, "keep.txt")
+        self.client.force_login(user)
+        self.assertEqual(self.post(DELETE_URL, {"password": "Not-The-Password-9"}).status_code, 400)
+        self.assertTrue(default_storage.exists(name))

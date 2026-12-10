@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from apps.chat.models import ChatBlock, Conversation, Message
 from apps.friends.models import Friendship
 from apps.notifications.models import Notification
-from apps.posts.models import Comment, Like, Post
+from apps.posts.models import Comment, Like, Post, PostAttachment
 from apps.profiles.models import Profile
 
 from .emails import send_account_deleted_email, send_data_export_email
@@ -185,6 +185,14 @@ def export_my_data(request):
     return response
 
 
+def _uploaded_files(user):
+    files = [attachment.file for attachment in PostAttachment.objects.filter(post__author=user)]
+    profile = Profile.objects.filter(user=user).first()
+    if profile is not None:
+        files += [profile.avatar, profile.cover]
+    return [(f.storage, f.name) for f in files if f]
+
+
 @api_view(["POST"])
 def delete_my_account(request):
     user = request.user
@@ -202,8 +210,15 @@ def delete_my_account(request):
             return Response({"error": "Type your username to confirm"}, status=400)
 
     email, username = user.email, user.username
+    files = _uploaded_files(user)
     user.delete()
     logout(request)
+
+    for storage, name in files:
+        try:
+            storage.delete(name)
+        except OSError:
+            pass
 
     try:
         send_account_deleted_email(email, username)
