@@ -13,8 +13,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated # pour verife que l utilisateur est connecter 9bal m use API
 from rest_framework.response import Response #kan raj3o bih l resultat dyal had API bach ytsift l frontend
 
-from apps.notifications.models import Notification
-from apps.notifications.services import create_notification
+from apps.utils.create_notification import create_notification
 
 from .models import Friendship
 from .serializers import FriendshipSerializer
@@ -34,8 +33,8 @@ def _broadcast_friends_changed(*user_ids):
 
 def _notify_friend(recipient, actor, event_type, message):
     return create_notification(
-        recipient=recipient,
-        actor=actor,
+        recipient_id=recipient.pk,
+        actor_id=actor.pk,
         event_type=event_type,
         message=message,
         target_url="/friends",
@@ -162,7 +161,7 @@ def send_friend_request(request):
                 _notify_friend(
                     receiver,
                     request.user,
-                    Notification.EventType.FRIEND_REQUEST_ACCEPTED,
+                    "friend_request_accepted",
                     f"{request.user.username} accepted your friend request.",
                 )
                 transaction.on_commit(
@@ -182,7 +181,7 @@ def send_friend_request(request):
                     _notify_friend(
                         receiver,
                         request.user,
-                        Notification.EventType.FRIEND_REQUEST,
+                        "friend_request",
                         f"{request.user.username} sent you a friend request.",
                     )
                     transaction.on_commit(
@@ -196,7 +195,7 @@ def send_friend_request(request):
             _notify_friend(
                 receiver,
                 request.user,
-                Notification.EventType.FRIEND_REQUEST,
+                "friend_request",
                 f"{request.user.username} sent you a friend request.",
             )
     except IntegrityError: #Exception  jaya Django Database layer
@@ -218,9 +217,9 @@ def _change_request(request, request_id, new_status):
     friendship.save(update_fields=["status", "updated_at"])
     accepted = new_status == Friendship.Status.ACCEPTED
     event_type = (
-        Notification.EventType.FRIEND_REQUEST_ACCEPTED
+        "friend_request_accepted"
         if accepted
-        else Notification.EventType.FRIEND_REQUEST_REJECTED
+        else "friend_request_rejected"
     )
     action = "accepted" if accepted else "declined"
     _notify_friend(
@@ -265,7 +264,7 @@ def remove_friend(request):
     _notify_friend(
         friend,
         request.user,
-        Notification.EventType.FRIEND_REMOVED,
+        "friend_removed",
         f"{request.user.username} removed you as a friend.",
     )
     transaction.on_commit(
@@ -287,7 +286,7 @@ def cancel_friend_request(request, request_id):
     _notify_friend(
         friendship.receiver,
         request.user,
-        Notification.EventType.FRIEND_REQUEST_CANCELLED,
+        "friend_request_cancelled",
         f"{request.user.username} cancelled a friend request.",
     )
     transaction.on_commit(

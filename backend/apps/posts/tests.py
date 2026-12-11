@@ -4,8 +4,50 @@ from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.test import Client, TransactionTestCase
 from rest_framework.test import APIClient, APITestCase
+from unittest.mock import patch
 
+from apps.friends.models import Friendship
 from .models import Like, Post
+
+
+class PostNotificationTests(APITestCase):
+    def test_post_creation_notifies_accepted_friends_via_service(self):
+        user_model = get_user_model()
+        alice = user_model.objects.create_user(
+            username="alice",
+            email="alice@example.test",
+            password="test-password",
+        )
+        bob = user_model.objects.create_user(
+            username="bob",
+            email="bob@example.test",
+            password="test-password",
+        )
+        Friendship.objects.create(
+            sender=alice,
+            receiver=bob,
+            status=Friendship.Status.ACCEPTED,
+        )
+        self.client.force_authenticate(user=alice)
+
+        with patch("apps.utils.create_notification.requests.post") as post_notification:
+            response = self.client.post(
+                "/api/posts/",
+                {"content": "A new post"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            post_notification.call_args.kwargs["json"],
+            {
+                "recipient_id": bob.pk,
+                "actor_id": alice.pk,
+                "event_type": "post_created",
+                "message": "alice created a post.",
+                "target_url": "/posts",
+            },
+        )
 
 
 class PostReactionTests(APITestCase):
@@ -63,6 +105,9 @@ class PostReactionTests(APITestCase):
 
 class PostReactionRealtimeTests(TransactionTestCase):
     def setUp(self):
+        notification_request = patch("apps.utils.create_notification.requests.post")
+        self.notification_request = notification_request.start()
+        self.addCleanup(notification_request.stop)
         user_model = get_user_model()
         self.alice = user_model.objects.create_user(
             username="alice", email="alice@example.com", password="test-password"

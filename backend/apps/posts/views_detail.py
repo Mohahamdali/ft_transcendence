@@ -6,8 +6,7 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from apps.users.permissions import check_owner
-from apps.notifications.models import Notification
-from apps.notifications.services import notify_post_interactors
+from apps.utils.create_notification import notify_post_interactors
 from .models import Post
 from .serializers import PostSerializer
 
@@ -36,7 +35,7 @@ def post_detail(request, pk):
         notify_post_interactors(
             post=post,
             actor=request.user,
-            event_type=Notification.EventType.POST_UPDATED,
+            event_type="post_updated",
             message=f"{request.user.username} updated a post.",
         )
         return Response(serializer.data)
@@ -44,7 +43,7 @@ def post_detail(request, pk):
     notify_post_interactors(
         post=post,
         actor=request.user,
-        event_type=Notification.EventType.POST_DELETED,
+        event_type="post_deleted",
         message=f"{request.user.username} deleted a post.",
     )
     post.delete()
