@@ -24,6 +24,7 @@ erDiagram
     User ||--o{ ChatBlock : "is blocked (blocked)"
     User ||--o{ Notification : "receives (recipient)"
     User |o--o{ Notification : "causes (actor)"
+    User ||--o{ ApiKey : "owns"
 ```
 
 ## Tables
@@ -153,6 +154,18 @@ Constraints: one block per pair (`unique_chat_block`), no blocking yourself (`ch
 | `created_at` | datetime | |
 
 Index on (`recipient`, `is_read`, `-created_at`).
+
+### `public_api_apikey` — `ApiKey` (app `public_api`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `owner` | → `User` | `on_delete=CASCADE`, related name `api_keys` |
+| `name` | varchar(50) | chosen by the user |
+| `prefix` | varchar(16) | unique; public part of the key, used to find it |
+| `key_hash` | varchar(64) | HMAC-SHA256 of the secret part; the key itself is never stored |
+| `created_at` | datetime | |
+| `last_used_at` | datetime | null until first use |
+| `revoked_at` | datetime | null while the key is active |
 
 ## Not in PostgreSQL
 

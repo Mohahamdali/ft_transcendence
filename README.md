@@ -6,7 +6,7 @@
 
 **Mini Facebook (Connecta)** is an educational social network. Users create an account (email and password, or 42), confirm their email, can turn on two-factor authentication, build a profile with an avatar and a cover, add friends and see who is online, publish posts with images and PDF files, react and comment, chat in real time, receive real-time notifications, and search people and posts. The interface is available in English, French and Arabic (with a full right-to-left layout), and backend messages and emails follow the chosen language. Users can download all their data and delete their account.
 
-**Evaluation status:** 14 modules are claimed for **18 points** (14 mandatory + 4 bonus). Each one was tested live on 2026-12-11 (for 42 sign-in, only the redirect to 42: a full sign-in needs a real 42 account); see the Modules table and `docs/small-fixes-2026-12-10.md`.
+**Evaluation status:** 15 modules are claimed for **20 points**. The subject counts at most 19 (14 mandatory + 5 bonus), so one point is a safety margin. Each one was tested live on 2026-12-11 (for 42 sign-in, only the redirect to 42: a full sign-in needs a real 42 account); see the Modules table and `docs/small-fixes-2026-12-10.md`.
 
 ## Instructions
 
@@ -162,6 +162,7 @@ PostgreSQL, accessed only through the Django ORM. Full field list, relations and
 | `chat_message` (`Message`) | `content` (text, 2000), `read_at` (datetime, null) | `conversation` → `Conversation`, `sender` → `User` (cascade) |
 | `chat_chatblock` (`ChatBlock`) | `created_at` | `blocker`, `blocked` → `User` (cascade); unique pair, no self-block |
 | `notifications_notification` (`Notification`) | `event_type` (17 types), `message` (varchar 300), `target_url`, `is_read` (bool) | `recipient` → `User` (cascade), `actor` → `User` (set null) |
+| `public_api_apikey` (`ApiKey`) | `name` (varchar 50), `prefix` (varchar 16, unique), `key_hash` (varchar 64, HMAC-SHA256), `last_used_at`, `revoked_at` (datetime, null) | `owner` → `User` (cascade) |
 
 Online presence connections and open chat rooms are temporary Redis data; `User.is_online` and `last_seen` are stored in PostgreSQL.
 
@@ -183,10 +184,11 @@ Online presence connections and open chat rooms are temporary Redis data; `User.
 | GDPR | Data export (JSON), account deletion with confirmation, confirmation emails; files and empty conversations removed | S1 (+ S4) |
 | Legal pages | Privacy Policy and Terms of Service in 3 languages, linked from every page's footer | S5 |
 | Deployment | One `make` command; Docker Compose; Nginx with HTTPS and WSS; `.env` + `.env.example` | S5 |
+| Public API | API keys created in Settings (shown once, stored hashed, revocable), 60 requests per minute per key, 8 documented endpoints for posts, profile and friends | S1 |
 
 ## Modules
 
-**18 points claimed** (14 mandatory + 4 bonus; the subject counts at most 19). Each module was tested live on 2026-12-11. The evaluation team decides which modules qualify.
+**20 points claimed.** The subject counts at most 19 (14 mandatory + at most 5 bonus), so one point is a safety margin if a module is not accepted. Each module was tested live on 2026-12-11. The evaluation team decides which modules qualify.
 
 | # | Module | Category | Type | Pts | Owner(s) | Status |
 |---|---|---|---|---|---|---|
@@ -204,13 +206,14 @@ Online presence connections and open chat rooms are temporary Redis data; `User.
 | 12 | Support for multiple languages (3) | Accessibility and i18n | Minor | 1 | S4 (+ S1) | Works |
 | 13 | Right-to-left language support (Arabic) | Accessibility and i18n | Minor | 1 | S4 | Works |
 | 14 | GDPR compliance features | Data and Analytics | Minor | 1 | S1 (+ S4) | Works |
-| | **Total** | | | **18** | | |
+| 15 | Public API (secured API key, rate limit, documentation, 5+ endpoints) | Web | Major | 2 | S1 | Works |
+| | **Total** | | | **20** | | Counted: at most 19 |
 
-Point check: Major 4 × 2 = 8, Minor 10 × 1 = 10, total **18**.
+Point check: Major 5 × 2 = 10, Minor 10 × 1 = 10, total **20** (19 counted at most).
 
 **Not claimed:** *Advanced chat features* (Gaming and UX, minor). Four of its six bullets work (blocking, profile access from the chat, history, typing indicators and read receipts), but "Invite users to play games directly from chat" and "Game/tournament notifications in chat" need a game, and this project has no game. Every bullet is required, so the module is not claimed; the chat features stay in the Features List.
 
-**Next modules planned** to reach a safety margin of 21 claimed points: a Public API (Web, major, 2 points) and a Progressive Web App (Web, minor, 1 point). They are not claimed until they work.
+**Next module planned** for a larger margin: a Progressive Web App (Web, minor, 1 point). It is not claimed until it works.
 
 ### Justification and implementation
 
@@ -228,6 +231,7 @@ Point check: Major 4 × 2 = 8, Minor 10 × 1 = 10, total **18**.
 12. **Multiple languages (1 pt).** *Implementation:* an i18n system with three complete translations and a language switcher; backend messages and emails use Django's translation system (`backend/locale`) in the language the user chose.
 13. **RTL (1 pt).** *Implementation:* Arabic support with complete layout mirroring, RTL-specific adjustments and seamless switching between LTR and RTL.
 14. **GDPR (1 pt).** *Implementation:* users can request their data, export it in a readable format, and delete their account with confirmation and a confirmation email; their files and conversations left without members are deleted too.
+15. **Public API (2 pts).** Lets users automate their own account from scripts. *Implementation:* a `public_api` Django app. Keys are created in Settings, shown once, stored only as an HMAC-SHA256 hash and revocable; requests send the `X-API-Key` header (no cookies, so no CSRF risk); each key is limited to 60 requests per minute (429 + `Retry-After`); 8 endpoints with GET, POST, PUT and DELETE on posts, the profile and friends; documentation in `docs/public-api.md`, in Settings and at `GET /api/public/v1/`.
 
 ## Individual Contributions
 
