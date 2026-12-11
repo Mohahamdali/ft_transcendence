@@ -7,6 +7,7 @@ import pyotp
 import qrcode
 from django.contrib.auth import get_user_model, login
 from django.db.models import Q
+from django.utils.translation import gettext
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -92,10 +93,10 @@ def two_factor_enable(request):
     user = request.user
     code = _read_code(request)
     if code is None:
-        return Response({"error": "Invalid input"}, status=400)
+        return Response({"error": gettext("Invalid input")}, status=400)
 
     if not _code_is_valid(user, code):
-        return Response({"error": "Invalid code"}, status=400)
+        return Response({"error": gettext("Invalid code")}, status=400)
 
     user.two_factor_enabled = True
     user.save(update_fields=["two_factor_enabled"])
@@ -111,10 +112,10 @@ def two_factor_disable(request):
 
     code = _read_code(request)
     if code is None:
-        return Response({"error": "Invalid input"}, status=400)
+        return Response({"error": gettext("Invalid input")}, status=400)
 
     if not _code_is_valid(user, code):
-        return Response({"error": "Invalid code"}, status=400)
+        return Response({"error": gettext("Invalid code")}, status=400)
 
     user.two_factor_enabled = False
     user.totp_secret = ""
@@ -132,30 +133,30 @@ def two_factor_verify(request):
 
     if user_id is None or int(time.time()) - started_at > PENDING_MAX_AGE:
         _clear_pending(request)
-        return Response({"error": "Login again"}, status=401)
+        return Response({"error": gettext("Login again")}, status=401)
 
     tries = request.session.get(PENDING_TRIES_KEY, 0) + 1
     request.session[PENDING_TRIES_KEY] = tries
     if tries > MAX_TRIES:
         _clear_pending(request)
-        return Response({"error": "Too many attempts. Login again"}, status=401)
+        return Response({"error": gettext("Too many attempts. Login again")}, status=401)
 
     code = _read_code(request)
     if code is None:
-        return Response({"error": "Invalid input"}, status=400)
+        return Response({"error": gettext("Invalid input")}, status=400)
 
     user = User.objects.filter(pk=user_id, is_active=True).first()
     if user is None or not _code_is_valid(user, code):
         if tries >= MAX_TRIES:
             _clear_pending(request)
-            return Response({"error": "Too many attempts. Login again"}, status=401)
-        return Response({"error": "Invalid code"}, status=400)
+            return Response({"error": gettext("Too many attempts. Login again")}, status=401)
+        return Response({"error": gettext("Invalid code")}, status=400)
 
     _clear_pending(request)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return Response(
         {
-            "message": "Login successful",
+            "message": gettext("Login successful"),
             "id": user.id,
             "username": user.username,
             "email": user.email,

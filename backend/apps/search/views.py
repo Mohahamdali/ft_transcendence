@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db.models import Case, IntegerField, Q, Value, When
+from django.utils.translation import gettext
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -45,7 +46,7 @@ class SearchView(APIView):
         sort = values["sort"]
         if search_type == "users" and sort in ("newest", "oldest"):
             return Response(
-                {"sort": "Use relevance or username when searching users."},
+                {"sort": gettext("Use relevance or username when searching users.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

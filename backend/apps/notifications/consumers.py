@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 import json
 
 from channels.generic.websocket import AsyncWebsocketConsumer
@@ -21,7 +22,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
     async def receive(self, text_data=None, bytes_data=None):
         await self.send(
             text_data=json.dumps(
-                {"type": "error", "message": "Notifications are server-managed."}
+                {"type": "error", "message": gettext("Notifications are server-managed.")}
             )
         )
 

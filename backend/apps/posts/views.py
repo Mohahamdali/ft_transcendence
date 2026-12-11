@@ -8,6 +8,7 @@ from django.db import models, transaction
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
+from django.utils.translation import gettext
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import api_view, permission_classes
@@ -67,7 +68,7 @@ def posts_list(request):
                 author_pk = int(author_id)
             except (TypeError, ValueError):
                 return Response(
-                    {"author": "Invalid author id."},
+                    {"author": gettext("Invalid author id.")},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             queryset = queryset.filter(author_id=author_pk)
@@ -89,13 +90,13 @@ def posts_list(request):
 
     if not content and not attachments:
         return Response(
-            {"content": "Post must contain text or at least one attachment."},
+            {"content": gettext("Post must contain text or at least one attachment.")},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
     if len(attachments) > MAX_ATTACHMENTS_PER_POST:
         return Response(
-            {"attachments": "A post supports up to 10 files."},
+            {"attachments": gettext("A post supports up to 10 files.")},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -108,7 +109,7 @@ def posts_list(request):
             return Response(
                 {
                     "attachments": (
-                        "Only JPEG, PNG, GIF, WebP images and PDF files are allowed."
+                        gettext("Only JPEG, PNG, GIF, WebP images and PDF files are allowed.")
                     )
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -116,7 +117,7 @@ def posts_list(request):
 
         if uploaded_file.size > MAX_ATTACHMENT_SIZE:
             return Response(
-                {"attachments": "Each file must be 5 MB or smaller."},
+                {"attachments": gettext("Each file must be 5 MB or smaller.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -167,14 +168,14 @@ def post_like_toggle(request, pk):
         post = Post.objects.select_for_update().get(pk=pk)
     except Post.DoesNotExist:
         return Response(
-            {"error": "Post not found."},
+            {"error": gettext("Post not found.")},
             status=status.HTTP_404_NOT_FOUND,
         )
 
     reaction = request.data.get("reaction", Like.Reaction.LIKED)
     if reaction is not None and reaction not in Like.Reaction.values:
         return Response(
-            {"reaction": "Choose liked, haha, sad, angry, or null."},
+            {"reaction": gettext("Choose liked, haha, sad, angry, or null.")},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -240,7 +241,7 @@ def post_comments(request, pk):
         post = Post.objects.get(pk=pk)
     except Post.DoesNotExist:
         return Response(
-            {"error": "Post not found."},
+            {"error": gettext("Post not found.")},
             status=status.HTTP_404_NOT_FOUND,
         )
 
@@ -268,13 +269,13 @@ def comment_detail(request, pk, comment_id):
         comment = Comment.objects.get(pk=comment_id, post_id=pk)
     except Comment.DoesNotExist:
         return Response(
-            {"error": "Comment not found."},
+            {"error": gettext("Comment not found.")},
             status=status.HTTP_404_NOT_FOUND,
         )
 
     if comment.user != request.user:
         return Response(
-            {"error": "You cannot delete this comment."},
+            {"error": gettext("You cannot delete this comment.")},
             status=status.HTTP_403_FORBIDDEN,
         )
 
@@ -317,7 +318,7 @@ def post_translate(request, pk):
     post = get_object_or_404(Post, pk=pk)
     text = (post.content or "").strip()
     if not text:
-        return Response({"error": "Aucun texte à traduire."}, status=400)
+        return Response({"error": gettext("There is no text to translate.")}, status=400)
 
     raw_lang = str(request.data.get("target_lang") or "fr").strip().lower()
     target_lang = raw_lang.split("-")[0] or "fr"
@@ -351,6 +352,6 @@ def post_translate(request, pk):
         )
     except Exception:
         return Response(
-            {"error": "La traduction est temporairement indisponible."},
+            {"error": gettext("Translation is temporarily unavailable.")},
             status=502,
         )

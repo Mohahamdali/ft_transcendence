@@ -1,6 +1,7 @@
 
 from django.contrib.auth import logout
 from django.http import JsonResponse, HttpResponseNotAllowed
+from django.utils.translation import gettext
 
 from apps.core.presence import force_offline
 
@@ -14,6 +15,6 @@ def logout_view(request):
         force_offline(user_id)
 
     return JsonResponse(
-        {"message": "Logged out successfully"},
+        {"message": gettext("Logged out successfully")},
         status=200
     )

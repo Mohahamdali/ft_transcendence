@@ -1,0 +1,298 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-11 00:20+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+msgid "Text messages are required."
+msgstr "Les messages doivent être du texte."
+
+msgid "Invalid message format."
+msgstr "Format de message invalide."
+
+msgid "Unsupported chat event."
+msgstr "Événement de discussion non pris en charge."
+
+msgid "Message text is required."
+msgstr "Le texte du message est obligatoire."
+
+#, python-format
+msgid "Messages must be %(limit)d characters or fewer."
+msgstr "Les messages doivent contenir %(limit)d caractères au maximum."
+
+msgid "This conversation is not available."
+msgstr "Cette conversation n'est pas disponible."
+
+msgid "You cannot chat with yourself."
+msgstr "Vous ne pouvez pas discuter avec vous-même."
+
+msgid "This field is required."
+msgstr "Ce champ est obligatoire."
+
+msgid "Search text must be 100 characters or fewer."
+msgstr "La recherche doit contenir 100 caractères au maximum."
+
+msgid "You cannot block yourself."
+msgstr "Vous ne pouvez pas vous bloquer vous-même."
+
+msgid "Invalid receiver_id"
+msgstr "Destinataire invalide"
+
+msgid "User not found"
+msgstr "Utilisateur introuvable"
+
+msgid "You cannot add yourself"
+msgstr "Vous ne pouvez pas vous ajouter vous-même"
+
+msgid "Friend request already exists"
+msgstr "Une demande d'ami existe déjà"
+
+msgid "Friend request not found"
+msgstr "Demande d'ami introuvable"
+
+msgid "Invalid friend_id"
+msgstr "Ami invalide"
+
+msgid "You cannot remove yourself"
+msgstr "Vous ne pouvez pas vous retirer vous-même"
+
+msgid "Friendship not found"
+msgstr "Amitié introuvable"
+
+msgid "Friend removed successfully"
+msgstr "Ami retiré"
+
+msgid "Pending friend request not found"
+msgstr "Demande d'ami en attente introuvable"
+
+msgid "Friend request cancelled successfully"
+msgstr "Demande d'ami annulée"
+
+msgid "Notifications are server-managed."
+msgstr "Les notifications sont gérées par le serveur."
+
+msgid "Use true or false."
+msgstr "Utilisez true ou false."
+
+msgid "Notification not found."
+msgstr "Notification introuvable."
+
+msgid "Post content cannot exceed 5000 characters."
+msgstr "Une publication ne peut pas dépasser 5000 caractères."
+
+msgid "Comment content cannot be empty."
+msgstr "Le commentaire ne peut pas être vide."
+
+msgid "Comment content cannot exceed 5000 characters."
+msgstr "Un commentaire ne peut pas dépasser 5000 caractères."
+
+msgid "Invalid author id."
+msgstr "Auteur invalide."
+
+msgid "Post must contain text or at least one attachment."
+msgstr "Une publication doit contenir du texte ou au moins une pièce jointe."
+
+msgid "A post supports up to 10 files."
+msgstr "Une publication accepte 10 fichiers au maximum."
+
+msgid "Only JPEG, PNG, GIF, WebP images and PDF files are allowed."
+msgstr "Seules les images JPEG, PNG, GIF, WebP et les fichiers PDF sont acceptés."
+
+msgid "Each file must be 5 MB or smaller."
+msgstr "Chaque fichier doit faire 5 Mo au maximum."
+
+msgid "Post not found."
+msgstr "Publication introuvable."
+
+msgid "Choose liked, haha, sad, angry, or null."
+msgstr "Choisissez liked, haha, sad, angry ou null."
+
+msgid "Comment not found."
+msgstr "Commentaire introuvable."
+
+msgid "You cannot delete this comment."
+msgstr "Vous ne pouvez pas supprimer ce commentaire."
+
+msgid "There is no text to translate."
+msgstr "Aucun texte à traduire."
+
+msgid "Translation is temporarily unavailable."
+msgstr "La traduction est temporairement indisponible."
+
+msgid "A post needs text or at least one attachment."
+msgstr "Une publication doit avoir du texte ou au moins une pièce jointe."
+
+msgid "The image must be 5 MB or smaller."
+msgstr "L'image ne doit pas dépasser 5 Mo."
+
+msgid "Unsupported format. Use JPEG, PNG, GIF or WebP."
+msgstr "Format non pris en charge. Utilisez JPEG, PNG, GIF ou WebP."
+
+msgid "Invalid or damaged image file."
+msgstr "Fichier image invalide ou endommagé."
+
+msgid "Use relevance or username when searching users."
+msgstr "Utilisez la pertinence ou le nom d'utilisateur pour chercher des personnes."
+
+msgid "You are not the owner."
+msgstr "Vous n'êtes pas le propriétaire."
+
+msgid "Email is required"
+msgstr "L'adresse e-mail est obligatoire"
+
+msgid "Email is too long"
+msgstr "L'adresse e-mail est trop longue"
+
+msgid "Invalid email format"
+msgstr "Format d'adresse e-mail invalide"
+
+msgid "Username must be a string"
+msgstr "Le nom d'utilisateur doit être du texte"
+
+msgid "Username cannot be empty"
+msgstr "Le nom d'utilisateur ne peut pas être vide"
+
+msgid "Username is too long"
+msgstr "Le nom d'utilisateur est trop long"
+
+msgid "Username cannot contain @"
+msgstr "Le nom d'utilisateur ne peut pas contenir @"
+
+msgid "Username contains invalid characters"
+msgstr "Le nom d'utilisateur contient des caractères non valides"
+
+msgid "Password must be a string"
+msgstr "Le mot de passe doit être du texte"
+
+msgid "Password cannot be empty"
+msgstr "Le mot de passe ne peut pas être vide"
+
+msgid "CSRF cookie set"
+msgstr "Cookie CSRF défini"
+
+msgid "Confirm your email"
+msgstr "Confirmez votre adresse e-mail"
+
+#, python-format
+msgid ""
+"Hi %(username)s,\n"
+"\n"
+"Click this link to confirm your email:\n"
+"%(link)s\n"
+msgstr "Bonjour %(username)s,\n\nCliquez sur ce lien pour confirmer votre adresse e-mail :\n%(link)s\n"
+
+msgid "Reset your password"
+msgstr "Réinitialisez votre mot de passe"
+
+#, python-format
+msgid ""
+"Hi %(username)s,\n"
+"\n"
+"Click this link to choose a new password:\n"
+"%(link)s\n"
+"\n"
+"If you didn't ask for this, ignore this email.\n"
+msgstr "Bonjour %(username)s,\n\nCliquez sur ce lien pour choisir un nouveau mot de passe :\n%(link)s\n\nSi vous n'avez rien demandé, ignorez cet e-mail.\n"
+
+msgid "Your data was exported"
+msgstr "Vos données ont été exportées"
+
+#, python-format
+msgid ""
+"Hi %(username)s,\n"
+"\n"
+"A copy of your personal data was just downloaded from your account.\n"
+"\n"
+"If this wasn't you, change your password right away."
+msgstr "Bonjour %(username)s,\n\nUne copie de vos données personnelles vient d'être téléchargée depuis votre compte.\n\nSi ce n'était pas vous, changez votre mot de passe tout de suite."
+
+msgid "Your account was deleted"
+msgstr "Votre compte a été supprimé"
+
+#, python-format
+msgid ""
+"Hi %(username)s,\n"
+"\n"
+"Your account and your personal data were deleted.\n"
+"\n"
+"Goodbye!"
+msgstr "Bonjour %(username)s,\n\nVotre compte et vos données personnelles ont été supprimés.\n\nAu revoir !"
+
+msgid "Expected a JSON object"
+msgstr "Un objet JSON est attendu"
+
+msgid "Wrong password"
+msgstr "Mot de passe incorrect"
+
+msgid "Type your username to confirm"
+msgstr "Saisissez votre nom d'utilisateur pour confirmer"
+
+msgid "Your account was deleted."
+msgstr "Votre compte a été supprimé."
+
+msgid "Invalid input"
+msgstr "Données invalides"
+
+msgid "Invalid credentials"
+msgstr "Identifiants incorrects"
+
+msgid ""
+"Please confirm your email before logging in. Check your inbox for the link."
+msgstr "Confirmez votre adresse e-mail avant de vous connecter. Le lien se trouve dans votre boîte de réception."
+
+msgid "Login successful"
+msgstr "Connexion réussie"
+
+msgid "Logged out successfully"
+msgstr "Déconnexion réussie"
+
+msgid "Authentication required"
+msgstr "Authentification requise"
+
+msgid "If this email exists, we sent a reset link."
+msgstr "Si cette adresse existe, nous avons envoyé un lien de réinitialisation."
+
+msgid "Please choose a new password."
+msgstr "Veuillez choisir un nouveau mot de passe."
+
+msgid "This link is invalid or expired."
+msgstr "Ce lien est invalide ou a expiré."
+
+msgid "Password changed. You can log in now."
+msgstr "Mot de passe modifié. Vous pouvez vous connecter."
+
+msgid "Username already exists"
+msgstr "Ce nom d'utilisateur existe déjà"
+
+msgid "Email already exists"
+msgstr "Cette adresse e-mail existe déjà"
+
+msgid "Username or email already exists"
+msgstr "Ce nom d'utilisateur ou cette adresse e-mail existe déjà"
+
+msgid "User registered successfully"
+msgstr "Inscription réussie"
+
+msgid "Invalid code"
+msgstr "Code invalide"
+
+msgid "Login again"
+msgstr "Reconnectez-vous"
+
+msgid "Too many attempts. Login again"
+msgstr "Trop de tentatives. Reconnectez-vous"
+
+msgid "If this account needs it, we sent a new confirmation link."
+msgstr "Si ce compte en a besoin, nous avons envoyé un nouveau lien de confirmation."

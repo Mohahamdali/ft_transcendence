@@ -5,6 +5,7 @@ from django.contrib.auth import logout
 from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
@@ -198,16 +199,16 @@ def delete_my_account(request):
     user = request.user
     data = request.data
     if not isinstance(data, dict):
-        return Response({"error": "Expected a JSON object"}, status=400)
+        return Response({"error": gettext("Expected a JSON object")}, status=400)
 
     if user.has_usable_password():
         password = data.get("password")
         if not isinstance(password, str) or not user.check_password(password):
-            return Response({"error": "Wrong password"}, status=400)
+            return Response({"error": gettext("Wrong password")}, status=400)
     else:
         confirm = data.get("confirm")
         if confirm != user.username:
-            return Response({"error": "Type your username to confirm"}, status=400)
+            return Response({"error": gettext("Type your username to confirm")}, status=400)
 
     email, username = user.email, user.username
     files = _uploaded_files(user)
@@ -225,4 +226,4 @@ def delete_my_account(request):
     except (SMTPException, OSError):
         pass
 
-    return Response({"message": "Your account was deleted."}, status=200)
+    return Response({"message": gettext("Your account was deleted.")}, status=200)

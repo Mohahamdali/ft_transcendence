@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -65,7 +66,7 @@ def post_attachment_detail(request, pk, attachment_id):
     attachment = get_object_or_404(PostAttachment, pk=attachment_id, post=post)
     if not post.content.strip() and post.attachments.count() == 1:
         return Response(
-            {"error": "A post needs text or at least one attachment."},
+            {"error": gettext("A post needs text or at least one attachment.")},
             status=status.HTTP_400_BAD_REQUEST,
         )
     storage, name = attachment.file.storage, attachment.file.name

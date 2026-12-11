@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate, get_user_model, login
+from django.utils.translation import gettext
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -13,7 +14,7 @@ User = get_user_model()
 def login_view(request):
     data = request.data
     if not isinstance(data, dict):
-        return Response({"error": "Expected a JSON object"}, status=400)
+        return Response({"error": gettext("Expected a JSON object")}, status=400)
 
     email = data.get("email")
     password = data.get("password")
@@ -22,7 +23,7 @@ def login_view(request):
         not isinstance(email, str) or not email.strip()
         or not isinstance(password, str) or not password
     ):
-        return Response({"error": "Invalid input"}, status=400)
+        return Response({"error": gettext("Invalid input")}, status=400)
 
     email = email.strip().lower()
     found = User.objects.filter(email__iexact=email).first()
@@ -30,11 +31,11 @@ def login_view(request):
 
     user = authenticate(request, username=login_name, password=password)
     if user is None:
-        return Response({"error": "Invalid credentials"}, status=401)
+        return Response({"error": gettext("Invalid credentials")}, status=401)
     if not user.email_verified:
         return Response(
             {
-                "error": "Please confirm your email before logging in. Check your inbox for the link.",
+                "error": gettext("Please confirm your email before logging in. Check your inbox for the link."),
                 "email_not_verified": True,
             },
             status=403,
@@ -45,7 +46,7 @@ def login_view(request):
     login(request, user)
     return Response(
         {
-            "message": "Login successful",
+            "message": gettext("Login successful"),
             "id": user.id,
             "username": user.username,
             "email": user.email,

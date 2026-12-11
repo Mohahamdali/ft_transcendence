@@ -3,6 +3,7 @@ from smtplib import SMTPException
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
+from django.utils.translation import gettext
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -23,7 +24,7 @@ def register(request):
     data = request.data
     if not isinstance(data, dict):
         return Response(
-            {"error": "Expected a JSON object"},
+            {"error": gettext("Expected a JSON object")},
             status=400
         )
     username = data.get("username")
@@ -45,9 +46,9 @@ def register(request):
         )
     if User.objects.filter(username__iexact=username).exists():
         return Response(
-            {"error": "Username already exists"},status=409)
+            {"error": gettext("Username already exists")},status=409)
     if User.objects.filter(email__iexact=email).exists():
-        return Response({"error": "Email already exists"}, status=409)
+        return Response({"error": gettext("Email already exists")}, status=409)
     try:
         user = User.objects.create_user(
             username=username,
@@ -55,7 +56,7 @@ def register(request):
             email=email
         )
     except IntegrityError:
-        return Response({"error": "Username or email already exists"}, status=409)
+        return Response({"error": gettext("Username or email already exists")}, status=409)
 
     try:
         send_verification_email(user)
@@ -64,7 +65,7 @@ def register(request):
 
     return Response(
     {
-        "message": "User registered successfully",
+        "message": gettext("User registered successfully"),
         "id": user.id,
         "username": user.username,
         "email": user.email,

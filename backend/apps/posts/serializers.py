@@ -1,5 +1,6 @@
 
 from django.db.models import Count
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from .models import Comment, Like, Post, PostAttachment
@@ -76,7 +77,7 @@ class PostSerializer(serializers.ModelSerializer):
 
         if len(content) > 5000:
             raise serializers.ValidationError(
-                "Post content cannot exceed 5000 characters."
+                gettext("Post content cannot exceed 5000 characters.")
             )
 
         return content
@@ -106,12 +107,12 @@ class CommentSerializer(serializers.ModelSerializer):
 
         if not content:
             raise serializers.ValidationError(
-                "Comment content cannot be empty."
+                gettext("Comment content cannot be empty.")
             )
 
         if len(content) > 5000:
             raise serializers.ValidationError(
-                "Comment content cannot exceed 5000 characters."
+                gettext("Comment content cannot exceed 5000 characters.")
             )
 
         return content

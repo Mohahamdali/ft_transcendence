@@ -7,6 +7,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q # bach n9dar nbdir OR ola AND fi DB
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework import status #HTTP Status Codes ex : HTTP_404_NOT_FOUND
 from rest_framework.decorators import api_view, permission_classes
 # fun -> api o  qui defini had permission_classes les permission necessaire pour acceder a had API
@@ -133,13 +134,13 @@ def send_friend_request(request):
     try:
         receiver_id = int(receiver_id)
     except (TypeError, ValueError):
-        return Response({"error": "Invalid receiver_id"}, status=400)
+        return Response({"error": gettext("Invalid receiver_id")}, status=400)
 
     receiver = User.objects.filter(pk=receiver_id).first()
     if receiver is None:
-        return Response({"error": "User not found"}, status=404)
+        return Response({"error": gettext("User not found")}, status=404)
     if receiver.pk == request.user.pk:
-        return Response({"error": "You cannot add yourself"}, status=400)
+        return Response({"error": gettext("You cannot add yourself")}, status=400)
 
     try:
         # hna nta deja msift liya demmande alors khasni ghir n9blo bach nwliw amie 
@@ -189,7 +190,7 @@ def send_friend_request(request):
                         lambda: _broadcast_friends_changed(request.user.pk, receiver.pk)
                     )
                     return Response(FriendshipSerializer(existing).data, status=201)
-                return Response({"error": "Friend request already exists"}, status=409)
+                return Response({"error": gettext("Friend request already exists")}, status=409)
             # hna ila ma kanch chi wahed msift liya demmande o ana bghit nsifto lih daba
             #  ghadi ncreate lih had demmande
             friendship = Friendship.objects.create(sender=request.user, receiver=receiver)
@@ -200,7 +201,7 @@ def send_friend_request(request):
                 f"{request.user.username} sent you a friend request.",
             )
     except IntegrityError: #Exception  jaya Django Database layer
-        return Response({"error": "Friend request already exists"}, status=409)
+        return Response({"error": gettext("Friend request already exists")}, status=409)
 
     transaction.on_commit(
         lambda: _broadcast_friends_changed(request.user.pk, receiver.pk)
@@ -213,7 +214,7 @@ def _change_request(request, request_id, new_status):
         pk=request_id, receiver=request.user, status=Friendship.Status.PENDING
     ).select_related("sender", "receiver").first()
     if friendship is None:
-        return Response({"error": "Friend request not found"}, status=404)
+        return Response({"error": gettext("Friend request not found")}, status=404)
     friendship.status = new_status
     friendship.save(update_fields=["status", "updated_at"])
     accepted = new_status == Friendship.Status.ACCEPTED
@@ -250,16 +251,16 @@ def remove_friend(request):
     try:
         friend_id = int(request.data.get("friend_id"))
     except (TypeError, ValueError):
-        return Response({"error": "Invalid friend_id"}, status=400)
+        return Response({"error": gettext("Invalid friend_id")}, status=400)
     if friend_id == request.user.pk:
-        return Response({"error": "You cannot remove yourself"}, status=400)
+        return Response({"error": gettext("You cannot remove yourself")}, status=400)
     friendship = Friendship.objects.filter(
         Q(sender=request.user, receiver_id=friend_id)
         | Q(sender_id=friend_id, receiver=request.user),
         status=Friendship.Status.ACCEPTED,
     ).select_related("sender", "receiver").first()
     if friendship is None:
-        return Response({"error": "Friendship not found"}, status=404)
+        return Response({"error": gettext("Friendship not found")}, status=404)
     friend = friendship.receiver if friendship.sender_id == request.user.pk else friendship.sender
     friendship.delete()
     _notify_friend(
@@ -271,7 +272,7 @@ def remove_friend(request):
     transaction.on_commit(
         lambda: _broadcast_friends_changed(request.user.pk, friend_id)
     )
-    return Response({"message": "Friend removed successfully"})
+    return Response({"message": gettext("Friend removed successfully")})
 
 
 @api_view(["POST"])
@@ -280,7 +281,7 @@ def cancel_friend_request(request, request_id):
     friendship = Friendship.objects.filter(pk=request_id, sender=request.user,status=Friendship.Status.PENDING).first()
     if friendship is None:
         return Response(
-            {"error": "Pending friend request not found"}, status=404)
+            {"error": gettext("Pending friend request not found")}, status=404)
     sender_id = friendship.sender_id
     receiver_id = friendship.receiver_id
     friendship.delete()
@@ -293,7 +294,7 @@ def cancel_friend_request(request, request_id):
     transaction.on_commit(
         lambda: _broadcast_friends_changed(sender_id, receiver_id)
     )
-    return Response({"message": "Friend request cancelled successfully"})
+    return Response({"message": gettext("Friend request cancelled successfully")})
 
 
 def _accepted_friend_ids(user_id):

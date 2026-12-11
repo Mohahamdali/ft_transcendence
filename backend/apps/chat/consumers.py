@@ -2,7 +2,9 @@ import json
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
-from django.utils import timezone
+from django.conf import settings
+from django.utils import timezone, translation
+from django.utils.translation import gettext_lazy
 
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification
@@ -68,16 +70,16 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.close(code=4401)
             return
         if text_data is None:
-            await self.send_error("Text messages are required.")
+            await self.send_error(gettext_lazy("Text messages are required."))
             return
 
         try:
             data = json.loads(text_data)
         except (json.JSONDecodeError, TypeError):
-            await self.send_error("Invalid message format.")
+            await self.send_error(gettext_lazy("Invalid message format."))
             return
         if not isinstance(data, dict):
-            await self.send_error("Invalid message format.")
+            await self.send_error(gettext_lazy("Invalid message format."))
             return
 
         event_type = data.get("type", "message")
@@ -98,19 +100,20 @@ class ChatConsumer(AsyncWebsocketConsumer):
             )
             return
         if event_type != "message":
-            await self.send_error("Unsupported chat event.")
+            await self.send_error(gettext_lazy("Unsupported chat event."))
             return
 
         content = data.get("message")
         if not isinstance(content, str):
-            await self.send_error("Message text is required.")
+            await self.send_error(gettext_lazy("Message text is required."))
             return
         content = content.strip()
         if not content:
             return
         if len(content) > MESSAGE_LIMIT:
             await self.send_error(
-                f"Messages must be {MESSAGE_LIMIT} characters or fewer."
+                gettext_lazy("Messages must be %(limit)d characters or fewer."),
+                limit=MESSAGE_LIMIT,
             )
             return
 
@@ -118,7 +121,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             self.conversation_id, user, self.other_user_id, content
         )
         if saved_message is None:
-            await self.send_error("This conversation is not available.")
+            await self.send_error(gettext_lazy("This conversation is not available."))
             return
 
         await self.channel_layer.group_send(
@@ -183,8 +186,15 @@ class ChatConsumer(AsyncWebsocketConsumer):
             }
         )
 
-    async def send_error(self, message):
-        await self.send_event({"type": "error", "message": message})
+    async def send_error(self, message, **values):
+        language = self.scope.get("cookies", {}).get(settings.LANGUAGE_COOKIE_NAME, "")
+        try:
+            language = translation.get_supported_language_variant(language)
+        except LookupError:
+            language = settings.LANGUAGE_CODE
+        with translation.override(language):
+            text = str(message) % values if values else str(message)
+        await self.send_event({"type": "error", "message": text})
 
     async def send_event(self, event):
         await self.send(text_data=json.dumps(event))

@@ -1,0 +1,299 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-11 00:20+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 "
+"&& n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+msgid "Text messages are required."
+msgstr "يجب أن تكون الرسائل نصية."
+
+msgid "Invalid message format."
+msgstr "صيغة الرسالة غير صالحة."
+
+msgid "Unsupported chat event."
+msgstr "حدث محادثة غير مدعوم."
+
+msgid "Message text is required."
+msgstr "نص الرسالة مطلوب."
+
+#, python-format
+msgid "Messages must be %(limit)d characters or fewer."
+msgstr "يجب ألا تتجاوز الرسائل %(limit)d حرفًا."
+
+msgid "This conversation is not available."
+msgstr "هذه المحادثة غير متاحة."
+
+msgid "You cannot chat with yourself."
+msgstr "لا يمكنك محادثة نفسك."
+
+msgid "This field is required."
+msgstr "هذا الحقل مطلوب."
+
+msgid "Search text must be 100 characters or fewer."
+msgstr "يجب ألا يتجاوز نص البحث 100 حرف."
+
+msgid "You cannot block yourself."
+msgstr "لا يمكنك حظر نفسك."
+
+msgid "Invalid receiver_id"
+msgstr "المستلم غير صالح"
+
+msgid "User not found"
+msgstr "المستخدم غير موجود"
+
+msgid "You cannot add yourself"
+msgstr "لا يمكنك إضافة نفسك"
+
+msgid "Friend request already exists"
+msgstr "طلب الصداقة موجود بالفعل"
+
+msgid "Friend request not found"
+msgstr "طلب الصداقة غير موجود"
+
+msgid "Invalid friend_id"
+msgstr "الصديق غير صالح"
+
+msgid "You cannot remove yourself"
+msgstr "لا يمكنك إزالة نفسك"
+
+msgid "Friendship not found"
+msgstr "الصداقة غير موجودة"
+
+msgid "Friend removed successfully"
+msgstr "تمت إزالة الصديق"
+
+msgid "Pending friend request not found"
+msgstr "طلب الصداقة المعلق غير موجود"
+
+msgid "Friend request cancelled successfully"
+msgstr "تم إلغاء طلب الصداقة"
+
+msgid "Notifications are server-managed."
+msgstr "الإشعارات يديرها الخادم."
+
+msgid "Use true or false."
+msgstr "استخدم true أو false."
+
+msgid "Notification not found."
+msgstr "الإشعار غير موجود."
+
+msgid "Post content cannot exceed 5000 characters."
+msgstr "لا يمكن أن يتجاوز المنشور 5000 حرف."
+
+msgid "Comment content cannot be empty."
+msgstr "لا يمكن أن يكون التعليق فارغًا."
+
+msgid "Comment content cannot exceed 5000 characters."
+msgstr "لا يمكن أن يتجاوز التعليق 5000 حرف."
+
+msgid "Invalid author id."
+msgstr "المؤلف غير صالح."
+
+msgid "Post must contain text or at least one attachment."
+msgstr "يجب أن يحتوي المنشور على نص أو مرفق واحد على الأقل."
+
+msgid "A post supports up to 10 files."
+msgstr "يقبل المنشور 10 ملفات كحد أقصى."
+
+msgid "Only JPEG, PNG, GIF, WebP images and PDF files are allowed."
+msgstr "يُسمح فقط بصور JPEG وPNG وGIF وWebP وملفات PDF."
+
+msgid "Each file must be 5 MB or smaller."
+msgstr "يجب ألا يتجاوز حجم كل ملف 5 ميغابايت."
+
+msgid "Post not found."
+msgstr "المنشور غير موجود."
+
+msgid "Choose liked, haha, sad, angry, or null."
+msgstr "اختر liked أو haha أو sad أو angry أو null."
+
+msgid "Comment not found."
+msgstr "التعليق غير موجود."
+
+msgid "You cannot delete this comment."
+msgstr "لا يمكنك حذف هذا التعليق."
+
+msgid "There is no text to translate."
+msgstr "لا يوجد نص للترجمة."
+
+msgid "Translation is temporarily unavailable."
+msgstr "الترجمة غير متاحة مؤقتًا."
+
+msgid "A post needs text or at least one attachment."
+msgstr "يحتاج المنشور إلى نص أو مرفق واحد على الأقل."
+
+msgid "The image must be 5 MB or smaller."
+msgstr "يجب ألا يتجاوز حجم الصورة 5 ميغابايت."
+
+msgid "Unsupported format. Use JPEG, PNG, GIF or WebP."
+msgstr "صيغة غير مدعومة. استخدم JPEG أو PNG أو GIF أو WebP."
+
+msgid "Invalid or damaged image file."
+msgstr "ملف الصورة غير صالح أو تالف."
+
+msgid "Use relevance or username when searching users."
+msgstr "استخدم الصلة أو اسم المستخدم عند البحث عن الأشخاص."
+
+msgid "You are not the owner."
+msgstr "أنت لست المالك."
+
+msgid "Email is required"
+msgstr "البريد الإلكتروني مطلوب"
+
+msgid "Email is too long"
+msgstr "البريد الإلكتروني طويل جدًا"
+
+msgid "Invalid email format"
+msgstr "صيغة البريد الإلكتروني غير صالحة"
+
+msgid "Username must be a string"
+msgstr "يجب أن يكون اسم المستخدم نصًا"
+
+msgid "Username cannot be empty"
+msgstr "لا يمكن أن يكون اسم المستخدم فارغًا"
+
+msgid "Username is too long"
+msgstr "اسم المستخدم طويل جدًا"
+
+msgid "Username cannot contain @"
+msgstr "لا يمكن أن يحتوي اسم المستخدم على @"
+
+msgid "Username contains invalid characters"
+msgstr "يحتوي اسم المستخدم على أحرف غير صالحة"
+
+msgid "Password must be a string"
+msgstr "يجب أن تكون كلمة المرور نصًا"
+
+msgid "Password cannot be empty"
+msgstr "لا يمكن أن تكون كلمة المرور فارغة"
+
+msgid "CSRF cookie set"
+msgstr "تم تعيين ملف تعريف الارتباط CSRF"
+
+msgid "Confirm your email"
+msgstr "أكّد بريدك الإلكتروني"
+
+#, python-format
+msgid ""
+"Hi %(username)s,\n"
+"\n"
+"Click this link to confirm your email:\n"
+"%(link)s\n"
+msgstr "مرحبًا %(username)s،\n\nانقر على هذا الرابط لتأكيد بريدك الإلكتروني:\n%(link)s\n"
+
+msgid "Reset your password"
+msgstr "أعد تعيين كلمة المرور"
+
+#, python-format
+msgid ""
+"Hi %(username)s,\n"
+"\n"
+"Click this link to choose a new password:\n"
+"%(link)s\n"
+"\n"
+"If you didn't ask for this, ignore this email.\n"
+msgstr "مرحبًا %(username)s،\n\nانقر على هذا الرابط لاختيار كلمة مرور جديدة:\n%(link)s\n\nإذا لم تطلب ذلك، فتجاهل هذه الرسالة.\n"
+
+msgid "Your data was exported"
+msgstr "تم تصدير بياناتك"
+
+#, python-format
+msgid ""
+"Hi %(username)s,\n"
+"\n"
+"A copy of your personal data was just downloaded from your account.\n"
+"\n"
+"If this wasn't you, change your password right away."
+msgstr "مرحبًا %(username)s،\n\nتم للتو تنزيل نسخة من بياناتك الشخصية من حسابك.\n\nإذا لم تكن أنت، فغيّر كلمة المرور فورًا."
+
+msgid "Your account was deleted"
+msgstr "تم حذف حسابك"
+
+#, python-format
+msgid ""
+"Hi %(username)s,\n"
+"\n"
+"Your account and your personal data were deleted.\n"
+"\n"
+"Goodbye!"
+msgstr "مرحبًا %(username)s،\n\nتم حذف حسابك وبياناتك الشخصية.\n\nإلى اللقاء!"
+
+msgid "Expected a JSON object"
+msgstr "مطلوب كائن JSON"
+
+msgid "Wrong password"
+msgstr "كلمة المرور غير صحيحة"
+
+msgid "Type your username to confirm"
+msgstr "اكتب اسم المستخدم للتأكيد"
+
+msgid "Your account was deleted."
+msgstr "تم حذف حسابك."
+
+msgid "Invalid input"
+msgstr "إدخال غير صالح"
+
+msgid "Invalid credentials"
+msgstr "بيانات الدخول غير صحيحة"
+
+msgid ""
+"Please confirm your email before logging in. Check your inbox for the link."
+msgstr "يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول. ستجد الرابط في صندوق الوارد."
+
+msgid "Login successful"
+msgstr "تم تسجيل الدخول بنجاح"
+
+msgid "Logged out successfully"
+msgstr "تم تسجيل الخروج بنجاح"
+
+msgid "Authentication required"
+msgstr "المصادقة مطلوبة"
+
+msgid "If this email exists, we sent a reset link."
+msgstr "إذا كان هذا البريد موجودًا، فقد أرسلنا رابط إعادة التعيين."
+
+msgid "Please choose a new password."
+msgstr "يرجى اختيار كلمة مرور جديدة."
+
+msgid "This link is invalid or expired."
+msgstr "هذا الرابط غير صالح أو منتهي الصلاحية."
+
+msgid "Password changed. You can log in now."
+msgstr "تم تغيير كلمة المرور. يمكنك تسجيل الدخول الآن."
+
+msgid "Username already exists"
+msgstr "اسم المستخدم موجود بالفعل"
+
+msgid "Email already exists"
+msgstr "البريد الإلكتروني موجود بالفعل"
+
+msgid "Username or email already exists"
+msgstr "اسم المستخدم أو البريد الإلكتروني موجود بالفعل"
+
+msgid "User registered successfully"
+msgstr "تم التسجيل بنجاح"
+
+msgid "Invalid code"
+msgstr "الرمز غير صالح"
+
+msgid "Login again"
+msgstr "سجّل الدخول مرة أخرى"
+
+msgid "Too many attempts. Login again"
+msgstr "محاولات كثيرة جدًا. سجّل الدخول مرة أخرى"
+
+msgid "If this account needs it, we sent a new confirmation link."
+msgstr "إذا كان هذا الحساب يحتاج إلى ذلك، فقد أرسلنا رابط تأكيد جديدًا."

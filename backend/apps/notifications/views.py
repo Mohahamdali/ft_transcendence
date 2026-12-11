@@ -1,4 +1,5 @@
 from django.db.models import F
+from django.utils.translation import gettext
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -23,7 +24,7 @@ class NotificationListView(APIView):
         unread = request.query_params.get("unread")
         if unread not in (None, "true", "false"):
             return Response(
-                {"unread": "Use true or false."},
+                {"unread": gettext("Use true or false.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -73,7 +74,7 @@ class NotificationDetailView(APIView):
         ).first()
         if notification is None:
             return Response(
-                {"error": "Notification not found."},
+                {"error": gettext("Notification not found.")},
                 status=status.HTTP_404_NOT_FOUND,
             )
 

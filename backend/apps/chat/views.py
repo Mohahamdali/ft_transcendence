@@ -6,6 +6,7 @@ from django.db.models.functions import Concat, Trim
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework import generics, permissions
 from rest_framework import status
 from rest_framework.response import Response
@@ -159,7 +160,7 @@ class UserSearchView(APIView):
             return Response([])
         if len(query) > 100:
             return Response(
-                {"detail": "Search text must be 100 characters or fewer."},
+                {"detail": gettext("Search text must be 100 characters or fewer.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -210,7 +211,7 @@ class ChatBlockView(APIView):
         blocked_user = get_object_or_404(User, pk=user_id)
         if blocked_user.pk == request.user.pk:
             return Response(
-                {"detail": "You cannot block yourself."},
+                {"detail": gettext("You cannot block yourself.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         _, created = ChatBlock.objects.get_or_create(blocker=request.user, blocked=blocked_user)
