@@ -17,7 +17,6 @@ async function fetchUnreadCount(): Promise<number | null> {
   }
 }
 
-/** Bell icon with a red unread badge (+1, +2, …) and a sound on new notifications. */
 export function NotificationBell() {
   const [count, setCount] = useState(0);
 
@@ -47,7 +46,6 @@ export function NotificationBell() {
           refresh();
         }
       } catch {
-        // Ignore malformed server events.
       }
     };
 

@@ -123,7 +123,7 @@ if (user) {
       <PostsFeed user={user} avatarUrl={avatarUrl} isOnline={isOnline} />
     </div>
   );
-} // modify by maen-naj
+}
 
   return (
     <div className="space-y-20">

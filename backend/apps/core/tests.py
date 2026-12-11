@@ -5,8 +5,10 @@ from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.test import TransactionTestCase, override_settings
+from channels.layers import get_channel_layer
 
 from .consumers import ProfileUpdatesConsumer
+from apps.friends.models import Friendship
 
 User = get_user_model()
 
@@ -59,6 +61,25 @@ class ProfileUpdatesConsumerTests(TransactionTestCase):
     def is_online(self):
         return User.objects.values_list("is_online", flat=True).get(pk=self.user.pk)
 
+    @database_sync_to_async
+    def create_friend_and_stranger(self):
+        friend = User.objects.create_user(
+            username="profile_friend",
+            email="profile_friend@example.com",
+            password="test-password",
+        )
+        stranger = User.objects.create_user(
+            username="profile_stranger",
+            email="profile_stranger@example.com",
+            password="test-password",
+        )
+        Friendship.objects.create(
+            sender=self.user,
+            receiver=friend,
+            status=Friendship.Status.ACCEPTED,
+        )
+        return friend, stranger
+
     async def test_anonymous_connections_are_rejected(self):
         with override_settings(
             CHANNEL_LAYERS={
@@ -96,6 +117,69 @@ class ProfileUpdatesConsumerTests(TransactionTestCase):
 
                 await second.disconnect()
                 self.assertFalse(await self.is_online())
+
+    async def test_presence_and_friendship_events_are_limited_to_the_users_involved(self):
+        friend, stranger = await self.create_friend_and_stranger()
+        redis = FakeRedis()
+        with override_settings(
+            CHANNEL_LAYERS={
+                "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+            }
+        ):
+            with patch("apps.core.consumers.Redis.from_url", return_value=redis):
+                owner_socket = WebsocketCommunicator(
+                    self.socket_app(self.user), "/ws/profile-updates/"
+                )
+                friend_socket = WebsocketCommunicator(
+                    self.socket_app(friend), "/ws/profile-updates/"
+                )
+                stranger_socket = WebsocketCommunicator(
+                    self.socket_app(stranger), "/ws/profile-updates/"
+                )
+                self.assertTrue((await owner_socket.connect())[0])
+                self.assertTrue((await friend_socket.connect())[0])
+                self.assertTrue((await stranger_socket.connect())[0])
+
+                await owner_socket.receive_json_from()
+                await owner_socket.receive_json_from()
+                await friend_socket.receive_json_from()
+                await stranger_socket.receive_json_from()
+
+                layer = get_channel_layer()
+                await layer.group_send(
+                    ProfileUpdatesConsumer.GROUP_NAME,
+                    {
+                        "type": "user_status",
+                        "user_id": self.user.pk,
+                        "is_online": True,
+                    },
+                )
+                self.assertEqual(
+                    (await owner_socket.receive_json_from())["user_id"], self.user.pk
+                )
+                self.assertEqual(
+                    (await friend_socket.receive_json_from())["user_id"], self.user.pk
+                )
+                self.assertTrue(await stranger_socket.receive_nothing(timeout=0.05))
+
+                await layer.group_send(
+                    ProfileUpdatesConsumer.GROUP_NAME,
+                    {
+                        "type": "friends.changed",
+                        "user_ids": [self.user.pk, friend.pk],
+                    },
+                )
+                self.assertEqual(
+                    (await owner_socket.receive_json_from())["type"], "friends.changed"
+                )
+                self.assertEqual(
+                    (await friend_socket.receive_json_from())["type"], "friends.changed"
+                )
+                self.assertTrue(await stranger_socket.receive_nothing(timeout=0.05))
+
+                await owner_socket.disconnect()
+                await friend_socket.disconnect()
+                await stranger_socket.disconnect()
 
 
 class ProtectedMediaTests(TransactionTestCase):

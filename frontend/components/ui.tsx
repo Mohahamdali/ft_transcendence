@@ -150,7 +150,6 @@ export function Avatar({
   );
 }
 
-/* Shared class names so every page uses the same Connecta look. */
 export const cardClass =
   "rounded-2xl border border-slate-200 bg-white";
 

@@ -135,7 +135,6 @@ export default function LoginForm() {
       }
 
       if (status === 401) {
-        // Pending login expired or too many attempts: back to the password step.
         setStep("password");
         setCode("");
         setFeedback({

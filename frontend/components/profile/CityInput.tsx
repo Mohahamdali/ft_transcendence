@@ -6,7 +6,6 @@ import { useI18n } from "@/lib/i18n";
 
 type City = { label: string; key: string };
 
-// Remove accents and lowercase so "Fès" matches "fe" and "Marrakech" matches "marr".
 function normalize(value: string) {
   return value
     .normalize("NFD")
@@ -18,7 +17,6 @@ function normalize(value: string) {
 let cache: City[] | null = null;
 let pending: Promise<City[]> | null = null;
 
-// /cities.json is sorted by population, so the biggest cities come first.
 function loadCities(): Promise<City[]> {
   if (cache) return Promise.resolve(cache);
   pending ??= fetch("/cities.json")
@@ -67,7 +65,6 @@ export default function CityInput({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, []);
 
-  // Match on the part before the comma so "Khou" or "Khouribga, Mo" both work.
   const suggestions = useMemo(() => {
     const query = normalize(value.split(",")[0]);
     if (!query) return [];

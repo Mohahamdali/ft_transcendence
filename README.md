@@ -6,7 +6,7 @@
 
 **Mini Facebook (Connecta)** is an educational social network. Users create an account (email and password, or 42), confirm their email, can turn on two-factor authentication, build a profile with an avatar and a cover, add friends and see who is online, publish posts with images and PDF files, react and comment, chat in real time, receive real-time notifications, and search people and posts. The interface is available in English, French and Arabic (with a full right-to-left layout), and backend messages and emails follow the chosen language. Users can download all their data and delete their account.
 
-**Evaluation status:** 15 modules are claimed for **20 points**. The subject counts at most 19 (14 mandatory + 5 bonus), so one point is a safety margin. Each one was tested live on 2026-12-11 (for 42 sign-in, only the redirect to 42: a full sign-in needs a real 42 account); see the Modules table and `docs/small-fixes-2026-12-10.md`.
+**Evaluation status:** 42 evaluation awarded **20/20** for the 15 selected modules. The local OAuth suite uses a mocked provider; this cleanup pass did not repeat a live sign-in.
 
 ## Instructions
 
@@ -168,10 +168,10 @@ Online presence connections and open chat rooms are temporary Redis data; `User.
 
 ## Features List
 
-| Feature | What works (tested live 2026-12-11) | Owner(s) |
+| Feature | Implemented functionality | Owner(s) |
 |---|---|---|
 | Registration and login | Email/password sign-up with email confirmation, salted password hashes, session cookie + CSRF, per-email and per-IP rate limits | S1 |
-| OAuth 42 and 2FA | Sign in with 42; TOTP 2FA with QR code, enable, login with code, reused code refused, disable | S1 |
+| OAuth 42 and 2FA | 42 authorization redirect and callback code; full external sign-in not verified. TOTP 2FA with QR code, enable, login with code, reused code refused, disable | S1 |
 | Profile and avatar | Edit bio, location, birth date (checked on both sides); avatar and cover with crop; default avatar | S4 (+ S1) |
 | Friends and presence | Send, accept, decline, cancel requests; remove friends; friends list with online status | S4 (+ S3) |
 | Posts, reactions and comments | Create, edit, delete posts with images and PDFs (progress bar, preview, remove one file); 4 reactions; comments | S2 |
@@ -188,7 +188,7 @@ Online presence connections and open chat rooms are temporary Redis data; `User.
 
 ## Modules
 
-**20 points claimed.** The subject counts at most 19 (14 mandatory + at most 5 bonus), so one point is a safety margin if a module is not accepted. Each module was tested live on 2026-12-11. The evaluation team decides which modules qualify.
+**20 points selected; officially evaluated at 20/20.** Automated suites cover the app's main modules. The OAuth suite uses mocked API responses, and this cleanup pass did not repeat a live 42 sign-in.
 
 | # | Module | Category | Type | Pts | Owner(s) | Status |
 |---|---|---|---|---|---|---|
@@ -201,19 +201,17 @@ Online presence connections and open chat rooms are temporary Redis data; `User.
 | 7 | File upload and management | Web | Minor | 1 | S2 (+ S4) | Works |
 | 8 | Advanced search (filters, sorting, pagination) | Web | Minor | 1 | S5 (+ S2) | Works |
 | 9 | Custom design system (10+ reusable components) | Web | Minor | 1 | S2 | Works (see Design System) |
-| 10 | Remote authentication with OAuth 2.0 (42) | User Management | Minor | 1 | S1 | Works; full 42 sign-in to re-test with a real account (secret valid until 2026-12-30) |
+| 10 | Remote authentication with OAuth 2.0 (42) | User Management | Minor | 1 | S1 | Officially evaluated; local redirect, state and callback tests use mocked API responses |
 | 11 | Two-factor authentication (2FA) | User Management | Minor | 1 | S1 | Works |
 | 12 | Support for multiple languages (3) | Accessibility and i18n | Minor | 1 | S4 (+ S1) | Works |
 | 13 | Right-to-left language support (Arabic) | Accessibility and i18n | Minor | 1 | S4 | Works |
 | 14 | GDPR compliance features | Data and Analytics | Minor | 1 | S1 (+ S4) | Works |
 | 15 | Public API (secured API key, rate limit, documentation, 5+ endpoints) | Web | Major | 2 | S1 | Works |
-| | **Total** | | | **20** | | Counted: at most 19 |
+| | **Total** | | | **20** | | 5 majors × 2 + 10 minors × 1; officially evaluated at 20/20 |
 
-Point check: Major 5 × 2 = 10, Minor 10 × 1 = 10, total **20** (19 counted at most).
+Point check: Major 5 × 2 = 10, Minor 10 × 1 = 10, total **20 selected**; 42 evaluation confirmed **20/20**.
 
 **Not claimed:** *Advanced chat features* (Gaming and UX, minor). Four of its six bullets work (blocking, profile access from the chat, history, typing indicators and read receipts), but "Invite users to play games directly from chat" and "Game/tournament notifications in chat" need a game, and this project has no game. Every bullet is required, so the module is not claimed; the chat features stay in the Features List.
-
-**Next module planned** for a larger margin: a Progressive Web App (Web, minor, 1 point). It is not claimed until it works.
 
 ### Justification and implementation
 

@@ -74,7 +74,6 @@ export default function Nav() {
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
 
-  // Reload the avatar after navigation or profile updates so changes show up immediately.
   useEffect(() => {
     if (!user) {
       setAvatar(null);
@@ -105,7 +104,6 @@ export default function Nav() {
     };
   }, [user?.id, pathname]);
 
-  // Single shared WebSocket listener for real-time profile avatar updates.
   useEffect(() => {
     if (!user) return;
     let ws: WebSocket | null = null;
@@ -157,7 +155,6 @@ export default function Nav() {
             );
           }
         } catch {
-          // ignore malformed messages
         }
       };
       ws.onclose = () => {
@@ -217,7 +214,6 @@ export default function Nav() {
             loadUnreadCount();
           }
         } catch {
-          // Ignore malformed server events.
         }
       };
       socket.onclose = () => {

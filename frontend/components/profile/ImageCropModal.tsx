@@ -8,7 +8,7 @@ import { useI18n } from "@/lib/i18n";
 type Props = {
   file: File;
   title: string;
-  aspect: number; // width / height, e.g. 1 for avatar, 16/5 for cover
+  aspect: number;
   outputWidth: number;
   outputHeight: number;
   circular?: boolean;
@@ -81,7 +81,6 @@ export default function ImageCropModal({
     return () => observer.disconnect();
   }, [aspect]);
 
-  // Base scale so the image always covers the crop frame at zoom = 1
   const baseScale = naturalSize
     ? Math.max(frameSize.w / naturalSize.w, frameSize.h / naturalSize.h)
     : 1;
@@ -158,7 +157,6 @@ export default function ImageCropModal({
         return;
       }
 
-      // Compute source rectangle in natural image coordinates
       const ratioToOutput = outputWidth / frameSize.w;
       const drawW = naturalSize.w * effectiveScale * ratioToOutput;
       const drawH = naturalSize.h * effectiveScale * ratioToOutput;
@@ -228,7 +226,6 @@ export default function ImageCropModal({
             </p>
           )}
 
-          {/* Interactive crop frame */}
           <div className="flex justify-center">
             <div
               ref={frameRef}
@@ -271,7 +268,6 @@ export default function ImageCropModal({
                 />
               )}
 
-              {/* Subtle grid overlay */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/40"
@@ -279,7 +275,6 @@ export default function ImageCropModal({
             </div>
           </div>
 
-          {/* Zoom controls */}
           <div className="flex items-center gap-3">
             <button
               type="button"

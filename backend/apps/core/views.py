@@ -16,7 +16,6 @@ from rest_framework.response import Response
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def health(request):
-    # Development-only diagnostic endpoint. Restrict details in production.
     with connection.cursor() as cursor:
         cursor.execute('SELECT 1')
     with Redis.from_url(settings.REDIS_URL) as redis:

@@ -16,7 +16,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.notifications.models import Notification
-from apps.notifications.services import create_notification, notify_post_interactors
+from apps.notifications.services import create_notification
 from apps.friends.models import Friendship
 from .models import Comment, Like, Post, PostAttachment
 from .serializers import (
@@ -24,6 +24,7 @@ from .serializers import (
     ALLOWED_ATTACHMENT_TYPES,
     MAX_ATTACHMENTS_PER_POST,
     MAX_ATTACHMENT_SIZE,
+    attachment_format_is_valid,
     CommentSerializer,
     PostAttachmentSerializer,
     PostSerializer,
@@ -118,6 +119,15 @@ def posts_list(request):
         if uploaded_file.size > MAX_ATTACHMENT_SIZE:
             return Response(
                 {"attachments": gettext("Each file must be 5 MB or smaller.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not attachment_format_is_valid(uploaded_file):
+            return Response(
+                {
+                    "attachments": gettext(
+                        "Only JPEG, PNG, GIF, WebP images and PDF files are allowed."
+                    )
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

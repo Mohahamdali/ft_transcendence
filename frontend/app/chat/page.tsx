@@ -303,7 +303,6 @@ export default function ChatPage() {
     <main className="w-full max-w-none p-2 sm:p-4">
       <div className="flex h-[calc(100dvh-11rem)] min-h-[32rem] overflow-hidden rounded-2xl bg-white shadow-xl shadow-brand-900/10 ring-1 ring-brand-100">
         
-        {/* Colonne de gauche : Liste des discussions */}
         <aside
           className={`flex w-full min-h-0 flex-col border-r border-slate-100 bg-white sm:w-80 md:w-96 ${
             activeContact ? "hidden sm:flex" : "flex"
@@ -394,7 +393,6 @@ export default function ChatPage() {
           </div>
         </aside>
 
-        {/* Colonne de droite : Fil de discussion */}
         <section
           className={`min-w-0 flex-1 flex-col bg-slate-50/40 ${
             activeContact ? "flex" : "hidden sm:flex"
@@ -402,10 +400,8 @@ export default function ChatPage() {
         >
           {activeContact ? (
             <>
-              {/* En-tête de la discussion */}
               <header className="flex items-center justify-between px-6 py-4 bg-white border-b border-slate-100 shadow-sm">
                 <div className="flex items-center gap-3">
-                  {/* Bouton retour visible uniquement sur mobile */}
                   <button
                     type="button"
                     onClick={() => setActiveContact(null)}
@@ -454,7 +450,6 @@ export default function ChatPage() {
                 </button>
               </header>
 
-              {/* Messages défilants */}
               <div className="flex-1 overflow-y-auto p-6 space-y-3">
                 {errorMessage && (
                   <p role="alert" className="text-sm text-rose-600">
@@ -518,7 +513,6 @@ export default function ChatPage() {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Champ d'envoi */}
               {activeContact.blocked_by_me || activeContact.blocked_me ? null : (
                 <form onSubmit={sendMessage} className="p-4 bg-white border-t border-slate-100 flex items-center gap-2">
                   <input

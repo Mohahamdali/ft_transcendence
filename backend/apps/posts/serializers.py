@@ -1,4 +1,5 @@
 
+from PIL import Image
 from django.db.models import Count
 from django.utils.translation import gettext
 from rest_framework import serializers
@@ -16,6 +17,32 @@ ALLOWED_ATTACHMENT_TYPES = {
 ALLOWED_ATTACHMENT_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".pdf"}
 MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024
 MAX_ATTACHMENTS_PER_POST = 10
+IMAGE_FORMATS_BY_CONTENT_TYPE = {
+    "image/jpeg": "JPEG",
+    "image/png": "PNG",
+    "image/gif": "GIF",
+    "image/webp": "WEBP",
+}
+
+
+def attachment_format_is_valid(uploaded_file):
+    content_type = uploaded_file.content_type
+    try:
+        uploaded_file.seek(0)
+        if content_type == "application/pdf":
+            return uploaded_file.read(5) == b"%PDF-"
+
+        expected_format = IMAGE_FORMATS_BY_CONTENT_TYPE.get(content_type)
+        if expected_format is None:
+            return False
+        with Image.open(uploaded_file) as image:
+            actual_format = image.format
+            image.verify()
+        return actual_format == expected_format
+    except Exception:
+        return False
+    finally:
+        uploaded_file.seek(0)
 
 
 class PostAttachmentSerializer(serializers.ModelSerializer):

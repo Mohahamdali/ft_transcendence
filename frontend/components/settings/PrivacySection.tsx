@@ -21,7 +21,6 @@ export function PrivacySection({ username }: { username: string }) {
   const [exportFeedback, setExportFeedback] = useState<Feedback>(null);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
-  // Accounts made with 42 have no password: the backend asks for the username instead.
   const [confirmMode, setConfirmMode] = useState<"password" | "username">("password");
   const [confirmValue, setConfirmValue] = useState("");
   const [deleting, setDeleting] = useState(false);

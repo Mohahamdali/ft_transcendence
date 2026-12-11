@@ -138,8 +138,6 @@ export default function EditProfilePage() {
         croppedFile,
         setUploadProgress
       );
-      // The upload is near-instant on a fast connection, so hold the completed
-      // bar briefly to let the fill animation play and stay visible.
       setUploadProgress(100);
       await new Promise((resolve) => setTimeout(resolve, 700));
       setProfile(updated);
@@ -236,7 +234,6 @@ export default function EditProfilePage() {
       )}
 
       <section className={`p-6 sm:p-8 ${cardClass}`}>
-        {/* Cover Image Section */}
         <div className="mb-8 border-b border-slate-100 pb-8">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
@@ -304,7 +301,6 @@ export default function EditProfilePage() {
           </div>
         </div>
 
-        {/* Profile Picture (Avatar) Section */}
         <div className="mb-8 flex flex-wrap items-center gap-5 border-b border-slate-100 pb-8">
           <Avatar
             name={profile.username}

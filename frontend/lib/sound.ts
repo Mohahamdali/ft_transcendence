@@ -1,7 +1,5 @@
 "use client";
 
-// Small sound effects built with the Web Audio API (no audio files needed).
-
 let ctx: AudioContext | null = null;
 let unlockInstalled = false;
 
@@ -15,7 +13,6 @@ function getContext(): AudioContext | null {
   return ctx;
 }
 
-/** Browsers only allow sound after a user gesture: resume audio on the first click/key. */
 export function installAudioUnlock() {
   if (unlockInstalled || typeof window === "undefined") return;
   unlockInstalled = true;
@@ -47,11 +44,9 @@ function playTones(tones: { freq: number; at: number; length: number }[], volume
       osc.stop(start + tone.length + 0.05);
     }
   } catch {
-    // Sound is optional: ignore errors (e.g. autoplay blocked).
   }
 }
 
-/** Two-tone "ding" for notifications. */
 export function playNotificationSound() {
   playTones([
     { freq: 880, at: 0, length: 0.25 },
@@ -59,7 +54,6 @@ export function playNotificationSound() {
   ]);
 }
 
-/** Quick rising "pop-pop" for new messages (different from notifications). */
 export function playMessageSound() {
   playTones(
     [
@@ -70,7 +64,6 @@ export function playMessageSound() {
   );
 }
 
-/** Format a badge count like Facebook: +1, +2 … 99+ */
 export function badgeLabel(count: number): string {
   return count > 99 ? "99+" : `+${count}`;
 }

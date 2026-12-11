@@ -94,6 +94,25 @@ class FriendshipApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_unrelated_user_cannot_accept_or_cancel_another_users_request(self):
+        stranger = User.objects.create_user(
+            username="stranger", email="stranger@example.test", password="test-password-123"
+        )
+        request = Friendship.objects.create(sender=self.alice, receiver=self.bob)
+        self.client.force_authenticate(stranger)
+
+        accepted = self.client.post(
+            f"/api/friends/accept-request/{request.pk}/", {}, format="json"
+        )
+        canceled = self.client.post(
+            f"/api/friends/cancel-request/{request.pk}/", {}, format="json"
+        )
+
+        self.assertEqual(accepted.status_code, 404)
+        self.assertEqual(canceled.status_code, 404)
+        request.refresh_from_db()
+        self.assertEqual(request.status, Friendship.Status.PENDING)
+
     def test_get_user_friends_with_mutual_counts(self):
         carol = User.objects.create_user(
             username="carol", email="carol@example.test", password="test-password-123"
@@ -101,7 +120,6 @@ class FriendshipApiTests(APITestCase):
         dave = User.objects.create_user(
             username="dave", email="dave@example.test", password="test-password-123"
         )
-        # alice <-> bob, alice <-> carol, bob <-> carol, bob <-> dave
         Friendship.objects.create(
             sender=self.alice, receiver=self.bob, status=Friendship.Status.ACCEPTED
         )
@@ -119,7 +137,7 @@ class FriendshipApiTests(APITestCase):
         response = self.client.get(f"/api/friends/user/{self.bob.pk}/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["friends_count"], 3)
-        self.assertEqual(response.data["mutual_count"], 1)  # carol
+        self.assertEqual(response.data["mutual_count"], 1)
         by_name = {f["username"]: f for f in response.data["friends"]}
-        self.assertEqual(by_name["carol"]["mutual_count"], 1)  # bob is mutual
-        self.assertEqual(by_name["dave"]["mutual_count"], 1)  # bob is mutual
+        self.assertEqual(by_name["carol"]["mutual_count"], 1)
+        self.assertEqual(by_name["dave"]["mutual_count"], 1)

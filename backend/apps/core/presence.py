@@ -1,10 +1,3 @@
-"""Shared online-presence tracking.
-
-Every open WebSocket of a user (site-wide connection in the nav bar, chat rooms)
-is stored in a Redis sorted set with a timestamp. A user is online while at
-least one connection has sent a heartbeat recently.
-The chat consumer uses the same key, so both stay in sync.
-"""
 import time
 
 from asgiref.sync import async_to_sync
@@ -33,7 +26,6 @@ def _save_status(user_id, is_online):
 
 
 async def update_presence(redis, channel_layer, user_id, channel_name, connected):
-    """Add/refresh (connected=True) or remove this connection, then save + broadcast status."""
     key = presence_key(user_id)
     now = time.time()
     if connected:
@@ -57,7 +49,6 @@ def async_redis():
 
 
 def force_offline(user_id):
-    """Used on logout: forget every connection and mark the user offline now."""
     try:
         SyncRedis.from_url(settings.REDIS_URL).delete(presence_key(user_id))
     except Exception:

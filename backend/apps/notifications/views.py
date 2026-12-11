@@ -1,4 +1,3 @@
-from django.db.models import F
 from django.utils.translation import gettext
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination

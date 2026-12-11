@@ -67,7 +67,6 @@ class ProfileImageTests(APITestCase):
         self.assertFalse(profile.cover.storage.exists(second_cover_name))
         self.assertEqual(profile.avatar.name, avatar_name)
 
-        # Cleanup remaining test avatar
         profile.avatar.delete(save=True)
 
     def test_remove_avatar_clears_storage(self):

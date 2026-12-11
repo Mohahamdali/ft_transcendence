@@ -312,8 +312,13 @@ class NotificationConsumerTests(TransactionTestCase):
             socket = WebsocketCommunicator(
                 self.make_socket_app(self.alice), "/ws/notifications/"
             )
+            other_socket = WebsocketCommunicator(
+                self.make_socket_app(self.bob), "/ws/notifications/"
+            )
             accepted, _ = await socket.connect()
             self.assertTrue(accepted)
+            other_accepted, _ = await other_socket.connect()
+            self.assertTrue(other_accepted)
 
             await database_sync_to_async(create_notification)(
                 recipient=self.alice,
@@ -325,8 +330,10 @@ class NotificationConsumerTests(TransactionTestCase):
             event = json.loads(await socket.receive_from())
             self.assertEqual(event["type"], "notification")
             self.assertEqual(event["notification"]["actor_username"], "bob")
+            self.assertTrue(await other_socket.receive_nothing(timeout=0.05))
 
             await socket.disconnect()
+            await other_socket.disconnect()
 
     async def test_friend_request_is_pushed_to_connected_recipient(self):
         with override_settings(

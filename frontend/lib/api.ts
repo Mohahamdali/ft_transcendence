@@ -147,8 +147,6 @@ export function errorText(data: unknown): string | null {
   }
   return null;
 }
-/// added by maen-naj for deleting
-
 export async function apiDelete(
   path: string,
 ): Promise<ApiResult> {
@@ -175,8 +173,6 @@ export async function apiDelete(
     window.clearTimeout(timeout);
   }
 }
-
-// added by maen-naj for updating hehe 
 
 export async function apiPatch<T = Record<string, unknown>>(
   path: string,

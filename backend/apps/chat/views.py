@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification
 from apps.profiles.models import Profile
-from .models import ChatBlock, Conversation
+from .models import ChatBlock
 from .serializers import ConversationSerializer, MessageSerializer
 from .services import (
     chat_block_status,

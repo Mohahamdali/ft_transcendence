@@ -1,5 +1,3 @@
-# Serializer hiya li katkhali DRF change les donnees dyali mn DB l JSON format bach Frontend i9dar i9raha l3akso shih
-
 import datetime
 
 from django.utils import timezone
@@ -8,7 +6,7 @@ from PIL import Image
 from rest_framework import serializers
 from .models import Profile
 
-MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024  # 5 MB
+MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024
 ALLOWED_IMAGE_CONTENT_TYPES = {
     "image/jpeg",
     "image/png",

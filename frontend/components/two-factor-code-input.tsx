@@ -2,7 +2,6 @@
 
 import { inputClass } from "./ui";
 
-/* A single 6-digit input for authenticator codes. Keeps only digits. */
 export function TwoFactorCodeInput({
   id,
   value,

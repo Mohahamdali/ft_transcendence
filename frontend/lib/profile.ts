@@ -1,5 +1,3 @@
-// Client API du profil (Django: /api/profile/...)
-
 export type Profile = {
   id: number;
   user_id: number;
@@ -41,7 +39,6 @@ export type ProfileUpdate = {
   location?: string;
 };
 
-// Get CSRF Cookie
 function getCookie(name: string): string | null {
   for (const cookie of document.cookie.split(";")) {
     const [key, ...value] = cookie.trim().split("=");
@@ -54,7 +51,6 @@ function getCookie(name: string): string | null {
   return null;
 }
 
-// Get CSRF Token from Django
 async function getCsrfToken(): Promise<string> {
   const response = await fetch("/api/users/csrf/", {
     credentials: "same-origin",
@@ -72,7 +68,6 @@ async function getCsrfToken(): Promise<string> {
 
 export const PROFILE_CHANGED_EVENT = "profile-changed";
 
-// Handle API response
 async function handleResponse(response: Response): Promise<Profile> {
   const data = await response.json().catch(() => null);
 
@@ -99,7 +94,6 @@ function notifyProfileChanged(profile: Profile): Profile {
   return profile;
 }
 
-// GET: My Profile
 export async function fetchMyProfile(): Promise<Profile> {
   const response = await fetch("/api/profile/me/", {
     credentials: "same-origin",
@@ -109,7 +103,6 @@ export async function fetchMyProfile(): Promise<Profile> {
   return handleResponse(response);
 }
 
-// GET: autre user s Profile
 export async function fetchUserProfile(
   userId: string | number
 ): Promise<Profile> {
@@ -124,7 +117,6 @@ export async function fetchUserProfile(
   return handleResponse(response);
 }
 
-// PATCH: Update My Profile
 export async function updateMyProfile(
   profileData: ProfileUpdate
 ): Promise<Profile> {
@@ -144,8 +136,6 @@ export async function updateMyProfile(
   return notifyProfileChanged(await handleResponse(response));
 }
 
-// PATCH: Upload Avatar or Cover
-// Extract the same error message handleResponse() would, from a parsed body.
 function profileErrorMessage(data: unknown, status: number): string {
   const fieldError =
     data && typeof data === "object"
@@ -169,7 +159,6 @@ export async function uploadProfileImage(
   const formData = new FormData();
   formData.append(field, file);
 
-  // XMLHttpRequest (not fetch) so we can report real-time upload progress.
   const profile = await new Promise<Profile>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("PATCH", "/api/profile/me/");
@@ -244,8 +233,6 @@ export async function removeProfileImage(
 }
 
 
-// Les URLs d'avatar peuvent être absolues (http://backend/...). On garde
-// seulement le chemin /media/... pour que nginx serve toujours l'image en https.
 export function avatarSrc(avatar: string | null | undefined): string | null {
   if (!avatar) return null;
   if (avatar.startsWith("/")) return avatar;

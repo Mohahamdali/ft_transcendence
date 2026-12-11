@@ -3,7 +3,6 @@ import os
 from django.core.asgi import get_asgi_application
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
-# Initialize Django before importing routing or middleware that may use models.
 django_asgi_app = get_asgi_application()
 
 from channels.auth import AuthMiddlewareStack

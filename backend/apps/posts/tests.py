@@ -1,5 +1,7 @@
+import io
 import tempfile
 
+from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -13,6 +15,13 @@ from rest_framework.test import APIClient, APITestCase
 from .models import Like, Post, PostAttachment
 
 User = get_user_model()
+
+
+def png_bytes():
+    image = Image.new("RGB", (2, 2), "blue")
+    output = io.BytesIO()
+    image.save(output, format="PNG")
+    return output.getvalue()
 
 
 class PostReactionTests(APITestCase):
@@ -194,7 +203,7 @@ class AttachmentTypeTests(APITestCase):
     def upload(self, name, content_type):
         return self.client.post(
             "/api/posts/",
-            {"content": "file", "attachments": SimpleUploadedFile(name, b"\x89PNG\r\n\x1a\n", content_type=content_type)},
+            {"content": "file", "attachments": SimpleUploadedFile(name, png_bytes(), content_type=content_type)},
             format="multipart",
         )
 
@@ -205,6 +214,33 @@ class AttachmentTypeTests(APITestCase):
 
     def test_image_with_matching_extension_is_accepted(self):
         response = self.upload("photo.PNG", "image/png")
+        self.assertEqual(response.status_code, 201)
+
+    def test_mislabeled_file_contents_are_rejected(self):
+        response = self.client.post(
+            "/api/posts/",
+            {
+                "content": "file",
+                "attachments": SimpleUploadedFile(
+                    "photo.png", b"<html>not an image</html>", content_type="image/png"
+                ),
+            },
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(PostAttachment.objects.exists())
+
+    def test_pdf_with_a_pdf_header_is_accepted(self):
+        response = self.client.post(
+            "/api/posts/",
+            {
+                "content": "file",
+                "attachments": SimpleUploadedFile(
+                    "document.pdf", b"%PDF-1.4\n", content_type="application/pdf"
+                ),
+            },
+            format="multipart",
+        )
         self.assertEqual(response.status_code, 201)
 
     def test_deleting_a_post_removes_its_files(self):
@@ -279,3 +315,40 @@ class DeleteOneAttachmentTests(APITestCase):
         response = self.client.delete(f"/api/posts/{post.pk}/attachments/{attachment.pk}/")
         self.assertEqual(response.status_code, 400)
         self.assertTrue(PostAttachment.objects.filter(pk=attachment.pk).exists())
+
+
+class UserResourceAuthorizationTests(APITestCase):
+    def setUp(self):
+        self.author = User.objects.create_user(
+            username="resource_author",
+            email="resource_author@example.test",
+            password="test-password-123",
+        )
+        self.other = User.objects.create_user(
+            username="resource_other",
+            email="resource_other@example.test",
+            password="test-password-123",
+        )
+        self.post = Post.objects.create(author=self.author, content="Keep this post")
+        self.comment = self.post.comments.create(
+            user=self.author, content="Keep this comment"
+        )
+
+    def test_another_user_cannot_edit_or_delete_post_or_comment(self):
+        self.client.force_authenticate(self.other)
+
+        post_edit = self.client.patch(
+            f"/api/posts/{self.post.pk}/", {"content": "Tampered"}, format="json"
+        )
+        post_delete = self.client.delete(f"/api/posts/{self.post.pk}/")
+        comment_delete = self.client.delete(
+            f"/api/posts/{self.post.pk}/comments/{self.comment.pk}/"
+        )
+
+        self.assertEqual(post_edit.status_code, 403)
+        self.assertEqual(post_delete.status_code, 403)
+        self.assertEqual(comment_delete.status_code, 403)
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.content, "Keep this post")
+        self.assertTrue(Post.objects.filter(pk=self.post.pk).exists())
+        self.assertTrue(self.post.comments.filter(pk=self.comment.pk).exists())

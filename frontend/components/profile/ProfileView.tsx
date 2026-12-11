@@ -324,7 +324,6 @@ export function ProfileView({
         </p>
       )}
 
-      {/* Cover + Profile Picture Header (matching home page card design) */}
       <section className="overflow-hidden rounded-3xl bg-white shadow-xl shadow-brand-900/10 ring-1 ring-brand-100">
         <div className="relative h-40 sm:h-48">
           {cover ? (
@@ -445,9 +444,7 @@ export function ProfileView({
         </div>
       </section>
 
-      {/* Two-column layout: Left = Static Info & Media Previews, Right = Interactive Feed */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[22.5rem_minmax(0,1fr)]">
-        {/* Left Column */}
         <aside className="space-y-5 lg:sticky lg:top-5">
           <ProfileIntroCard profile={profile} birthDate={birthDate} />
 
@@ -462,7 +459,6 @@ export function ProfileView({
           <ProfilePhotosCard photos={photos} loading={loadingPhotos} />
         </aside>
 
-        {/* Right Column */}
         <div className={styles.feedColumn}>
           {isMe && (
             <PostComposer
