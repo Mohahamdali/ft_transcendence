@@ -2,17 +2,11 @@
 
 # Mini Facebook — ft_transcendence
 
-> **Development prototype.** The implementation is broader than the original scaffold, but it is not ready to claim the subject's 14 module points. See `docs/SUBJECT_COMPLIANCE.md` for current evidence and known failures.
-
 ## Description
 
-**Mini Facebook (Connecta)** is an educational social network. The current code includes accounts, profiles, friends, posts and reactions, comments, real-time chat, notifications, search, and English/French/Arabic interface resources. Some integrations are incomplete; verified status is recorded in `docs/PROJECT_AUDIT.md`.
+**Mini Facebook (Connecta)** is an educational social network. Users create an account (email and password, or 42), confirm their email, can turn on two-factor authentication, build a profile with an avatar and a cover, add friends and see who is online, publish posts with images and PDF files, react and comment, chat in real time, receive real-time notifications, and search people and posts. The interface is available in English, French and Arabic (with a full right-to-left layout), and backend messages and emails follow the chosen language. Users can download all their data and delete their account.
 
-**Evaluation status:** the latest conservative module audit verifies **10 of the required 14 points**. Search routing, GDPR completeness, and browser-level verification remain open; friend-request notification delivery passes backend tests.
-
-**Implemented features:** email/password accounts, profiles and avatars, friends and presence, paginated posts with images/reactions/comments, persistent real-time chat with typing/read receipts/blocking, and Docker deployment over local HTTPS/WSS.
-
-**Partial or unverified:** 42 OAuth, 2FA, complete translations/RTL, notifications, advanced search, GDPR export/deletion, upload safety, browser/device behavior, and legal review. Do not claim these as complete modules without re-testing them.
+**Evaluation status:** 14 modules are claimed for **18 points** (14 mandatory + 4 bonus). Each one was tested live on 2026-12-11; see the Modules table and `docs/small-fixes-2026-12-10.md`.
 
 ## Instructions
 
@@ -54,7 +48,7 @@ Common commands:
 | `make dbshell` | Open the PostgreSQL console |
 | `make fclean` | **Permanently delete all project volumes**, including database data and development certificates |
 
-Start the project before running checks, tests, database commands or shells. Django management commands run in the backend container. The backend applies migrations automatically at startup. Run `make up` after changing code or generating migrations: the running services use code copied into their images, and `make restart` does not update it.
+Start the project before running checks, tests, database commands or shells. `make makemigrations` runs in a temporary backend container with `./backend` mounted, so the new migration files are written to your machine and belong to your user; the other Django commands (`make test`, `make migrate`, `make manage`, ...) run inside the running backend container. The backend applies migrations automatically at startup. Run `make up` after changing code or generating migrations: the running services use code copied into their images, and `make restart` does not update it.
 
 Environment variables are read from `.env` (never committed). `.env.example` lists every variable with a safe placeholder value.
 
@@ -64,13 +58,13 @@ Stop without deleting data: `make down`. Reset stored data **permanently**: `mak
 
 | Login | Student | Assigned role(s) | Responsibilities |
 |---|---|---|---|
-| `mhamdali` | S1 | Developer (+ PO or PM, to confirm) | Authentication, user model and permissions, database schema and migrations, OAuth 42, 2FA, GDPR tools |
-| `maen-naj` | S2 | Developer (+ PO or PM, to confirm) | Posts, comments, likes, feed and pagination, file upload, ORM usage, design system |
+| `mhamdali` | S1 | Developer + **[PO / PM / none: to fill in]** | Authentication, user model and permissions, database schema and migrations, OAuth 42, 2FA, GDPR tools |
+| `maen-naj` | S2 | Developer + **[PO / PM / none: to fill in]** | Posts, comments, likes, feed and pagination, file upload, ORM usage, design system |
 | `abkaram` | S3 | **Tech Lead** + Developer | Architecture and code quality, Django Channels, WebSockets, Redis channel layer, chat, advanced chat, online status |
-| `wikhamli` | S4 | Developer (+ PO or PM, to confirm) | Profile page, friend requests and friends list, avatar, internationalization, right-to-left support |
-| `eerriyag` | S5 | Developer (+ PO or PM, to confirm) | Notifications, advanced search, Docker Compose, Nginx and HTTPS, Privacy Policy and Terms of Service, tests |
+| `wikhamli` | S4 | Developer + **[PO / PM / none: to fill in]** | Profile page, friend requests and friends list, avatar, internationalization, right-to-left support |
+| `eerriyag` | S5 | Developer + **[PO / PM / none: to fill in]** | Notifications, advanced search, Docker Compose, Nginx and HTTPS, Privacy Policy and Terms of Service, tests |
 
-The subject requires the roles **PO, PM and Tech Lead** to be assigned. The Tech Lead is decided; **the PO and the PM must still be named among S1, S2, S4 and S5 and recorded here.** Every student also works as a developer on both backend and frontend.
+The subject requires the roles **PO, PM and Tech Lead** to be documented. The Tech Lead is S3. **[To fill in by the team: who is the PO and who is the PM.]** Every student also works as a developer on both backend and frontend.
 
 ## Project Management
 
@@ -153,61 +147,70 @@ Neutral greys come from Tailwind `slate` (page background `slate-50`, borders `s
 
 ## Database Schema
 
-See `docs/database-schema.md` for the diagram. Core entities and relations:
+PostgreSQL, accessed only through the Django ORM. Full field list, relations and `on_delete` rules: `docs/database-schema.md`.
 
-| Entity | Key fields | Relations |
+| Table (model) | Key fields (type) | Relations |
 |---|---|---|
-| `User` | email/username, encoded password, profile/auth fields | Owns posts, reactions, comments and messages; joins friendships and conversations |
-| `Profile` | one-to-one user, avatar, cover, location, birth date | Extended profile data |
-| `Post` / `PostAttachment` | author/content/dates; file metadata | Posts own attachments, likes and comments |
-| `Like` / `Comment` | user, post, reaction/content | Unique reaction per user and post |
-| `Conversation` / `Message` | participants, direct-room name; sender/content/read date | Persistent two-person chat history |
-| `ChatBlock` / `Friendship` | two user references and timestamps/status | Directed chat blocks; directed friend requests |
-| `Notification` | recipient, optional actor, event and read state | Persistent in PostgreSQL; delivered over a user Channels group |
+| `users_user` (`User`) | `username` (varchar 150, unique), `email` (varchar 254, unique), `password` (salted PBKDF2 hash), `email_verified` (bool), `bio` (text, 250), `is_online` (bool), `last_seen` (datetime, null), `intra_id` (int, unique, null), `totp_secret` (varchar 32), `two_factor_enabled` (bool), `totp_last_step` (bigint, null) | Author of posts, likes, comments, messages; side of friendships, blocks, notifications |
+| `profiles_profile` (`Profile`) | `avatar`, `cover` (image, null), `date_of_birth` (date, null), `location` (varchar 100) | One-to-one with `User` (cascade) |
+| `posts_post` (`Post`) | `content` (text), `created_at`, `updated_at` | `author` → `User` (cascade) |
+| `posts_postattachment` (`PostAttachment`) | `file`, `file_name` (varchar 255), `file_type` (varchar 100), `file_size` (int) | `post` → `Post` (cascade) |
+| `posts_like` (`Like`) | `reaction` (liked / haha / sad / angry) | `user` → `User`, `post` → `Post` (cascade); unique per user and post |
+| `posts_comment` (`Comment`) | `content` (text) | `user` → `User`, `post` → `Post` (cascade) |
+| `friends_friendship` (`Friendship`) | `status` (pending / accepted / rejected) | `sender`, `receiver` → `User` (cascade); unique per direction, no self-request |
+| `chat_conversation` (`Conversation`) | `name` (varchar 255, unique, `dm_<id>_<id>`), `explicitly_started` (bool) | Many-to-many `participants` ↔ `User` |
+| `chat_message` (`Message`) | `content` (text, 2000), `read_at` (datetime, null) | `conversation` → `Conversation`, `sender` → `User` (cascade) |
+| `chat_chatblock` (`ChatBlock`) | `created_at` | `blocker`, `blocked` → `User` (cascade); unique pair, no self-block |
+| `notifications_notification` (`Notification`) | `event_type` (17 types), `message` (varchar 300), `target_url`, `is_read` (bool) | `recipient` → `User` (cascade), `actor` → `User` (set null) |
 
-Presence connection IDs are temporary Redis data; `User.is_online` and `last_seen` are PostgreSQL fields. See `docs/database-schema.md` for fields, constraints, and the relationship diagram.
+Online presence connections and open chat rooms are temporary Redis data; `User.is_online` and `last_seen` are stored in PostgreSQL.
 
 ## Features List
 
-| Feature | Current implementation / status | Assigned owner(s) |
+| Feature | What works (tested live 2026-12-11) | Owner(s) |
 |---|---|---|
-| Registration and login | Email/password and session cookies exist; live login was verified. Automated tests submit outdated payloads. | S1 |
-| OAuth 42 and 2FA | Code exists; external OAuth and full TOTP journey not verified in this audit. | S1 |
-| Profile and avatar | Profile editing and image upload endpoints exist; upload security needs hardening. | S4 (+ S1) |
-| Friends and presence | Friend APIs and online fields exist; presence is tracked across profile WebSocket tabs. | S4 (+ S3) |
-| Posts, reactions and comments | CRUD/feed and server-side reaction update exist; Like/Unlike broadcasts to open feeds. | S2 |
-| Chat | Persistent WebSocket messaging, history, typing/read receipts and block checks; backend tests pass. | S3 |
-| Notifications | Friend-request lifecycle and Channels delivery pass backend tests; browser UI was not manually verified. | S5 (+ S3) |
-| Search | Search implementation exists but is not included in root URL routes; endpoint tests return 404. | S5 (+ S2) |
-| Languages and RTL | Three locale files and direction handling exist; full coverage is unverified. | S4 |
-| GDPR | Export omits social content; deletion may leave uploaded files; email delivery is not configured. | S1 (+ S4) |
-| Legal pages | Translated copy now reflects implemented and incomplete data practices; legal review remains required. | S5 |
-| Deployment | One Compose file, HTTPS/WSS gateway, PostgreSQL, Django/Channels, Redis and Next.js. | S5 |
+| Registration and login | Email/password sign-up with email confirmation, salted password hashes, session cookie + CSRF, per-email and per-IP rate limits | S1 |
+| OAuth 42 and 2FA | Sign in with 42; TOTP 2FA with QR code, enable, login with code, reused code refused, disable | S1 |
+| Profile and avatar | Edit bio, location, birth date (checked on both sides); avatar and cover with crop; default avatar | S4 (+ S1) |
+| Friends and presence | Send, accept, decline, cancel requests; remove friends; friends list with online status | S4 (+ S3) |
+| Posts, reactions and comments | Create, edit, delete posts with images and PDFs (progress bar, preview, remove one file); 4 reactions; comments | S2 |
+| Chat | Real-time direct messages with history, typing indicator, read receipts | S3 |
+| Advanced chat (feature, not claimed as a module) | Blocking, profile access from the chat, history, typing and read receipts | S3 |
+| Notifications | Real-time bell for posts, comments, reactions, friends, chat messages, profile updates and blocks | S5 (+ S3) |
+| Search | People and posts with filters (online, author), sorting and pagination | S5 (+ S2) |
+| Uploads | Type, size and count checked in the browser and on the server; files only for logged-in users | S2 (+ S4) |
+| Languages and RTL | English, French, Arabic; switcher in the top bar; Arabic right-to-left; backend messages and emails translated | S4 |
+| GDPR | Data export (JSON), account deletion with confirmation, confirmation emails; files and empty conversations removed | S1 (+ S4) |
+| Legal pages | Privacy Policy and Terms of Service in 3 languages, linked from every page's footer | S5 |
+| Deployment | One `make` command; Docker Compose; Nginx with HTTPS and WSS; `.env` + `.env.example` | S5 |
 
 ## Modules
 
-**Audit result: 10 verified points of the required 14.** The table marks modules that have evidence separately from those not counted. A module earns points only when the full feature works and can be demonstrated.
+**18 points claimed** (14 mandatory + 4 bonus; the subject counts at most 19). Each module was tested live on 2026-12-11. The evaluation team decides which modules qualify.
 
-| # | Module | Category | Type | Pts | Owner(s) | Audit |
+| # | Module | Category | Type | Pts | Owner(s) | Status |
 |---|---|---|---|---|---|---|
-| 1 | Framework for frontend and backend (Next.js + Django) | Web | Major | 2 | All | Verified |
-| 2 | Real-time features with WebSockets | Web | Major | 2 | S3 | Verified |
-| 3 | User interaction (chat, profile, friends) | Web | Major | 2 | S3 (chat), S4 (profile, friends) | Verified on backend |
-| 4 | Standard user management and authentication | User Management | Major | 2 | S1 | Implemented; old tests fail |
-| 5 | ORM for the database | Web | Minor | 1 | S2 (+ S1) | Verified |
-| 6 | Notification system | Web | Minor | 1 | S5 (+ S3) | Candidate; see audit |
-| 7 | File upload and management | Web | Minor | 1 | S2 (+ S4) | Candidate; see audit |
-| 8 | Advanced search (filters, sorting, pagination) | Web | Minor | 1 | S5 (+ S2) | Candidate; see audit |
-| 9 | Custom design system (10+ reusable components) | Web | Minor | 1 | S2 | Candidate; see audit |
-| 10 | Remote authentication with OAuth 2.0 (42) | User Management | Minor | 1 | S1 | Candidate; see audit |
-| 11 | Two-factor authentication (2FA) | User Management | Minor | 1 | S1 | Candidate; see audit |
-| 12 | Support for multiple languages (3) | Accessibility and i18n | Minor | 1 | S4 | Candidate; see audit |
-| 13 | Right-to-left language support (Arabic) | Accessibility and i18n | Minor | 1 | S4 | Candidate; see audit |
-| 14 | GDPR compliance features | Data and Analytics | Minor | 1 | S1 (+ S4) | Candidate; see audit |
-| 15 | Advanced chat features | Gaming and UX | Minor | 1 | S3 | Verified |
-| | **Potential total** | | | **19** | | Only 10 currently verified |
+| 1 | Framework for frontend and backend (Next.js + Django) | Web | Major | 2 | All | Works |
+| 2 | Real-time features with WebSockets | Web | Major | 2 | S3 | Works |
+| 3 | User interaction (chat, profile, friends) | Web | Major | 2 | S3 (chat), S4 (profile, friends) | Works |
+| 4 | Standard user management and authentication | User Management | Major | 2 | S1 | Works |
+| 5 | ORM for the database | Web | Minor | 1 | S2 (+ S1) | Works |
+| 6 | Notification system | Web | Minor | 1 | S5 (+ S3) | Works |
+| 7 | File upload and management | Web | Minor | 1 | S2 (+ S4) | Works |
+| 8 | Advanced search (filters, sorting, pagination) | Web | Minor | 1 | S5 (+ S2) | Works |
+| 9 | Custom design system (10+ reusable components) | Web | Minor | 1 | S2 | Works (see Design System) |
+| 10 | Remote authentication with OAuth 2.0 (42) | User Management | Minor | 1 | S1 | Works (42 secret valid until 2026-12-30) |
+| 11 | Two-factor authentication (2FA) | User Management | Minor | 1 | S1 | Works |
+| 12 | Support for multiple languages (3) | Accessibility and i18n | Minor | 1 | S4 (+ S1) | Works |
+| 13 | Right-to-left language support (Arabic) | Accessibility and i18n | Minor | 1 | S4 | Works |
+| 14 | GDPR compliance features | Data and Analytics | Minor | 1 | S1 (+ S4) | Works |
+| | **Total** | | | **18** | | |
 
-The project contains 15 candidate modules (8 major points and 11 minor points, maximum 19). The current evidence supports 10 points; do not present the potential total as achieved. Search routing, notifications, uploads, GDPR, and browser-level checks remain incomplete or unverified.
+Point check: Major 4 × 2 = 8, Minor 10 × 1 = 10, total **18**.
+
+**Not claimed:** *Advanced chat features* (Gaming and UX, minor). Four of its six bullets work (blocking, profile access from the chat, history, typing indicators and read receipts), but "Invite users to play games directly from chat" and "Game/tournament notifications in chat" need a game, and this project has no game. Every bullet is required, so the module is not claimed; the chat features stay in the Features List.
+
+**Next modules planned** to reach a safety margin of 21 claimed points: a Public API (Web, major, 2 points) and a Progressive Web App (Web, minor, 1 point). They are not claimed until they work.
 
 ### Justification and implementation
 
@@ -216,28 +219,27 @@ The project contains 15 candidate modules (8 major points and 11 minor points, m
 3. **User interaction (2 pts).** The core of a social network. *Implementation:* a basic chat (send and receive messages), a profile page, and a friends system (add, remove, list).
 4. **Standard user management (2 pts).** *Implementation:* profile update, avatar upload with a default avatar, friends with online status, profile pages, session-based authentication with CSRF protection.
 5. **ORM (1 pt).** The Django ORM handles all database access, with migrations versioned in Git.
-6. **Notifications (1 pt).** Users must learn about activity concerning them. *Implementation:* a `Notification` model plus real-time delivery through the same Channels layer as the chat.
-7. **File upload (1 pt).** Posts and avatars use images. *Implementation:* client-side and server-side validation of type, size and format, protected storage, preview, progress indicator, and deletion.
-8. **Advanced search (1 pt).** Large feeds are unusable without search. *Implementation:* filters, sorting and pagination on users and posts.
-9. **Design system (1 pt).** *Implementation:* a shared palette, typography, icons and at least 10 reusable components (buttons, inputs, cards, modals, and so on).
+6. **Notifications (1 pt).** Users must learn about activity concerning them. *Implementation:* a `Notification` model with 17 event types covering create, update and delete actions on posts, comments, reactions, friends, chat messages, profiles and blocks, delivered in real time through the same Channels layer as the chat.
+7. **File upload (1 pt).** Posts and avatars use images and documents. *Implementation:* client-side and server-side validation of type, size and format, storage served only to logged-in users (Django session check + Nginx `X-Accel-Redirect`), preview, progress indicator, and deletion of a single file or of a whole post.
+8. **Advanced search (1 pt).** Large feeds are unusable without search. *Implementation:* filters, sorting and pagination on users and posts, with a separate page for each list.
+9. **Design system (1 pt).** *Implementation:* a shared palette, typography, icons and more than 10 reusable components; see the Design System section.
 10. **OAuth 42 (1 pt).** Convenient sign-in for 42 students. *Implementation:* the OAuth 2.0 authorization-code flow with the 42 API, linked to a local `User`.
-11. **2FA (1 pt).** Stronger account security. *Implementation:* time-based one-time codes (TOTP) with enrollment, verification at login and a way to disable it.
-12. **Multiple languages (1 pt).** *Implementation:* an i18n system, three complete translations and a language switcher; all user-facing text is translatable.
+11. **2FA (1 pt).** Stronger account security. *Implementation:* time-based one-time codes (TOTP) with enrollment, verification at login, refusal of reused codes and a way to disable it.
+12. **Multiple languages (1 pt).** *Implementation:* an i18n system with three complete translations and a language switcher; backend messages and emails use Django's translation system (`backend/locale`) in the language the user chose.
 13. **RTL (1 pt).** *Implementation:* Arabic support with complete layout mirroring, RTL-specific adjustments and seamless switching between LTR and RTL.
-14. **GDPR (1 pt).** *Implementation:* users can request their data, export it in a readable format, and delete their account with confirmation and a confirmation email.
-15. **Advanced chat (1 pt).** *Implementation:* chat history persistence, typing indicators and read receipts, blocking a user, and access to a profile from the chat. **The two features that need a game ("invite to play" and "tournament notifications") are not claimed, because this project has no game.**
+14. **GDPR (1 pt).** *Implementation:* users can request their data, export it in a readable format, and delete their account with confirmation and a confirmation email; their files and conversations left without members are deleted too.
 
 ## Individual Contributions
 
-**TBD before the evaluation.** Each student records here their real commits, files, features, difficulties and how they were solved. No contribution is attributed in advance.
+**[To fill in by each student before the evaluation.]** Each student records here their real commits, files, features, difficulties and how they were solved. No contribution is attributed in advance.
 
-| Student | Planned ownership | Actual contributions (to fill in) |
+| Student | Planned ownership | Actual contributions |
 |---|---|---|
-| S1 | Authentication, users, OAuth, 2FA, GDPR | TBD |
-| S2 | Posts, comments, likes, upload, ORM, design system | TBD |
-| S3 | Chat, WebSockets, Redis, advanced chat, architecture | TBD |
-| S4 | Profile, friends, i18n, RTL | TBD |
-| S5 | Notifications, search, Docker, HTTPS, legal pages | TBD |
+| S1 | Authentication, users, OAuth, 2FA, GDPR | **[S1: to fill in]** |
+| S2 | Posts, comments, likes, upload, ORM, design system | **[S2: to fill in]** |
+| S3 | Chat, WebSockets, Redis, advanced chat, architecture | **[S3: to fill in]** |
+| S4 | Profile, friends, i18n, RTL | **[S4: to fill in]** |
+| S5 | Notifications, search, Docker, HTTPS, legal pages | **[S5: to fill in]** |
 
 ## Resources
 
@@ -251,7 +253,7 @@ The project contains 15 candidate modules (8 major points and 11 minor points, m
 - Docker Compose documentation: https://docs.docker.com/compose/
 - MDN Web Docs on HTTP, cookies and WebSockets: https://developer.mozilla.org/
 
-**AI usage.** ChatGPT was used to draft the initial scaffold, review the v21.2 subject and propose the architecture. It also assisted with a scoped readability refactor of Django settings, health checks, WebSocket routing, Next.js pages and setup documentation. AI assistants were also used to explain concepts (HTTP, sessions, WebSockets, Django Channels) and to review code. *Each student must add here which parts of their own work used AI.* All generated code must be reviewed, tested and understood by its author before submission, as the subject requires.
+**AI usage.** ChatGPT was used to draft the initial scaffold, review the v21.2 subject and propose the architecture. It also assisted with a scoped readability refactor of Django settings, health checks, WebSocket routing, Next.js pages and setup documentation. AI assistants were also used to explain concepts (HTTP, sessions, WebSockets, Django Channels) and to review code. **[To fill in by each student: which parts of their own work used AI, and for what.]** All generated code must be reviewed, tested and understood by its author before submission, as the subject requires.
 
 ## Known limitations and security warning
 

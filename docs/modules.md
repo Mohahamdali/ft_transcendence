@@ -1,4 +1,6 @@
-# Proposed 14-point module plan (NOT YET EARNED)
+# Original module plan (historical)
+
+> This is the plan written at the start of the project. It is kept for history and is **not** the current status. The modules claimed today, their owners, status and points are in `README.md` (section *Modules*).
 
 Reviewed against the team-provided `ft_tran_sub.pdf`, version 21.2. Page numbers below refer to the printed page numbers. A social network is explicitly allowed (pp. 7, 22); this plan does not require a game.
 
