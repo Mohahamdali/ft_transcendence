@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 00:26+0000\n"
+"POT-Creation-Date: 2026-12-11 01:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -149,6 +149,21 @@ msgstr "La date de naissance ne peut pas être dans le futur."
 
 msgid "Birth date cannot be before 1900."
 msgstr "La date de naissance ne peut pas être antérieure à 1900."
+
+msgid "Invalid or revoked API key."
+msgstr "Clé d'API invalide ou révoquée."
+
+msgid "Send at least one of: bio, location, date_of_birth."
+msgstr "Envoyez au moins un de ces champs : bio, location, date_of_birth."
+
+msgid "Too many keys created. Try again later."
+msgstr "Trop de clés créées. Réessayez plus tard."
+
+msgid "Give the key a name of 1 to 50 characters."
+msgstr "Donnez à la clé un nom de 1 à 50 caractères."
+
+msgid "You can have at most 5 active keys. Revoke one first."
+msgstr "Vous pouvez avoir au plus 5 clés actives. Révoquez-en une d'abord."
 
 msgid "Use relevance or username when searching users."
 msgstr "Utilisez la pertinence ou le nom d'utilisateur pour chercher des personnes."

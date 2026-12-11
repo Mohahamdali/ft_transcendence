@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     'apps.profiles.apps.ProfilesConfig',
     'apps.notifications.apps.NotificationsConfig',
     'apps.search.apps.SearchConfig',
+    'apps.public_api.apps.PublicApiConfig',
 ]
 
 REST_FRAMEWORK = {
@@ -53,6 +54,8 @@ REST_FRAMEWORK = {
         "password_reset_email": "3/15m",
         "email_verification": "20/hour",
         "email_verification_email": "3/15m",
+        "public_api": "60/minute",
+        "api_key_create": "10/hour",
     },
     "NUM_PROXIES": 1,
 }

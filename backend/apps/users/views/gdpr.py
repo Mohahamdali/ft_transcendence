@@ -143,6 +143,19 @@ def _notifications_data(user):
     ]
 
 
+def _api_keys_data(user):
+    return [
+        {
+            "name": key.name,
+            "prefix": key.prefix,
+            "created_at": _iso(key.created_at),
+            "last_used_at": _iso(key.last_used_at),
+            "revoked_at": _iso(key.revoked_at),
+        }
+        for key in user.api_keys.order_by("created_at")
+    ]
+
+
 def _user_data(user):
     return {
         "exported_at": timezone.now().isoformat(),
@@ -169,6 +182,7 @@ def _user_data(user):
         "chat_messages_sent": _messages_data(user),
         "chat_blocks": _blocks_data(user),
         "notifications": _notifications_data(user),
+        "api_keys": _api_keys_data(user),
     }
 
 

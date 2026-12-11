@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 00:26+0000\n"
+"POT-Creation-Date: 2026-12-11 01:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -150,6 +150,21 @@ msgstr "لا يمكن أن يكون تاريخ الميلاد في المستق�
 
 msgid "Birth date cannot be before 1900."
 msgstr "لا يمكن أن يكون تاريخ الميلاد قبل عام 1900."
+
+msgid "Invalid or revoked API key."
+msgstr "مفتاح API غير صالح أو تم إلغاؤه."
+
+msgid "Send at least one of: bio, location, date_of_birth."
+msgstr "أرسل حقلًا واحدًا على الأقل من: bio وlocation وdate_of_birth."
+
+msgid "Too many keys created. Try again later."
+msgstr "تم إنشاء عدد كبير من المفاتيح. حاول مرة أخرى لاحقًا."
+
+msgid "Give the key a name of 1 to 50 characters."
+msgstr "أعطِ المفتاح اسمًا من 1 إلى 50 حرفًا."
+
+msgid "You can have at most 5 active keys. Revoke one first."
+msgstr "يمكنك امتلاك 5 مفاتيح نشطة على الأكثر. ألغِ أحدها أولًا."
 
 msgid "Use relevance or username when searching users."
 msgstr "استخدم الصلة أو اسم المستخدم عند البحث عن الأشخاص."
