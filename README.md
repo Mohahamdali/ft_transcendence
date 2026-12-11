@@ -58,13 +58,11 @@ Stop without deleting data: `make down`. Reset stored data **permanently**: `mak
 
 | Login | Student | Assigned role(s) | Responsibilities |
 |---|---|---|---|
-| `mhamdali` | S1 | Developer + **[PO / PM / none: to fill in]** | Authentication, user model and permissions, database schema and migrations, OAuth 42, 2FA, GDPR tools |
-| `maen-naj` | S2 | Developer + **[PO / PM / none: to fill in]** | Posts, comments, likes, feed and pagination, file upload, ORM usage, design system |
-| `abkaram` | S3 | **Tech Lead** + Developer | Architecture and code quality, Django Channels, WebSockets, Redis channel layer, chat, advanced chat, online status |
-| `wikhamli` | S4 | Developer + **[PO / PM / none: to fill in]** | Profile page, friend requests and friends list, avatar, internationalization, right-to-left support |
-| `eerriyag` | S5 | Developer + **[PO / PM / none: to fill in]** | Notifications, advanced search, Docker Compose, Nginx and HTTPS, Privacy Policy and Terms of Service, tests |
-
-The subject requires the roles **PO, PM and Tech Lead** to be documented. The Tech Lead is S3. **[To fill in by the team: who is the PO and who is the PM.]** Every student also works as a developer on both backend and frontend.
+| `mhamdali` | S1 | Developer + **PO** | Authentication, user model and permissions, database schema and migrations, OAuth 42, 2FA, GDPR tools |
+| `maen-naj` | S2 | Developer + **PM** | Posts, comments, likes, feed and pagination, file upload, ORM usage, design system |
+| `abkaram` | S3 | Developer + **Tech Lead** | Architecture and code quality, Django Channels, WebSockets, Redis channel layer, chat, advanced chat, online status |
+| `wikhamli` | S4 | Developer | Profile page, friend requests and friends list, avatar, internationalization, right-to-left support |
+| `eerriyag` | S5 | Developer | Notifications, advanced search, Docker Compose, Nginx and HTTPS, Privacy Policy and Terms of Service, tests |
 
 ## Project Management
 
@@ -73,7 +71,7 @@ The subject requires the roles **PO, PM and Tech Lead** to be documented. The Te
 - **Git workflow:** one branch per feature, Pull Requests into `main`, at least one review before merging, clear commit messages. Every member commits to the repository.
 - **API contract:** endpoints and JSON formats are agreed between frontend and backend before implementation.
 - **Meetings:** weekly synchronization for decisions, blockers and integration problems.
-- **Communication channel:** *TBD by the team (Discord, Slack or equivalent).*
+- **Communication channel:** whatsapp
 
 ## Technical Stack
 
@@ -231,17 +229,103 @@ Point check: Major 5 × 2 = 10, Minor 10 × 1 = 10, total **20 selected**; 42 ev
 14. **GDPR (1 pt).** *Implementation:* users can request their data, export it in a readable format, and delete their account with confirmation and a confirmation email; their files and conversations left without members are deleted too.
 15. **Public API (2 pts).** Lets users automate their own account from scripts. *Implementation:* a `public_api` Django app. Keys are created in Settings, shown once, stored only as an HMAC-SHA256 hash and revocable; requests send the `X-API-Key` header (no cookies, so no CSRF risk); each key is limited to 60 requests per minute (429 + `Retry-After`); 8 endpoints with GET, POST, PUT and DELETE on posts, the profile and friends; documentation in `docs/public-api.md`, in Settings and at `GET /api/public/v1/`.
 
+
 ## Individual Contributions
 
-**[To fill in by each student before the evaluation.]** Each student records here their real commits, files, features, difficulties and how they were solved. No contribution is attributed in advance.
+Each team member contributed to the development of Connecta (Mini Facebook), with responsibilities divided according to the project's main modules and features.
 
-| Student | Planned ownership | Actual contributions |
-|---|---|---|
-| S1 | Authentication, users, OAuth, 2FA, GDPR | **[S1: to fill in]** |
-| S2 | Posts, comments, likes, upload, ORM, design system | **[S2: to fill in]** |
-| S3 | Chat, WebSockets, Redis, advanced chat, architecture | **[S3: to fill in]** |
-| S4 | Profile, friends, i18n, RTL | **[S4: to fill in]** |
-| S5 | Notifications, search, Docker, HTTPS, legal pages | **[S5: to fill in]** |
+### S1 — mhamdali
+
+**Main contributions:** Authentication, Users, OAuth, 2FA and GDPR
+
+- Implemented user registration, login, email verification and session-based authentication.
+- Developed user management, permissions and database models.
+- Integrated the 42 OAuth 2.0 authentication flow.
+- Implemented two-factor authentication (2FA) using TOTP.
+- Developed GDPR features, including personal data export and account deletion.
+- Worked on database migrations and authentication security.
+
+**Challenges and solutions:**
+
+- **Authentication security and session management:** Addressed through CSRF protection, password hashing and rate limiting.
+- **2FA verification:** Implemented time-based code validation and protection against code reuse.
+- **Data deletion:** Handled related records and associated files to maintain database consistency.
+
+### S2 — maen-naj
+
+**Main contributions:** Posts, Comments, Likes, Uploads, ORM and Design System
+
+- Developed post creation, editing and deletion.
+- Implemented comments and reactions to posts.
+- Added image and PDF attachments with upload progress and previews.
+- Implemented database operations using the Django ORM.
+- Created reusable frontend components and shared design system elements.
+- Contributed to feed organization and pagination.
+
+**Challenges and solutions:**
+
+- **File upload validation:** Implemented file type, size and count checks on both frontend and backend.
+- **Data consistency:** Used Django ORM relationships and database constraints.
+- **Interface consistency:** Created reusable components and shared styling conventions.
+
+### S3 — abkaram
+
+**Main contributions:** Chat, WebSockets, Redis and Architecture
+
+- Designed and implemented the real-time messaging system.
+- Developed Django Channels consumers and WebSocket communication.
+- Integrated Redis as the channel layer.
+- Implemented direct conversations and message history.
+- Added typing indicators and read receipts.
+- Implemented advanced chat features, including blocking and profile access from conversations.
+- Contributed to application architecture and code quality.
+
+**Challenges and solutions:**
+
+- **Real-time communication:** Used Django Channels and ASGI to handle WebSocket connections.
+- **Message broadcasting:** Integrated Redis to distribute events between connected users.
+- **Connection management:** Handled connection and disconnection events and online presence.
+
+### S4 — wikhamli
+
+**Main contributions:** Profiles, Friends, Internationalization and RTL
+
+- Developed user profile pages and profile editing.
+- Implemented avatar and cover image management.
+- Developed friend requests, acceptance, rejection and friend removal.
+- Implemented friends lists and online status display.
+- Added English, French and Arabic language support.
+- Implemented right-to-left (RTL) layout for Arabic.
+- Contributed to profile-related frontend and backend integration.
+
+**Challenges and solutions:**
+
+- **RTL layout compatibility:** Adapted component alignment, spacing and direction for Arabic.
+- **Multilingual consistency:** Organized translations and integrated language switching.
+- **Image handling:** Implemented avatar and cover upload with image cropping.
+
+### S5 — eerriyag
+
+**Main contributions:** Notifications, Search, Docker, HTTPS and Legal Pages
+
+- Implemented the notification system and real-time notification updates.
+- Developed advanced search for users and posts, including filtering, sorting and pagination.
+- Configured Docker Compose for application services.
+- Configured Nginx as a reverse proxy with HTTPS and WebSocket support.
+- Created Privacy Policy and Terms of Service pages in three languages.
+- Contributed to testing, deployment configuration and project documentation.
+
+**Challenges and solutions:**
+
+- **Service integration:** Organized frontend, backend, PostgreSQL and Redis through Docker Compose.
+- **HTTPS and WebSockets:** Configured Nginx to handle secure HTTP and WSS connections.
+- **Search performance and usability:** Implemented filtering, sorting and pagination.
+- **Multilingual legal pages:** Provided translated versions in English, French and Arabic.
+
+### Team Collaboration
+
+All team members participated in project integration, debugging, testing and code reviews. The team coordinated development through GitHub, feature branches and Pull Requests to ensure that the different modules worked together correctly.
+
 
 ## Resources
 
@@ -255,7 +339,7 @@ Point check: Major 5 × 2 = 10, Minor 10 × 1 = 10, total **20 selected**; 42 ev
 - Docker Compose documentation: https://docs.docker.com/compose/
 - MDN Web Docs on HTTP, cookies and WebSockets: https://developer.mozilla.org/
 
-**AI usage.** ChatGPT was used to draft the initial scaffold, review the v21.2 subject and propose the architecture. It also assisted with a scoped readability refactor of Django settings, health checks, WebSocket routing, Next.js pages and setup documentation. AI assistants were also used to explain concepts (HTTP, sessions, WebSockets, Django Channels) and to review code. **[To fill in by each student: which parts of their own work used AI, and for what.]** All generated code must be reviewed, tested and understood by its author before submission, as the subject requires.
+**AI usage.** ChatGPT was used to draft the initial scaffold, review the v21.2 subject and propose the architecture. It also assisted with a scoped readability refactor of Django settings, health checks, WebSocket routing, Next.js pages and setup documentation. AI assistants were also used to explain concepts (HTTP, sessions, WebSockets, Django Channels) and to review code. All generated code must be reviewed, tested and understood by its author before submission, as the subject requires.
 
 ## Known limitations and security warning
 
