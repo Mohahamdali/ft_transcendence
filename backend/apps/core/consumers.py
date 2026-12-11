@@ -4,15 +4,15 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.utils import timezone
 from redis.asyncio import Redis
+from apps.friends.models import Friendship
 
 PRESENCE_TTL_SECONDS = 120
 PRESENCE_STALE_SECONDS = 90
 
 class PingConsumer(AsyncJsonWebsocketConsumer):
-    """Development-only connectivity check. Not a real chat endpoint."""
-
     async def connect(self):
         await self.accept()
 
@@ -24,8 +24,6 @@ class PingConsumer(AsyncJsonWebsocketConsumer):
 
 
 class ProfileUpdatesConsumer(AsyncJsonWebsocketConsumer):
-    """Broadcasts profile avatar updates to connected clients."""
-
     GROUP_NAME = 'profile_updates'
 
     async def connect(self):
@@ -82,17 +80,35 @@ class ProfileUpdatesConsumer(AsyncJsonWebsocketConsumer):
         })
 
     async def friends_changed(self, event):
+        user = self.scope["user"]
+        if user.pk not in event.get("user_ids", []):
+            return
         await self.send_json({
             'type': 'friends.changed',
             'user_ids': event.get('user_ids', []),
         })
 
     async def user_status(self, event):
+        user_id = event.get("user_id")
+        if not await self.can_view_user_status(user_id):
+            return
         await self.send_json({
             'type': 'user.status',
-            'user_id': event['user_id'],
+            'user_id': user_id,
             'is_online': event['is_online'],
         })
+
+    @database_sync_to_async
+    def can_view_user_status(self, user_id):
+        user = self.scope["user"]
+        if user_id == user.pk:
+            return True
+        return Friendship.objects.filter(
+            status=Friendship.Status.ACCEPTED,
+        ).filter(
+            Q(sender_id=user.pk, receiver_id=user_id)
+            | Q(sender_id=user_id, receiver_id=user.pk)
+        ).exists()
 
     async def post_reaction(self, event):
         await self.send_json({

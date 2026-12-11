@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 import requests
 from django.conf import settings
 from django.contrib.auth import get_user_model, login
+from django.db import IntegrityError
 from django.shortcuts import redirect
 from django.views.decorators.http import require_GET
 from .two_factor import start_two_factor
@@ -31,6 +32,36 @@ def ft_login(request):
 
 def _fail():
     return redirect(f"{settings.FRONTEND_URL}/login?error=oauth")
+
+
+def _find_or_create_user(intra_id, login_name, email):
+    user = User.objects.filter(intra_id=intra_id).first()
+    if user is not None:
+        return user
+
+    user = User.objects.filter(email__iexact=email).first()
+    if user is not None:
+        if user.intra_id is not None and user.intra_id != intra_id:
+            return None
+        if not user.email_verified:
+            user.set_unusable_password()
+            user.two_factor_enabled = False
+            user.totp_secret = ""
+            user.totp_last_step = None
+        user.intra_id = intra_id
+        user.email_verified = True
+        user.save()
+        return user
+
+    user = User(
+        username=_unique_username(login_name),
+        email=email,
+        intra_id=intra_id,
+        email_verified=True,
+    )
+    user.set_unusable_password()
+    user.save()
+    return user
 
 
 def _unique_username(base):
@@ -73,32 +104,23 @@ def ft_callback(request):
         )
         me_res.raise_for_status()
         me = me_res.json()
-    except (requests.RequestException, KeyError, ValueError):
+
+        intra_id = me.get("id")
+        login_name = me.get("login")
+        email = (me.get("email") or "").strip().lower()
+    except (requests.RequestException, KeyError, ValueError, TypeError, AttributeError):
         return _fail()
 
-    intra_id = me.get("id")
-    login_name = me.get("login")
-    email = (me.get("email") or "").strip().lower()
     if not intra_id or not login_name or not email:
         return _fail()
 
-    user = User.objects.filter(intra_id=intra_id).first()
+    try:
+        user = _find_or_create_user(intra_id, login_name, email)
+    except IntegrityError:
+        user = None
+    if user is None or not user.is_active:
+        return _fail()
 
-    if user is None:
-        user = User.objects.filter(email=email).first()
-        if user is not None:
-            user.intra_id = intra_id
-            user.email_verified = True
-            user.save(update_fields=["intra_id", "email_verified"])
-        else:
-            user = User(
-                username=_unique_username(login_name),
-                email=email,
-                intra_id=intra_id,
-                email_verified=True,
-            )
-            user.set_unusable_password()
-            user.save()
     if user.two_factor_enabled:
         start_two_factor(request, user)
         return redirect(f"{settings.FRONTEND_URL}/login?step=2fa")

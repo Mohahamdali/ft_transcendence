@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LockIcon, MailIcon, UserIcon } from "@/components/icons";
 import { AuthCard, AuthDivider, Field, FortyTwoButton, Notice, SubmitButton } from "@/components/ui";
-import { apiPost, errorText } from "@/lib/api";
+import { apiPost, errorText, tooManyRequests } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
-type Feedback = { type: "success" | "error"; message: string } | null;
+type Feedback = { type: "success" | "error"; message: string; values?: Record<string, number> } | null;
 
 export default function RegisterForm() {
   const { t } = useI18n();
@@ -38,7 +38,7 @@ export default function RegisterForm() {
     setFeedback(null);
 
     try {
-      const { status, data } = await apiPost("/api/users/register/", {
+      const { status, data, retryAfter } = await apiPost("/api/users/register/", {
         username: fields.get("username"),
         email: fields.get("email"),
         password: fields.get("password"),
@@ -54,8 +54,13 @@ export default function RegisterForm() {
       const error = errorText(data);
       let message = "auth.registrationFailed";
 
-      if (status === 403) {
+      if (status === 400 && error) {
+        message = error;
+      } else if (status === 403) {
         message = "auth.securityFailed";
+      } else if (status === 429) {
+        setFeedback({ type: "error", ...tooManyRequests(retryAfter) });
+        return;
       } else if (status === 409) {
         if (error === "Email already exists") {
           message = "auth.emailExists";
@@ -106,6 +111,9 @@ export default function RegisterForm() {
           type="text"
           autoComplete="username"
           maxLength={150}
+          pattern="[\p{L}\p{N}_.+\-]+"
+          title={t("auth.usernameHint")}
+          hint={t("auth.usernameHint")}
           required
           disabled={isSubmitting}
         />

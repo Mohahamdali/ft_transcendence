@@ -1,3 +1,4 @@
+import os
 
 import logging
 
@@ -7,19 +8,23 @@ from django.db import models, transaction
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
+from django.utils.translation import gettext
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.utils.create_notification import create_notification, notify_post_interactors
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification
 from apps.friends.models import Friendship
 from .models import Comment, Like, Post, PostAttachment
 from .serializers import (
+    ALLOWED_ATTACHMENT_EXTENSIONS,
     ALLOWED_ATTACHMENT_TYPES,
     MAX_ATTACHMENTS_PER_POST,
     MAX_ATTACHMENT_SIZE,
+    attachment_format_is_valid,
     CommentSerializer,
     PostAttachmentSerializer,
     PostSerializer,
@@ -64,7 +69,7 @@ def posts_list(request):
                 author_pk = int(author_id)
             except (TypeError, ValueError):
                 return Response(
-                    {"author": "Invalid author id."},
+                    {"author": gettext("Invalid author id.")},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             queryset = queryset.filter(author_id=author_pk)
@@ -86,22 +91,26 @@ def posts_list(request):
 
     if not content and not attachments:
         return Response(
-            {"content": "Post must contain text or at least one attachment."},
+            {"content": gettext("Post must contain text or at least one attachment.")},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
     if len(attachments) > MAX_ATTACHMENTS_PER_POST:
         return Response(
-            {"attachments": "A post supports up to 10 files."},
+            {"attachments": gettext("A post supports up to 10 files.")},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
     for uploaded_file in attachments:
-        if uploaded_file.content_type not in ALLOWED_ATTACHMENT_TYPES:
+        extension = os.path.splitext(uploaded_file.name)[1].lower()
+        if (
+            uploaded_file.content_type not in ALLOWED_ATTACHMENT_TYPES
+            or extension not in ALLOWED_ATTACHMENT_EXTENSIONS
+        ):
             return Response(
                 {
                     "attachments": (
-                        "Only JPEG, PNG, GIF, WebP images and PDF files are allowed."
+                        gettext("Only JPEG, PNG, GIF, WebP images and PDF files are allowed.")
                     )
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -109,7 +118,16 @@ def posts_list(request):
 
         if uploaded_file.size > MAX_ATTACHMENT_SIZE:
             return Response(
-                {"attachments": "Each file must be 5 MB or smaller."},
+                {"attachments": gettext("Each file must be 5 MB or smaller.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not attachment_format_is_valid(uploaded_file):
+            return Response(
+                {
+                    "attachments": gettext(
+                        "Only JPEG, PNG, GIF, WebP images and PDF files are allowed."
+                    )
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -137,13 +155,13 @@ def posts_list(request):
         accepted_friend_ids = set()
         for sender_id, receiver_id in friendship_pairs:
             accepted_friend_ids.add(receiver_id if sender_id == request.user.pk else sender_id)
-        for recipient_id in accepted_friend_ids:
+        for recipient in request.user.__class__.objects.filter(pk__in=accepted_friend_ids):
             create_notification(
-                recipient_id=recipient_id,
-                actor_id=request.user.pk,
-                event_type="post_created",
+                recipient=recipient,
+                actor=request.user,
+                event_type=Notification.EventType.POST_CREATED,
                 message=f"{request.user.username} created a post.",
-                target_url="/posts",
+                target_url=f"/posts/{post.pk}",
             )
 
     return Response(
@@ -160,14 +178,14 @@ def post_like_toggle(request, pk):
         post = Post.objects.select_for_update().get(pk=pk)
     except Post.DoesNotExist:
         return Response(
-            {"error": "Post not found."},
+            {"error": gettext("Post not found.")},
             status=status.HTTP_404_NOT_FOUND,
         )
 
     reaction = request.data.get("reaction", Like.Reaction.LIKED)
     if reaction is not None and reaction not in Like.Reaction.values:
         return Response(
-            {"reaction": "Choose liked, haha, sad, angry, or null."},
+            {"reaction": gettext("Choose liked, haha, sad, angry, or null.")},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -190,22 +208,22 @@ def post_like_toggle(request, pk):
         current_reaction = reaction
 
     if current_reaction is None:
-        event_type = "post_unliked"
+        event_type = Notification.EventType.POST_UNLIKED
         message = f"{request.user.username} removed a reaction from your post."
     else:
         event_type = (
-            "post_reaction_updated"
+            Notification.EventType.POST_REACTION_UPDATED
             if previous_reaction is not None
-            else "post_liked"
+            else Notification.EventType.POST_LIKED
         )
         message = f"{request.user.username} reacted to your post."
     if post.author_id != request.user.pk:
         create_notification(
-            recipient_id=post.author_id,
-            actor_id=request.user.pk,
+            recipient=post.author,
+            actor=request.user,
             event_type=event_type,
             message=message,
-            target_url="/posts",
+            target_url=f"/posts/{post.pk}",
         )
 
     reaction_counts = {reaction: 0 for reaction in Like.Reaction.values}
@@ -233,25 +251,34 @@ def post_comments(request, pk):
         post = Post.objects.get(pk=pk)
     except Post.DoesNotExist:
         return Response(
-            {"error": "Post not found."},
+            {"error": gettext("Post not found.")},
             status=status.HTTP_404_NOT_FOUND,
         )
 
     if request.method == "GET":
         comments = post.comments.order_by("created_at")
-        return Response(CommentSerializer(comments, many=True).data)
+        return Response(
+            CommentSerializer(
+                comments,
+                many=True,
+                context={"request": request},
+            ).data
+        )
 
     serializer = CommentSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     comment = serializer.save(user=request.user, post=post)
     create_notification(
-        recipient_id=post.author_id,
-        actor_id=request.user.pk,
-        event_type="comment_created",
+        recipient=post.author,
+        actor=request.user,
+        event_type=Notification.EventType.COMMENT_CREATED,
         message=f"{request.user.username} commented on your post.",
-        target_url="/posts",
+        target_url=f"/posts/{post.pk}",
     )
-    return Response(CommentSerializer(comment).data, status=status.HTTP_201_CREATED)
+    return Response(
+        CommentSerializer(comment, context={"request": request}).data,
+        status=status.HTTP_201_CREATED,
+    )
 
 
 @api_view(["DELETE"])
@@ -261,24 +288,24 @@ def comment_detail(request, pk, comment_id):
         comment = Comment.objects.get(pk=comment_id, post_id=pk)
     except Comment.DoesNotExist:
         return Response(
-            {"error": "Comment not found."},
+            {"error": gettext("Comment not found.")},
             status=status.HTTP_404_NOT_FOUND,
         )
 
     if comment.user != request.user:
         return Response(
-            {"error": "You cannot delete this comment."},
+            {"error": gettext("You cannot delete this comment.")},
             status=status.HTTP_403_FORBIDDEN,
         )
 
     post_author = comment.post.author
     comment.delete()
     create_notification(
-        recipient_id=post_author.pk,
-        actor_id=request.user.pk,
-        event_type="comment_deleted",
+        recipient=post_author,
+        actor=request.user,
+        event_type=Notification.EventType.COMMENT_DELETED,
         message=f"{request.user.username} deleted a comment on your post.",
-        target_url="/posts",
+        target_url=f"/posts/{pk}",
     )
 
     return Response(status=status.HTTP_204_NO_CONTENT)
@@ -300,6 +327,31 @@ def user_photos(request, user_id):
     return Response(serializer.data)
 
 
+def _translate_with_mymemory(text, target_lang):
+    import html
+    import json
+    import urllib.parse
+    import urllib.request
+
+    url = "https://api.mymemory.translated.net/get?" + urllib.parse.urlencode(
+        {"q": text, "langpair": f"autodetect|{target_lang}"}
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "Connecta/1.0"})
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+
+    if str(payload.get("responseStatus")) != "200":
+        raise ValueError("Fallback translation provider returned an error")
+
+    response_data = payload.get("responseData") or {}
+    translated_text = html.unescape(str(response_data.get("translatedText") or "")).strip()
+    if not translated_text:
+        raise ValueError("Fallback translation provider returned no text")
+
+    source_lang = str(response_data.get("detectedLanguage") or "auto")
+    return translated_text, source_lang
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def post_translate(request, pk):
@@ -310,7 +362,7 @@ def post_translate(request, pk):
     post = get_object_or_404(Post, pk=pk)
     text = (post.content or "").strip()
     if not text:
-        return Response({"error": "Aucun texte à traduire."}, status=400)
+        return Response({"error": gettext("There is no text to translate.")}, status=400)
 
     raw_lang = str(request.data.get("target_lang") or "fr").strip().lower()
     target_lang = raw_lang.split("-")[0] or "fr"
@@ -328,12 +380,23 @@ def post_translate(request, pk):
         )
     )
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        translated_parts = [part[0] for part in (payload[0] or []) if part and part[0]]
-        translated_text = "".join(translated_parts)
-        source_lang = payload[2] if len(payload) > 2 and isinstance(payload[2], str) else "auto"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            translated_parts = [part[0] for part in (payload[0] or []) if part and part[0]]
+            translated_text = "".join(translated_parts)
+            source_lang = payload[2] if len(payload) > 2 and isinstance(payload[2], str) else "auto"
+            if not translated_text:
+                raise ValueError("Primary translation provider returned no text")
+        except Exception as primary_error:
+            logger.warning(
+                "Primary translation provider failed for post %s (%s); trying fallback",
+                post.pk,
+                type(primary_error).__name__,
+            )
+            translated_text, source_lang = _translate_with_mymemory(text, target_lang)
+
         return Response(
             {
                 "translated_text": translated_text,
@@ -344,6 +407,6 @@ def post_translate(request, pk):
         )
     except Exception:
         return Response(
-            {"error": "La traduction est temporairement indisponible."},
+            {"error": gettext("Translation is temporarily unavailable.")},
             status=502,
         )

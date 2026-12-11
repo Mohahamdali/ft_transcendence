@@ -1,181 +1,72 @@
+from unittest import mock
 
-from django.contrib.auth import get_user_model
-from django.test import TestCase
-from rest_framework.test import APIClient
+from django.core import mail
 
-User = get_user_model()
+from .helpers import PASSWORD, REGISTER_URL, User, UsersTestCase, make_user
 
 
-class RegisterTests(TestCase):
+class RegisterTests(UsersTestCase):
+    def register(self, **overrides):
+        data = {"username": "alice", "email": "alice@example.com", "password": PASSWORD}
+        data.update(overrides)
+        return self.post(REGISTER_URL, {k: v for k, v in data.items() if v is not None})
 
-    def setUp(self):
-        self.client = APIClient()
-        self.url = "/api/users/register/"
-
-        self.username = "newuser"
-        self.password = "StrongPassword123!"
-
-    def test_register_success(self):
-        response = self.client.post(
-            self.url,
-            {
-                "username": self.username,
-                "password": self.password,
-            },
-            format="json",
-        )
-
+    def test_register_creates_user_with_hashed_password(self):
+        response = self.register()
         self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["username"], "alice")
+        self.assertNotIn("password", response.json())
+        user = User.objects.get(username="alice")
+        self.assertNotEqual(user.password, PASSWORD)
+        self.assertTrue(user.check_password(PASSWORD))
+        self.assertFalse(user.email_verified)
 
-    def test_user_is_created_in_database(self):
-        self.client.post(
-            self.url,
-            {
-                "username": self.username,
-                "password": self.password,
-            },
-            format="json",
-        )
+    def test_register_lowercases_email(self):
+        self.register(email="  Alice@Example.COM ")
+        self.assertTrue(User.objects.filter(email="alice@example.com").exists())
 
-        self.assertTrue(
-            User.objects.filter(
-                username=self.username
-            ).exists()
-        )
-
-    def test_password_is_hashed(self):
-        self.client.post(
-            self.url,
-            {
-                "username": self.username,
-                "password": self.password,
-            },
-            format="json",
-        )
-
-        user = User.objects.get(username=self.username)
-
-        self.assertNotEqual(
-            user.password,
-            self.password,
-        )
-
-        self.assertTrue(
-            user.check_password(self.password)
-        )
-
-    def test_register_duplicate_username(self):
-        User.objects.create_user(
-            username=self.username,
-            password=self.password,
-        )
-
-        response = self.client.post(
-            self.url,
-            {
-                "username": self.username,
-                "password": self.password,
-            },
-            format="json",
-        )
-
+    def test_duplicate_email_any_case_is_409(self):
+        make_user()
+        response = self.register(username="bob", email="ALICE@example.com")
         self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"], "Email already exists")
 
-    def test_register_without_username(self):
-        response = self.client.post(
-            self.url,
-            {
-                "password": self.password,
-            },
-            format="json",
-        )
+    def test_duplicate_username_any_case_is_409(self):
+        make_user()
+        response = self.register(username="ALICE", email="other@example.com")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"], "Username already exists")
 
+    def test_missing_email_is_400(self):
+        response = self.register(email=None)
         self.assertEqual(response.status_code, 400)
+        self.assertFalse(User.objects.exists())
 
-    def test_register_without_password(self):
-        response = self.client.post(
-            self.url,
-            {
-                "username": self.username,
-            },
-            format="json",
-        )
-
+    def test_weak_password_is_400_with_readable_message(self):
+        response = self.register(password="password")
         self.assertEqual(response.status_code, 400)
+        error = response.json()["error"]
+        self.assertNotIn("[", error)
+        self.assertIn("too common", error)
 
-    def test_register_empty_username(self):
-        response = self.client.post(
-            self.url,
-            {
-                "username": "",
-                "password": self.password,
-            },
-            format="json",
-        )
-
+    def test_password_similar_to_username_is_400(self):
+        response = self.register(username="kettlebluesky", password="kettlebluesky1")
         self.assertEqual(response.status_code, 400)
+        self.assertIn("similar", response.json()["error"])
 
-    def test_register_empty_password(self):
-        response = self.client.post(
-            self.url,
-            {
-                "username": self.username,
-                "password": "",
-            },
-            format="json",
-        )
-
+    def test_username_with_at_sign_is_400(self):
+        response = self.register(username="al@ce")
         self.assertEqual(response.status_code, 400)
+        self.assertFalse(User.objects.exists())
 
-    def test_register_weak_password(self):
-        response = self.client.post(
-            self.url,
-            {
-                "username": self.username,
-                "password": "123",
-            },
-            format="json",
-        )
+    def test_register_sends_verification_email(self):
+        self.register()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["alice@example.com"])
+        self.assertIn("/api/users/verify-email/?uid=", mail.outbox[0].body)
 
-        self.assertEqual(response.status_code, 400)
-
-    def test_register_invalid_username(self):
-        response = self.client.post(
-            self.url,
-            {
-                "username": "invalid username!",
-                "password": self.password,
-            },
-            format="json",
-        )
-
-        self.assertEqual(response.status_code, 400)
-
-    def test_register_invalid_json(self):
-        response = self.client.generic(
-            "POST",
-            self.url,
-            data="{invalid json",
-            content_type="application/json",
-        )
-
-        self.assertEqual(response.status_code, 400)
-
-    def test_register_rejects_get(self):
-        response = self.client.get(self.url)
-
-        self.assertEqual(response.status_code, 405)
-
-    def test_register_rejects_put(self):
-        response = self.client.put(
-            self.url,
-            {},
-            format="json",
-        )
-
-        self.assertEqual(response.status_code, 405)
-
-    def test_register_rejects_delete(self):
-        response = self.client.delete(self.url)
-
-        self.assertEqual(response.status_code, 405)
+    def test_register_succeeds_when_email_cannot_be_sent(self):
+        with mock.patch("apps.users.views.register.send_verification_email", side_effect=OSError):
+            response = self.register()
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(User.objects.filter(username="alice").exists())

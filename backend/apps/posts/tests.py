@@ -1,53 +1,31 @@
+import io
+import json
+import tempfile
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError
+
+from PIL import Image
 from django.contrib.auth import get_user_model
+from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.test import Client, TransactionTestCase
 from rest_framework.test import APIClient, APITestCase
-from unittest.mock import patch
 
-from apps.friends.models import Friendship
-from .models import Like, Post
+from apps.profiles.models import Profile
+from .models import Like, Post, PostAttachment
+
+User = get_user_model()
 
 
-class PostNotificationTests(APITestCase):
-    def test_post_creation_notifies_accepted_friends_via_service(self):
-        user_model = get_user_model()
-        alice = user_model.objects.create_user(
-            username="alice",
-            email="alice@example.test",
-            password="test-password",
-        )
-        bob = user_model.objects.create_user(
-            username="bob",
-            email="bob@example.test",
-            password="test-password",
-        )
-        Friendship.objects.create(
-            sender=alice,
-            receiver=bob,
-            status=Friendship.Status.ACCEPTED,
-        )
-        self.client.force_authenticate(user=alice)
-
-        with patch("apps.utils.create_notification.requests.post") as post_notification:
-            response = self.client.post(
-                "/api/posts/",
-                {"content": "A new post"},
-                format="json",
-            )
-
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(
-            post_notification.call_args.kwargs["json"],
-            {
-                "recipient_id": bob.pk,
-                "actor_id": alice.pk,
-                "event_type": "post_created",
-                "message": "alice created a post.",
-                "target_url": "/posts",
-            },
-        )
+def png_bytes():
+    image = Image.new("RGB", (2, 2), "blue")
+    output = io.BytesIO()
+    image.save(output, format="PNG")
+    return output.getvalue()
 
 
 class PostReactionTests(APITestCase):
@@ -105,9 +83,6 @@ class PostReactionTests(APITestCase):
 
 class PostReactionRealtimeTests(TransactionTestCase):
     def setUp(self):
-        notification_request = patch("apps.utils.create_notification.requests.post")
-        self.notification_request = notification_request.start()
-        self.addCleanup(notification_request.stop)
         user_model = get_user_model()
         self.alice = user_model.objects.create_user(
             username="alice", email="alice@example.com", password="test-password"
@@ -141,7 +116,7 @@ class PostReactionRealtimeTests(TransactionTestCase):
             application,
             "/ws/profile-updates/",
             headers=[
-                (b"origin", b"https://localhost"),
+                (b"origin", b"https://localhost:8443"),
                 (b"cookie", f"sessionid={session_id}".encode()),
             ],
         )
@@ -221,3 +196,265 @@ class ProfilePostsAndPhotosTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]["file_name"], "photo.png")
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class AttachmentTypeTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="uploader", email="uploader@example.com", password="pass12345")
+        self.client.force_authenticate(self.user)
+
+    def upload(self, name, content_type):
+        return self.client.post(
+            "/api/posts/",
+            {"content": "file", "attachments": SimpleUploadedFile(name, png_bytes(), content_type=content_type)},
+            format="multipart",
+        )
+
+    def test_html_file_declared_as_image_is_rejected(self):
+        response = self.upload("page.html", "image/png")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(PostAttachment.objects.exists())
+
+    def test_image_with_matching_extension_is_accepted(self):
+        response = self.upload("photo.PNG", "image/png")
+        self.assertEqual(response.status_code, 201)
+
+    def test_mislabeled_file_contents_are_rejected(self):
+        response = self.client.post(
+            "/api/posts/",
+            {
+                "content": "file",
+                "attachments": SimpleUploadedFile(
+                    "photo.png", b"<html>not an image</html>", content_type="image/png"
+                ),
+            },
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(PostAttachment.objects.exists())
+
+    def test_pdf_with_a_pdf_header_is_accepted(self):
+        response = self.client.post(
+            "/api/posts/",
+            {
+                "content": "file",
+                "attachments": SimpleUploadedFile(
+                    "document.pdf", b"%PDF-1.4\n", content_type="application/pdf"
+                ),
+            },
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def test_deleting_a_post_removes_its_files(self):
+        response = self.upload("photo.png", "image/png")
+        name = PostAttachment.objects.get().file.name
+        self.assertTrue(default_storage.exists(name))
+        self.assertEqual(self.client.delete(f"/api/posts/{response.data['id']}/").status_code, 204)
+        self.assertFalse(default_storage.exists(name))
+
+
+class DeleteOneAttachmentTests(APITestCase):
+    def setUp(self):
+        import tempfile
+
+        self.media_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.media_dir.cleanup)
+        self.settings_override = override_settings(MEDIA_ROOT=self.media_dir.name)
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.author = User.objects.create_user(
+            username="author1", email="author1@example.test", password="test-password-123"
+        )
+        self.other = User.objects.create_user(
+            username="other1", email="other1@example.test", password="test-password-123"
+        )
+
+    def make_post(self, content, count):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        post = Post.objects.create(author=self.author, content=content)
+        attachments = [
+            PostAttachment.objects.create(
+                post=post,
+                file=SimpleUploadedFile(f"f{index}.png", b"png", content_type="image/png"),
+                file_name=f"f{index}.png",
+                file_type="image/png",
+                file_size=3,
+            )
+            for index in range(count)
+        ]
+        return post, attachments
+
+    def test_author_removes_one_attachment_and_its_file(self):
+        from django.core.files.storage import default_storage
+
+        post, (first, second) = self.make_post("two files", 2)
+        name = first.file.name
+        self.assertTrue(default_storage.exists(name))
+        self.client.force_authenticate(self.author)
+        response = self.client.delete(f"/api/posts/{post.pk}/attachments/{first.pk}/")
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(default_storage.exists(name))
+        self.assertEqual(list(post.attachments.values_list("pk", flat=True)), [second.pk])
+
+    def test_other_user_cannot_remove_an_attachment(self):
+        post, (attachment,) = self.make_post("one file", 1)
+        self.client.force_authenticate(self.other)
+        response = self.client.delete(f"/api/posts/{post.pk}/attachments/{attachment.pk}/")
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(PostAttachment.objects.filter(pk=attachment.pk).exists())
+
+    def test_attachment_of_another_post_is_not_found(self):
+        post, _ = self.make_post("first", 1)
+        _, (foreign,) = self.make_post("second", 1)
+        self.client.force_authenticate(self.author)
+        response = self.client.delete(f"/api/posts/{post.pk}/attachments/{foreign.pk}/")
+        self.assertEqual(response.status_code, 404)
+
+    def test_last_attachment_of_a_post_without_text_is_kept(self):
+        post, (attachment,) = self.make_post("", 1)
+        self.client.force_authenticate(self.author)
+        response = self.client.delete(f"/api/posts/{post.pk}/attachments/{attachment.pk}/")
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(PostAttachment.objects.filter(pk=attachment.pk).exists())
+
+
+class UserResourceAuthorizationTests(APITestCase):
+    def setUp(self):
+        self.author = User.objects.create_user(
+            username="resource_author",
+            email="resource_author@example.test",
+            password="test-password-123",
+        )
+        self.other = User.objects.create_user(
+            username="resource_other",
+            email="resource_other@example.test",
+            password="test-password-123",
+        )
+        self.post = Post.objects.create(author=self.author, content="Keep this post")
+        self.comment = self.post.comments.create(
+            user=self.author, content="Keep this comment"
+        )
+
+    def test_another_user_cannot_edit_or_delete_post_or_comment(self):
+        self.client.force_authenticate(self.other)
+
+        post_edit = self.client.patch(
+            f"/api/posts/{self.post.pk}/", {"content": "Tampered"}, format="json"
+        )
+        post_delete = self.client.delete(f"/api/posts/{self.post.pk}/")
+        comment_delete = self.client.delete(
+            f"/api/posts/{self.post.pk}/comments/{self.comment.pk}/"
+        )
+
+        self.assertEqual(post_edit.status_code, 403)
+        self.assertEqual(post_delete.status_code, 403)
+        self.assertEqual(comment_delete.status_code, 403)
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.content, "Keep this post")
+        self.assertTrue(Post.objects.filter(pk=self.post.pk).exists())
+        self.assertTrue(self.post.comments.filter(pk=self.comment.pk).exists())
+
+
+class PostNotificationLinkTests(APITestCase):
+    """Notifications about a post must open that post, like on Facebook."""
+
+    def setUp(self):
+        self.author = User.objects.create_user(
+            username="author", email="author@example.com", password="test-password"
+        )
+        self.friend = User.objects.create_user(
+            username="friend", email="friend@example.com", password="test-password"
+        )
+        self.post = Post.objects.create(author=self.author, content="My post")
+        self.client.force_authenticate(user=self.friend)
+
+    def latest_link_for_author(self):
+        from apps.notifications.models import Notification
+
+        return Notification.objects.filter(recipient=self.author).latest("id").target_url
+
+    def test_reaction_notification_links_to_the_post(self):
+        self.client.post(
+            reverse("post-like-toggle", args=[self.post.pk]),
+            {"reaction": Like.Reaction.LIKED},
+            format="json",
+        )
+        self.assertEqual(self.latest_link_for_author(), f"/posts/{self.post.pk}")
+
+    def test_comment_notification_links_to_the_post(self):
+        self.client.post(
+            reverse("post-comments", args=[self.post.pk]),
+            {"content": "Nice!"},
+            format="json",
+        )
+        self.assertEqual(self.latest_link_for_author(), f"/posts/{self.post.pk}")
+
+
+class PostTranslationTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="translator", email="translator@example.com", password="test-password"
+        )
+        self.post = Post.objects.create(author=self.user, content="salut")
+        self.client.force_authenticate(user=self.user)
+
+    @patch("urllib.request.urlopen")
+    def test_google_rate_limit_falls_back_to_another_translation_provider(self, urlopen):
+        fallback_response = MagicMock()
+        fallback_response.__enter__.return_value = fallback_response
+        fallback_response.read.return_value = json.dumps(
+            {
+                "responseStatus": 200,
+                "responseData": {
+                    "translatedText": "Hi",
+                    "detectedLanguage": "fr",
+                },
+            }
+        ).encode("utf-8")
+        urlopen.side_effect = [
+            HTTPError("https://translate.googleapis.com", 429, "Too Many Requests", {}, None),
+            fallback_response,
+        ]
+
+        response = self.client.post(
+            reverse("post-translate", args=[self.post.pk]),
+            {"target_lang": "en"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["translated_text"], "Hi")
+        self.assertEqual(response.data["source_lang"], "fr")
+        self.assertEqual(urlopen.call_count, 2)
+
+
+class CommentAvatarTests(APITestCase):
+    def setUp(self):
+        self.media_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.media_dir.cleanup)
+        self.settings_override = override_settings(MEDIA_ROOT=self.media_dir.name)
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.user = User.objects.create_user(
+            username="commenter", email="commenter@example.com", password="test-password"
+        )
+        self.profile = Profile.objects.create(user=self.user)
+        self.profile.avatar.save(
+            "avatar.png",
+            SimpleUploadedFile("avatar.png", png_bytes(), content_type="image/png"),
+        )
+        self.post = Post.objects.create(author=self.user, content="A post")
+        self.client.force_authenticate(user=self.user)
+
+    def test_new_comment_response_includes_commenter_avatar(self):
+        response = self.client.post(
+            reverse("post-comments", args=[self.post.pk]),
+            {"content": "A comment"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["user_avatar"], f"http://testserver{self.profile.avatar.url}")

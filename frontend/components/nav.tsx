@@ -74,7 +74,6 @@ export default function Nav() {
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
 
-  // Reload the avatar after navigation or profile updates so changes show up immediately.
   useEffect(() => {
     if (!user) {
       setAvatar(null);
@@ -105,7 +104,6 @@ export default function Nav() {
     };
   }, [user?.id, pathname]);
 
-  // Single shared WebSocket listener for real-time profile avatar updates.
   useEffect(() => {
     if (!user) return;
     let ws: WebSocket | null = null;
@@ -157,7 +155,6 @@ export default function Nav() {
             );
           }
         } catch {
-          // ignore malformed messages
         }
       };
       ws.onclose = () => {
@@ -183,26 +180,55 @@ export default function Nav() {
       return;
     }
 
+    let closed = false;
+    let socket: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
     const loadUnreadCount = () => {
-      fetch("/api/notifications/unread-count", {
+      fetch("/api/notifications/unread-count/", {
         credentials: "same-origin",
         cache: "no-store",
       })
         .then((response) => (response.ok ? response.json() : null))
         .then((data) => {
-          if (typeof data?.count === "number") {
+          if (!closed && typeof data?.count === "number") {
             setUnreadNotifications(data.count);
           }
         })
         .catch(() => {});
     };
 
+    const connect = () => {
+      if (closed) return;
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      socket = new WebSocket(`${protocol}//${window.location.host}/ws/notifications/`);
+      socket.onmessage = ({ data }) => {
+        try {
+          const event = JSON.parse(data);
+          if (event.type === "notification" && event.notification) {
+            window.dispatchEvent(
+              new CustomEvent("notification-received", { detail: event.notification }),
+            );
+            loadUnreadCount();
+          } else if (event.type === "read_all" || event.type === "read_state") {
+            loadUnreadCount();
+          }
+        } catch {
+        }
+      };
+      socket.onclose = () => {
+        if (!closed) reconnectTimer = setTimeout(connect, 3000);
+      };
+    };
+
     loadUnreadCount();
-    const interval = setInterval(loadUnreadCount, 5000);
+    connect();
     window.addEventListener("notifications-read", loadUnreadCount);
     return () => {
-      clearInterval(interval);
+      closed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       window.removeEventListener("notifications-read", loadUnreadCount);
+      socket?.close();
     };
   }, [user?.id]);
 

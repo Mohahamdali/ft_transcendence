@@ -1,10 +1,12 @@
-# Serializer hiya li katkhali DRF change les donnees dyali mn DB l JSON format bach Frontend i9dar i9raha l3akso shih
+import datetime
 
+from django.utils import timezone
+from django.utils.translation import gettext
 from PIL import Image
 from rest_framework import serializers
 from .models import Profile
 
-MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024  # 5 MB
+MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024
 ALLOWED_IMAGE_CONTENT_TYPES = {
     "image/jpeg",
     "image/png",
@@ -19,12 +21,12 @@ def _validate_profile_image(file):
         return None
 
     if file.size > MAX_PROFILE_IMAGE_SIZE:
-        raise serializers.ValidationError("L'image ne doit pas dépasser 5 MB.")
+        raise serializers.ValidationError(gettext("The image must be 5 MB or smaller."))
 
     content_type = getattr(file, "content_type", None)
     if content_type and content_type not in ALLOWED_IMAGE_CONTENT_TYPES:
         raise serializers.ValidationError(
-            "Format non supporté. Utilisez JPEG, PNG, GIF ou WebP."
+            gettext("Unsupported format. Use JPEG, PNG, GIF or WebP.")
         )
 
     try:
@@ -34,11 +36,11 @@ def _validate_profile_image(file):
             img.verify()
         file.seek(0)
     except Exception:
-        raise serializers.ValidationError("Fichier image invalide ou corrompu.")
+        raise serializers.ValidationError(gettext("Invalid or damaged image file."))
 
     if img_format not in ALLOWED_PIL_FORMATS:
         raise serializers.ValidationError(
-            "Format non supporté. Utilisez JPEG, PNG, GIF ou WebP."
+            gettext("Unsupported format. Use JPEG, PNG, GIF or WebP.")
         )
 
     return file
@@ -73,6 +75,15 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     def validate_avatar(self, value):
         return _validate_profile_image(value)
+
+    def validate_date_of_birth(self, value):
+        if value is None:
+            return value
+        if value > timezone.localdate():
+            raise serializers.ValidationError(gettext("Birth date cannot be in the future."))
+        if value < datetime.date(1900, 1, 1):
+            raise serializers.ValidationError(gettext("Birth date cannot be before 1900."))
+        return value
 
     def validate_cover(self, value):
         return _validate_profile_image(value)

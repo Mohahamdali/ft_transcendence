@@ -1,11 +1,12 @@
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
+from django.utils.translation import gettext
 
 @require_GET
 def current_user(request):
     if not request.user.is_authenticated:
         return JsonResponse(
-            {"error": "Authentication required"},
+            {"error": gettext("Authentication required")},
             status=401
         )
 
@@ -18,3 +19,10 @@ def current_user(request):
         },
         status=200
     )
+
+
+@require_GET
+def current_session(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"is_authenticated": False}, status=200)
+    return current_user(request)

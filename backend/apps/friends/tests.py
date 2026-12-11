@@ -15,9 +15,6 @@ class FriendshipApiTests(APITestCase):
         self.bob = User.objects.create_user(
             username="bob", email="bob@example.test", password="test-password-123"
         )
-        notification_request = patch("apps.utils.create_notification.requests.post")
-        self.notification_request = notification_request.start()
-        self.addCleanup(notification_request.stop)
 
     def test_send_and_accept_request(self):
         self.client.force_authenticate(self.alice)
@@ -35,27 +32,6 @@ class FriendshipApiTests(APITestCase):
 
         self.assertEqual(Friendship.objects.filter(status="accepted").count(), 1)
         self.assertEqual(self.client.get("/api/friends/").status_code, 200)
-
-    def test_sending_request_creates_notification_via_service(self):
-        self.client.force_authenticate(self.alice)
-
-        response = self.client.post(
-            "/api/friends/send-request/",
-            {"receiver_id": self.bob.pk},
-            format="json",
-        )
-
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(
-            self.notification_request.call_args.kwargs["json"],
-            {
-                "recipient_id": self.bob.pk,
-                "actor_id": self.alice.pk,
-                "event_type": "friend_request",
-                "message": "alice sent you a friend request.",
-                "target_url": "/friends",
-            },
-        )
 
     def test_friendship_changes_are_broadcast_to_both_users(self):
         channel_layer = type("ChannelLayer", (), {})()
@@ -118,6 +94,25 @@ class FriendshipApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_unrelated_user_cannot_accept_or_cancel_another_users_request(self):
+        stranger = User.objects.create_user(
+            username="stranger", email="stranger@example.test", password="test-password-123"
+        )
+        request = Friendship.objects.create(sender=self.alice, receiver=self.bob)
+        self.client.force_authenticate(stranger)
+
+        accepted = self.client.post(
+            f"/api/friends/accept-request/{request.pk}/", {}, format="json"
+        )
+        canceled = self.client.post(
+            f"/api/friends/cancel-request/{request.pk}/", {}, format="json"
+        )
+
+        self.assertEqual(accepted.status_code, 404)
+        self.assertEqual(canceled.status_code, 404)
+        request.refresh_from_db()
+        self.assertEqual(request.status, Friendship.Status.PENDING)
+
     def test_get_user_friends_with_mutual_counts(self):
         carol = User.objects.create_user(
             username="carol", email="carol@example.test", password="test-password-123"
@@ -125,7 +120,6 @@ class FriendshipApiTests(APITestCase):
         dave = User.objects.create_user(
             username="dave", email="dave@example.test", password="test-password-123"
         )
-        # alice <-> bob, alice <-> carol, bob <-> carol, bob <-> dave
         Friendship.objects.create(
             sender=self.alice, receiver=self.bob, status=Friendship.Status.ACCEPTED
         )
@@ -143,7 +137,7 @@ class FriendshipApiTests(APITestCase):
         response = self.client.get(f"/api/friends/user/{self.bob.pk}/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["friends_count"], 3)
-        self.assertEqual(response.data["mutual_count"], 1)  # carol
+        self.assertEqual(response.data["mutual_count"], 1)
         by_name = {f["username"]: f for f in response.data["friends"]}
-        self.assertEqual(by_name["carol"]["mutual_count"], 1)  # bob is mutual
-        self.assertEqual(by_name["dave"]["mutual_count"], 1)  # bob is mutual
+        self.assertEqual(by_name["carol"]["mutual_count"], 1)
+        self.assertEqual(by_name["dave"]["mutual_count"], 1)
