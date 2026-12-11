@@ -24,13 +24,17 @@ init: ## Créer .env avec des secrets aléatoires, sans écraser un fichier exis
 		umask 077; \
 		postgres_password=$$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n'); \
 		django_secret_key=$$(od -An -N48 -tx1 /dev/urandom | tr -d ' \n'); \
-		if [ "$${#postgres_password}" -ne 64 ] || [ "$${#django_secret_key}" -ne 96 ]; then \
+		notification_service_secret=$$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n'); \
+		if [ "$${#postgres_password}" -ne 64 ] || \
+		   [ "$${#django_secret_key}" -ne 96 ] || \
+		   [ "$${#notification_service_secret}" -ne 64 ]; then \
 			printf '%s\n' 'Impossible de générer les secrets.' >&2; exit 1; \
 		fi; \
 		env_tmp=$$(mktemp .env.tmp.XXXXXX); \
 		trap 'rm -f "$$env_tmp"' 0; \
 		sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$$postgres_password/" \
 		    -e "s/^DJANGO_SECRET_KEY=.*/DJANGO_SECRET_KEY=$$django_secret_key/" \
+		    -e "s/^NOTIFICATION_SERVICE_SECRET=.*/NOTIFICATION_SERVICE_SECRET=$$notification_service_secret/" \
 		    .env.example > "$$env_tmp"; \
 		ln "$$env_tmp" .env; \
 		printf '%s\n' '.env créé avec de nouveaux secrets.'; \
