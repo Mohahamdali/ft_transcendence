@@ -17,6 +17,10 @@ class Notification(models.Model):
         FRIEND_REQUEST_REJECTED = "friend_request_rejected", "Friend request rejected"
         FRIEND_REQUEST_CANCELLED = "friend_request_cancelled", "Friend request cancelled"
         FRIEND_REMOVED = "friend_removed", "Friend removed"
+        MESSAGE_RECEIVED = "message_received", "Message received"
+        PROFILE_UPDATED = "profile_updated", "Profile updated"
+        USER_BLOCKED = "user_blocked", "User blocked"
+        USER_UNBLOCKED = "user_unblocked", "User unblocked"
 
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,

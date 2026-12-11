@@ -12,6 +12,10 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.friends.models import Friendship
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification
+
 from .models import Profile
 from .serializers import ProfileSerializer
 
@@ -52,6 +56,19 @@ def my_profile(request):
 
     if serializer.is_valid():
         serializer.save()
+        friendships = Friendship.objects.filter(
+            Q(sender=request.user) | Q(receiver=request.user),
+            status=Friendship.Status.ACCEPTED,
+        ).select_related("sender", "receiver")
+        for friendship in friendships:
+            friend = friendship.receiver if friendship.sender_id == request.user.pk else friendship.sender
+            create_notification(
+                recipient=friend,
+                actor=request.user,
+                event_type=Notification.EventType.PROFILE_UPDATED,
+                message=f"{request.user.username} updated their profile.",
+                target_url=f"/profile/{request.user.pk}",
+            )
         channel_layer = get_channel_layer()
         if channel_layer is not None:
             async_to_sync(channel_layer.group_send)(

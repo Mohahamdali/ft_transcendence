@@ -348,3 +348,107 @@ class NotificationConsumerTests(TransactionTestCase):
             )
             self.assertEqual(event["notification"]["actor_username"], "alice")
             await socket.disconnect()
+
+
+class MissingActionNotificationTests(TransactionTestCase):
+    def setUp(self):
+        self.alice = User.objects.create_user(
+            username="alice", email="alice_missing@example.test", password="test-password-123"
+        )
+        self.bob = User.objects.create_user(
+            username="bob", email="bob_missing@example.test", password="test-password-123"
+        )
+        self.client = APIClient()
+
+    def events(self, user):
+        return list(
+            Notification.objects.filter(recipient=user).values_list("event_type", flat=True)
+        )
+
+    def test_profile_update_notifies_friends_only(self):
+        stranger = User.objects.create_user(
+            username="stranger", email="stranger_missing@example.test", password="test-password-123"
+        )
+        Friendship.objects.create(
+            sender=self.alice, receiver=self.bob, status=Friendship.Status.ACCEPTED
+        )
+        self.client.force_authenticate(self.alice)
+        response = self.client.patch("/api/profile/me/", {"bio": "new bio"}, format="multipart")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.events(self.bob), [Notification.EventType.PROFILE_UPDATED])
+        self.assertEqual(self.events(stranger), [])
+
+    def test_block_and_unblock_notify_only_the_blocker(self):
+        self.client.force_authenticate(self.alice)
+        self.assertEqual(self.client.post(f"/api/chat/blocks/{self.bob.pk}/").status_code, 200)
+        self.assertEqual(self.client.post(f"/api/chat/blocks/{self.bob.pk}/").status_code, 200)
+        self.assertEqual(self.client.delete(f"/api/chat/blocks/{self.bob.pk}/").status_code, 204)
+        self.assertEqual(self.client.delete(f"/api/chat/blocks/{self.bob.pk}/").status_code, 204)
+        self.assertEqual(
+            sorted(self.events(self.alice)),
+            [Notification.EventType.USER_BLOCKED, Notification.EventType.USER_UNBLOCKED],
+        )
+        self.assertEqual(self.events(self.bob), [])
+        notification = Notification.objects.get(event_type=Notification.EventType.USER_BLOCKED)
+        self.assertEqual(notification.actor, self.bob)
+
+    async def test_chat_message_notifies_receiver_only_when_not_in_the_conversation(self):
+        from apps.chat.consumers import ChatConsumer
+        from apps.chat.models import Conversation
+        from apps.chat.services import direct_room_name
+
+        room_name = direct_room_name(self.alice.pk, self.bob.pk)
+
+        @database_sync_to_async
+        def create_conversation():
+            conversation = Conversation.objects.create(name=room_name)
+            conversation.participants.add(self.alice, self.bob)
+
+        @database_sync_to_async
+        def message_events():
+            return list(
+                Notification.objects.filter(
+                    recipient=self.bob, event_type=Notification.EventType.MESSAGE_RECEIVED
+                ).values_list("actor_id", flat=True)
+            )
+
+        await create_conversation()
+
+        def socket_for(user):
+            async def app(scope, receive, send):
+                scope["user"] = user
+                scope["url_route"] = {"kwargs": {"room_name": room_name}}
+                await ChatConsumer.as_asgi()(scope, receive, send)
+
+            return WebsocketCommunicator(app, f"/ws/chat/{room_name}/")
+
+        with override_settings(
+            CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+        ):
+            alice_socket = socket_for(self.alice)
+            connected, _ = await alice_socket.connect()
+            self.assertTrue(connected)
+            await alice_socket.receive_json_from()
+
+            await alice_socket.send_json_to({"type": "message", "message": "hello"})
+            await alice_socket.receive_json_from()
+            self.assertEqual(await message_events(), [self.alice.pk])
+
+            bob_socket = socket_for(self.bob)
+            connected, _ = await bob_socket.connect()
+            self.assertTrue(connected)
+            while (await bob_socket.receive_json_from(timeout=2))["type"] != "history":
+                pass
+            while not await alice_socket.receive_nothing(timeout=0.5):
+                await alice_socket.receive_json_from()
+
+            await alice_socket.send_json_to({"type": "message", "message": "are you there"})
+            await alice_socket.receive_json_from()
+            self.assertEqual(await message_events(), [self.alice.pk])
+
+            await bob_socket.disconnect()
+            await alice_socket.send_json_to({"type": "message", "message": "bye"})
+            while (await alice_socket.receive_json_from())["type"] != "message":
+                pass
+            self.assertEqual(await message_events(), [self.alice.pk, self.alice.pk])
+            await alice_socket.disconnect()

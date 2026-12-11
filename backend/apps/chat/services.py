@@ -1,12 +1,45 @@
 import re
+import time
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db.models import Q
 
 from .models import ChatBlock, Conversation
 
 ROOM_NAME_PATTERN = re.compile(r"dm_(\d{1,19})_(\d{1,19})")
 MAX_USER_ID = (1 << 63) - 1
+ROOM_PRESENCE_SECONDS = 60
+
+
+def room_presence_key(conversation_id, user_id):
+    return f"chat:room:{conversation_id}:{user_id}"
+
+
+def set_in_room(conversation_id, user_id, channel_name, present):
+    key = room_presence_key(conversation_id, user_id)
+    now = time.time()
+    channels = {
+        name: seen
+        for name, seen in (cache.get(key) or {}).items()
+        if seen > now - ROOM_PRESENCE_SECONDS
+    }
+    if present:
+        channels[channel_name] = now
+    else:
+        channels.pop(channel_name, None)
+    if channels:
+        cache.set(key, channels, ROOM_PRESENCE_SECONDS)
+    else:
+        cache.delete(key)
+
+
+def is_in_room(conversation_id, user_id):
+    now = time.time()
+    return any(
+        seen > now - ROOM_PRESENCE_SECONDS
+        for seen in (cache.get(room_presence_key(conversation_id, user_id)) or {}).values()
+    )
 
 
 def direct_room_name(first_user_id, second_user_id):

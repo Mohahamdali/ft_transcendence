@@ -11,6 +11,8 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification
 from apps.profiles.models import Profile
 from .models import ChatBlock, Conversation
 from .serializers import ConversationSerializer, MessageSerializer
@@ -211,9 +213,26 @@ class ChatBlockView(APIView):
                 {"detail": "You cannot block yourself."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        ChatBlock.objects.get_or_create(blocker=request.user, blocked=blocked_user)
+        _, created = ChatBlock.objects.get_or_create(blocker=request.user, blocked=blocked_user)
+        if created:
+            create_notification(
+                recipient=request.user,
+                actor=blocked_user,
+                event_type=Notification.EventType.USER_BLOCKED,
+                message=f"You blocked {blocked_user.username}.",
+                target_url=f"/profile/{blocked_user.pk}",
+            )
         return Response({"blocked": True}, status=status.HTTP_200_OK)
 
     def delete(self, request, user_id):
-        ChatBlock.objects.filter(blocker=request.user, blocked_id=user_id).delete()
+        deleted, _ = ChatBlock.objects.filter(blocker=request.user, blocked_id=user_id).delete()
+        unblocked_user = User.objects.filter(pk=user_id).first()
+        if deleted and unblocked_user is not None:
+            create_notification(
+                recipient=request.user,
+                actor=unblocked_user,
+                event_type=Notification.EventType.USER_UNBLOCKED,
+                message=f"You unblocked {unblocked_user.username}.",
+                target_url=f"/profile/{unblocked_user.pk}",
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)

@@ -4,10 +4,15 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from django.utils import timezone
 
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification
+
 from .models import Conversation, Message
 from .services import (
     get_conversation_for_room,
+    is_in_room,
     other_user_id_from_room,
+    set_in_room,
     users_cannot_chat,
 )
 
@@ -32,6 +37,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
         self.room_group_name = f"chat_{self.room_name}"
         await self.channel_layer.group_add(self.room_group_name, self.channel_name)
         await self.accept()
+        await self.mark_in_room(user, True)
 
         read_ids = await self.mark_unread_messages_read(self.conversation_id, user)
         if read_ids:
@@ -48,6 +54,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
         await self.send_event({"type": "history", "messages": history})
 
     async def disconnect(self, close_code):
+        user = self.scope.get("user")
+        if hasattr(self, "conversation_id") and user and user.is_authenticated:
+            await self.mark_in_room(user, False)
         if hasattr(self, "room_group_name"):
             await self.channel_layer.group_discard(
                 self.room_group_name, self.channel_name
@@ -73,6 +82,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
         event_type = data.get("type", "message")
         if event_type == "heartbeat":
+            await self.mark_in_room(user, True)
             return
         if event_type == "typing":
             if not await self.can_send(user):
@@ -225,10 +235,23 @@ class ChatConsumer(AsyncWebsocketConsumer):
             sender=user,
             content=content,
         )
+        if not is_in_room(conversation_id, other_user_id):
+            receiver = conversation.participants.get(pk=other_user_id)
+            create_notification(
+                recipient=receiver,
+                actor=user,
+                event_type=Notification.EventType.MESSAGE_RECEIVED,
+                message=f"{user.username} sent you a message.",
+                target_url=f"/chat?user={user.pk}",
+            )
         return {
             "id": message.pk,
             "created_at": message.created_at.strftime("%H:%M"),
         }
+
+    @database_sync_to_async
+    def mark_in_room(self, user, present):
+        set_in_room(self.conversation_id, user.pk, self.channel_name, present)
 
     @database_sync_to_async
     def mark_unread_messages_read(self, conversation_id, user):
