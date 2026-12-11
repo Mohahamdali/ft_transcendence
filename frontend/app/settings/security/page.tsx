@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { DeveloperSection } from "@/components/settings/DeveloperSection";
 import { PrivacySection } from "@/components/settings/PrivacySection";
 import { TwoFactorCodeInput } from "@/components/two-factor-code-input";
 import {
@@ -244,6 +245,8 @@ export default function SecuritySettingsPage() {
           </>
         )}
       </section>
+
+      <DeveloperSection />
 
       <PrivacySection username={username} />
     </div>
