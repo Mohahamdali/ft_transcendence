@@ -7,7 +7,6 @@ from .views.login import login_view
 from .views.logout import logout_view
 from .views.me import current_session, current_user
 from.views.csrf import csrf_token
-from .views.test_perm import secret_view
 from .views.oauth42 import ft_login, ft_callback
 from .views.two_factor import (
     two_factor_setup,
@@ -23,7 +22,6 @@ urlpatterns = [
     path("me/",current_user, name="current_user"),
     path("session/", current_session, name="current_session"),
     path("csrf/", csrf_token, name="csrf"),
-    path("secret/", secret_view),
     path("auth/42/login/", ft_login),
     path("auth/42/callback/", ft_callback),
     path("2fa/setup/", two_factor_setup),
