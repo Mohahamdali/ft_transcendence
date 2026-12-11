@@ -65,7 +65,7 @@ Stop without deleting data: `make down`. Reset stored data **permanently**: `mak
 | Login | Student | Assigned role(s) | Responsibilities |
 |---|---|---|---|
 | `mhamdali` | S1 | Developer (+ PO or PM, to confirm) | Authentication, user model and permissions, database schema and migrations, OAuth 42, 2FA, GDPR tools |
-| `maen-anj` | S2 | Developer (+ PO or PM, to confirm) | Posts, comments, likes, feed and pagination, file upload, ORM usage, design system |
+| `maen-naj` | S2 | Developer (+ PO or PM, to confirm) | Posts, comments, likes, feed and pagination, file upload, ORM usage, design system |
 | `abkaram` | S3 | **Tech Lead** + Developer | Architecture and code quality, Django Channels, WebSockets, Redis channel layer, chat, advanced chat, online status |
 | `wikhamli` | S4 | Developer (+ PO or PM, to confirm) | Profile page, friend requests and friends list, avatar, internationalization, right-to-left support |
 | `eerriyag` | S5 | Developer (+ PO or PM, to confirm) | Notifications, advanced search, Docker Compose, Nginx and HTTPS, Privacy Policy and Terms of Service, tests |
