@@ -96,6 +96,61 @@ The subject requires the roles **PO, PM and Tech Lead** to be assigned. The Tech
 - *Uvicorn:* an ASGI server (WSGI cannot handle WebSockets) that runs identically in development and in Docker.
 - *Nginx:* serves the frontend and the API under one origin (no CORS needed) and terminates TLS, as the subject requires HTTPS.
 
+## Design System
+
+Connecta uses its own small design system, built with Tailwind CSS. Every page uses the same components, colors, fonts and icons, so the look stays consistent in English, French and Arabic (right-to-left).
+
+### Reusable components
+
+| Component | File | What it does |
+|---|---|---|
+| `AuthCard` | `frontend/components/ui.tsx` | Card frame with title and subtitle for the sign-in, sign-up and password pages |
+| `Field` | `frontend/components/ui.tsx` | Labelled input with optional icon and hint; password fields get a show/hide button |
+| `SubmitButton` | `frontend/components/ui.tsx` | Primary submit button with a loading text |
+| `Notice` | `frontend/components/ui.tsx` | Green success or red error message, translated, with values (for example "try again in N min") |
+| `Avatar` | `frontend/components/ui.tsx` | User picture, or the first letter of the name on a colored circle when there is no avatar |
+| `PageLoading` | `frontend/components/ui.tsx` | Loading state shown while a page loads its data |
+| `EmptyNote` | `frontend/components/ui.tsx` | Dashed box for empty lists ("no friends yet", "no posts") |
+| `AuthDivider` | `frontend/components/ui.tsx` | "or" divider between the form and the 42 button |
+| `FortyTwoButton` | `frontend/components/ui.tsx` | "Continue with 42" button that starts OAuth |
+| `cardClass`, `primaryButtonClass`, `secondaryButtonClass`, `inputClass` | `frontend/components/ui.tsx` | Shared style tokens for cards, buttons and inputs |
+| `Logo`, `LogoMark` | `frontend/components/logo.tsx` | Connecta logo, full and icon-only |
+| `TwoFactorCodeInput` | `frontend/components/two-factor-code-input.tsx` | 6-digit one-time code input used for 2FA |
+| `Nav` | `frontend/components/nav.tsx` | Top bar: logo, search, notifications, language switcher, logout |
+| `SocialLayout` | `frontend/components/social-layout.tsx` | Page layout with left menu, online contacts and the footer links to Privacy and Terms |
+| `PostCard`, `PostComposer` | `frontend/components/posts-feed/` | A post with reactions, comments and editing; the form to publish a post with files and a progress bar |
+| `FriendCard` | `frontend/components/friends/FriendCard.tsx` | A person with the right friend action (add, accept, message) |
+| `NotificationBell` | `frontend/components/notifications/NotificationBell.tsx` | Bell with unread count and real-time updates |
+| `ProfileHeader`, `ImageCropModal`, `CityInput` | `frontend/components/profile/` | Profile cover and avatar, image cropping before upload, city picker |
+| Icons | `frontend/components/icons.tsx` | 14 SVG icons drawn for the project (see below) |
+
+### Color palette
+
+Defined once in `frontend/app/globals.css` (`@theme`) and used as Tailwind classes (`bg-brand-600`, `text-brand-900`, ...):
+
+| Token | Value | Used for |
+|---|---|---|
+| `brand-50` | `#f3f4fe` | Hover and soft backgrounds |
+| `brand-100` | `#e6e8fd` | Borders and rings around cards |
+| `brand-200` | `#c9cdfb` | Hover borders |
+| `brand-400` | `#7c6cf2` | Focus outline (35 % opacity) |
+| `brand-500` | `#2f5ef0` | Focus ring of inputs and buttons |
+| `brand-600` | `#1f4fe0` | Primary buttons and links |
+| `brand-700` | `#1a40bd` | Primary button hover |
+| `brand-900` | `#141a5c` | Main text color |
+
+Neutral greys come from Tailwind `slate` (page background `slate-50`, borders `slate-200`, secondary text `slate-500`). Messages use `emerald` for success and `red` for errors.
+
+### Typography
+
+- Font: the system sans-serif stack (`--font-sans: ui-sans-serif, system-ui, sans-serif`), so Latin and Arabic text both render with the device's native font.
+- Sizes: Tailwind scale; `text-sm` for body text and forms, `text-xl` / `text-2xl` with `font-bold` for titles, `font-semibold` for buttons.
+- Every focusable element gets the same visible focus outline (`globals.css`).
+
+### Icons
+
+`frontend/components/icons.tsx` exports 14 icons as React components that take the current text color: `UserIcon`, `MailIcon`, `MessageCircleIcon`, `LockIcon`, `EyeIcon`, `EyeOffIcon`, `ArrowRightIcon`, `UsersIcon`, `ImageIcon`, `HeartIcon`, `FileTextIcon`, `CalendarIcon`, `MapPinIcon`, `XIcon`.
+
 ## Database Schema
 
 See `docs/database-schema.md` for the diagram. Core entities and relations:
