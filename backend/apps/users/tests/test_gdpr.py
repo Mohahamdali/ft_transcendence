@@ -159,3 +159,35 @@ class DeleteFilesTests(UsersTestCase):
         self.client.force_login(user)
         self.assertEqual(self.post(DELETE_URL, {"password": "Not-The-Password-9"}).status_code, 400)
         self.assertTrue(default_storage.exists(name))
+
+
+class DeleteConversationsTests(UsersTestCase):
+    def setUp(self):
+        super().setUp()
+        self.alice = make_user()
+        self.bob = make_user(username="bob", email="bob@example.com")
+        self.conversation = Conversation.objects.create(name=f"dm_{self.alice.pk}_{self.bob.pk}")
+        self.conversation.participants.add(self.alice, self.bob)
+        Message.objects.create(conversation=self.conversation, sender=self.alice, content="hi")
+
+    def delete_account(self, user):
+        self.client.force_login(user)
+        response = self.post(DELETE_URL, {"password": PASSWORD})
+        self.assertEqual(response.status_code, 200)
+
+    def test_conversation_stays_while_one_participant_remains(self):
+        self.delete_account(self.alice)
+        self.assertTrue(Conversation.objects.filter(pk=self.conversation.pk).exists())
+        self.assertEqual(list(self.conversation.participants.all()), [self.bob])
+
+    def test_last_participant_deleting_removes_the_conversation(self):
+        self.delete_account(self.alice)
+        self.delete_account(self.bob)
+        self.assertFalse(Conversation.objects.filter(pk=self.conversation.pk).exists())
+        self.assertFalse(Message.objects.filter(conversation_id=self.conversation.pk).exists())
+
+    def test_other_empty_conversations_are_not_touched(self):
+        other = Conversation.objects.create(name="dm_998_999")
+        self.delete_account(self.alice)
+        self.delete_account(self.bob)
+        self.assertTrue(Conversation.objects.filter(pk=other.pk).exists())

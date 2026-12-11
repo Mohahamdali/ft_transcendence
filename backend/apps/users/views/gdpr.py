@@ -212,8 +212,10 @@ def delete_my_account(request):
 
     email, username = user.email, user.username
     files = _uploaded_files(user)
+    conversation_ids = list(user.chat_conversations.values_list("pk", flat=True))
     user.delete()
     logout(request)
+    Conversation.objects.filter(pk__in=conversation_ids, participants__isnull=True).delete()
 
     for storage, name in files:
         try:
