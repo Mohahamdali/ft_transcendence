@@ -1,4 +1,4 @@
-*This project has been created as part of the 42 curriculum by mhamdali, maen-anj, abkaram, wikhamli, eerriyag.*
+*This project has been created as part of the 42 curriculum by mhamdali, maen-naj, abkaram, wikhamli, eerriyag.*
 
 # Mini Facebook — ft_transcendence
 
