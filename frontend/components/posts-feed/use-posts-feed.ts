@@ -80,6 +80,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 	const [deletingCommentIds, setDeletingCommentIds] = useState<number[]>([]);
 
 	const [deletingPostIds, setDeletingPostIds] = useState<number[]>([]);
+	const [deletingAttachmentIds, setDeletingAttachmentIds] = useState<number[]>([]);
 	const [editingPostId, setEditingPostId] = useState<number | null>(null);
 	const [editContent, setEditContent] = useState("");
 	const [savingEdit, setSavingEdit] = useState(false);
@@ -484,6 +485,44 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		}
 	}
 
+	async function deleteAttachment(postId: number, attachmentId: number) {
+		if (deletingAttachmentIds.includes(attachmentId)) return;
+		if (!window.confirm(t("posts.removeAttachmentConfirm"))) return;
+
+		setDeletingAttachmentIds((current) => [...current, attachmentId]);
+		setError(null);
+		try {
+			const result = await apiDelete(
+				`/api/posts/${postId}/attachments/${attachmentId}/`,
+			);
+			if (!result.ok || result.status !== 204) {
+				throw new Error(t("errors.attachmentDelete"));
+			}
+			setPosts((current) =>
+				current.map((post) =>
+					post.id === postId
+						? {
+								...post,
+								attachments: post.attachments.filter(
+									(attachment) => attachment.id !== attachmentId,
+								),
+							}
+						: post,
+				),
+			);
+		} catch (deleteError) {
+			setError(
+				deleteError instanceof Error
+					? deleteError.message
+					: t("errors.attachmentDelete"),
+			);
+		} finally {
+			setDeletingAttachmentIds((current) =>
+				current.filter((id) => id !== attachmentId),
+			);
+		}
+	}
+
 	function startEditing(post: Post) {
 		setEditingPostId(post.id);
 		setEditContent(post.content);
@@ -554,6 +593,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		submittingCommentPostIds,
 		deletingCommentIds,
 		deletingPostIds,
+		deletingAttachmentIds,
 		editingPostId,
 		editContent,
 		savingEdit,
@@ -570,6 +610,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		publishComment,
 		deletePost,
 		deleteComment,
+		deleteAttachment,
 		startEditing,
 		cancelEditing,
 		saveEdit,

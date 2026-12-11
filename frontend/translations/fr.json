@@ -501,5 +501,10 @@
   "errors.commentsDelete": "Impossible de supprimer le commentaire.",
   "errors.postsUpdate": "Impossible de modifier la publication.",
   "errors.postsCommentsResponse": "Réponse de commentaires invalide.",
-  "errors.translatePost": "La traduction a échoué."
+  "errors.translatePost": "La traduction a échoué.",
+  "posts.attachments": "Pièces jointes",
+  "posts.removeAttachment": "Retirer",
+  "posts.removingAttachment": "Suppression...",
+  "posts.removeAttachmentConfirm": "Retirer ce fichier de la publication ?",
+  "errors.attachmentDelete": "Impossible de retirer le fichier. Veuillez réessayer."
 }

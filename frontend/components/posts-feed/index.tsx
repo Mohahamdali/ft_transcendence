@@ -74,6 +74,7 @@ export function PostsFeed({ user, avatarUrl, isOnline = true }: Props) {
 				commentContent={feed.commentContentByPost[post.id] ?? ""}
 				submittingComment={feed.submittingCommentPostIds.includes(post.id)}
 				deletingCommentIds={feed.deletingCommentIds}
+				deletingAttachmentIds={feed.deletingAttachmentIds}
 				onReaction={feed.toggleReaction}
 				onToggleReactionPicker={() => toggleReactionPicker(post.id)}
 				onStartEdit={feed.startEditing}
@@ -90,6 +91,7 @@ export function PostsFeed({ user, avatarUrl, isOnline = true }: Props) {
 				}
 				onSubmitComment={(event) => feed.publishComment(event, post.id)}
 				onDeleteComment={(commentId) => feed.deleteComment(post.id, commentId)}
+				onDeleteAttachment={(attachmentId) => feed.deleteAttachment(post.id, attachmentId)}
 			/>
 		);
 	}

@@ -501,5 +501,10 @@
   "errors.commentsDelete": "Failed to delete comment.",
   "errors.postsUpdate": "Failed to update post.",
   "errors.postsCommentsResponse": "Invalid comments response.",
-  "errors.translatePost": "Post translation failed."
+  "errors.translatePost": "Post translation failed.",
+  "posts.attachments": "Attachments",
+  "posts.removeAttachment": "Remove",
+  "posts.removingAttachment": "Removing...",
+  "posts.removeAttachmentConfirm": "Remove this file from the post?",
+  "errors.attachmentDelete": "Could not remove the file. Please try again."
 }

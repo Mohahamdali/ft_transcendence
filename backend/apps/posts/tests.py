@@ -213,3 +213,69 @@ class AttachmentTypeTests(APITestCase):
         self.assertTrue(default_storage.exists(name))
         self.assertEqual(self.client.delete(f"/api/posts/{response.data['id']}/").status_code, 204)
         self.assertFalse(default_storage.exists(name))
+
+
+class DeleteOneAttachmentTests(APITestCase):
+    def setUp(self):
+        import tempfile
+
+        self.media_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.media_dir.cleanup)
+        self.settings_override = override_settings(MEDIA_ROOT=self.media_dir.name)
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.author = User.objects.create_user(
+            username="author1", email="author1@example.test", password="test-password-123"
+        )
+        self.other = User.objects.create_user(
+            username="other1", email="other1@example.test", password="test-password-123"
+        )
+
+    def make_post(self, content, count):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        post = Post.objects.create(author=self.author, content=content)
+        attachments = [
+            PostAttachment.objects.create(
+                post=post,
+                file=SimpleUploadedFile(f"f{index}.png", b"png", content_type="image/png"),
+                file_name=f"f{index}.png",
+                file_type="image/png",
+                file_size=3,
+            )
+            for index in range(count)
+        ]
+        return post, attachments
+
+    def test_author_removes_one_attachment_and_its_file(self):
+        from django.core.files.storage import default_storage
+
+        post, (first, second) = self.make_post("two files", 2)
+        name = first.file.name
+        self.assertTrue(default_storage.exists(name))
+        self.client.force_authenticate(self.author)
+        response = self.client.delete(f"/api/posts/{post.pk}/attachments/{first.pk}/")
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(default_storage.exists(name))
+        self.assertEqual(list(post.attachments.values_list("pk", flat=True)), [second.pk])
+
+    def test_other_user_cannot_remove_an_attachment(self):
+        post, (attachment,) = self.make_post("one file", 1)
+        self.client.force_authenticate(self.other)
+        response = self.client.delete(f"/api/posts/{post.pk}/attachments/{attachment.pk}/")
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(PostAttachment.objects.filter(pk=attachment.pk).exists())
+
+    def test_attachment_of_another_post_is_not_found(self):
+        post, _ = self.make_post("first", 1)
+        _, (foreign,) = self.make_post("second", 1)
+        self.client.force_authenticate(self.author)
+        response = self.client.delete(f"/api/posts/{post.pk}/attachments/{foreign.pk}/")
+        self.assertEqual(response.status_code, 404)
+
+    def test_last_attachment_of_a_post_without_text_is_kept(self):
+        post, (attachment,) = self.make_post("", 1)
+        self.client.force_authenticate(self.author)
+        response = self.client.delete(f"/api/posts/{post.pk}/attachments/{attachment.pk}/")
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(PostAttachment.objects.filter(pk=attachment.pk).exists())

@@ -501,5 +501,10 @@
   "errors.commentsDelete": "تعذر حذف التعليق.",
   "errors.postsUpdate": "تعذر تحديث المنشور.",
   "errors.postsCommentsResponse": "استجابة التعليقات غير صالحة.",
-  "errors.translatePost": "فشلت ترجمة المنشور."
+  "errors.translatePost": "فشلت ترجمة المنشور.",
+  "posts.attachments": "المرفقات",
+  "posts.removeAttachment": "إزالة",
+  "posts.removingAttachment": "جارٍ الإزالة...",
+  "posts.removeAttachmentConfirm": "إزالة هذا الملف من المنشور؟",
+  "errors.attachmentDelete": "تعذّرت إزالة الملف. يرجى المحاولة مرة أخرى."
 }

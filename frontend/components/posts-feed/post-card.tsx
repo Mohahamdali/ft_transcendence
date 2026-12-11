@@ -24,6 +24,7 @@ type Props = {
 	commentContent: string;
 	submittingComment: boolean;
 	deletingCommentIds: number[];
+	deletingAttachmentIds: number[];
 	onReaction: (post: Post, reaction: Reaction) => void;
 	onToggleReactionPicker: () => void;
 	onStartEdit: (post: Post) => void;
@@ -35,6 +36,7 @@ type Props = {
 	onCommentContentChange: (value: string) => void;
 	onSubmitComment: (event: FormEvent<HTMLFormElement>) => void;
 	onDeleteComment: (commentId: number) => void;
+	onDeleteAttachment: (attachmentId: number) => void;
 };
 
 export function PostCard({
@@ -52,6 +54,7 @@ export function PostCard({
 	commentContent,
 	submittingComment,
 	deletingCommentIds,
+	deletingAttachmentIds,
 	onReaction,
 	onToggleReactionPicker,
 	onStartEdit,
@@ -63,6 +66,7 @@ export function PostCard({
 	onCommentContentChange,
 	onSubmitComment,
 	onDeleteComment,
+	onDeleteAttachment,
 }: Props) {
 	const [translatedText, setTranslatedText] = useState<{
 		content: string;
@@ -198,6 +202,30 @@ export function PostCard({
 						className={`${composerStyles.textarea} ${styles.editTextarea}`}
 						rows={4}
 					/>
+					{post.attachments.length > 0 && (
+						<ul className="mt-3 space-y-2" aria-label={t("posts.attachments")}>
+							{post.attachments.map((attachment) => (
+								<li
+									key={attachment.id}
+									className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+								>
+									<span className="min-w-0 truncate" dir="auto">
+										{attachment.file_name}
+									</span>
+									<button
+										type="button"
+										onClick={() => onDeleteAttachment(attachment.id)}
+										disabled={savingEdit || deletingAttachmentIds.includes(attachment.id)}
+										className={styles.cancelButton}
+									>
+										{deletingAttachmentIds.includes(attachment.id)
+											? t("posts.removingAttachment")
+											: t("posts.removeAttachment")}
+									</button>
+								</li>
+							))}
+						</ul>
+					)}
 					<div className={styles.editActions}>
 						<button
 							type="button"
