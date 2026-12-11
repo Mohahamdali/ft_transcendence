@@ -78,3 +78,41 @@ class BackendLanguageTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(mail.outbox[-1].subject, "أعد تعيين كلمة المرور")
+
+    def test_shared_answers_follow_the_request_language(self):
+        self.client.cookies["django_language"] = "fr"
+        reset = self.client.post(
+            "/api/users/password-reset/",
+            {"email": "nobody@example.test"},
+            content_type="application/json",
+        )
+        self.assertEqual(
+            reset.json()["message"],
+            "Si cette adresse existe, nous avons envoyé un lien de réinitialisation.",
+        )
+        resend = self.client.post(
+            "/api/users/verify-email/resend/",
+            {"email": "nobody@example.test"},
+            content_type="application/json",
+        )
+        self.assertEqual(
+            resend.json()["message"],
+            "Si ce compte en a besoin, nous avons envoyé un nouveau lien de confirmation.",
+        )
+
+    def test_long_email_body_is_translated_once(self):
+        from django.core import mail
+        from django.contrib.auth import get_user_model
+
+        get_user_model().objects.create_user(
+            username="mailer", email="mailer@example.test", password="test-password-123"
+        )
+        self.client.cookies["django_language"] = "ar"
+        self.client.post(
+            "/api/users/password-reset/",
+            {"email": "mailer@example.test"},
+            content_type="application/json",
+        )
+        body = mail.outbox[-1].body
+        self.assertTrue(body.startswith("مرحبًا mailer،"))
+        self.assertEqual(body.count("مرحبًا"), 1)

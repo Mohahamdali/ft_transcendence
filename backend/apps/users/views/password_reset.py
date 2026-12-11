@@ -6,7 +6,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
@@ -17,7 +17,7 @@ from ..throttles import PasswordResetEmailThrottle, PasswordResetThrottle
 
 User = get_user_model()
 
-SAME_ANSWER = gettext("If this email exists, we sent a reset link.")
+SAME_ANSWER = gettext_lazy("If this email exists, we sent a reset link.")
 
 
 @api_view(["POST"])
