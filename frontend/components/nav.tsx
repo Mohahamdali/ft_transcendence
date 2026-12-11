@@ -183,56 +183,26 @@ export default function Nav() {
       return;
     }
 
-    let closed = false;
-    let socket: WebSocket | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-
     const loadUnreadCount = () => {
-      fetch("/api/notifications/unread-count/", {
+      fetch("/api/notifications/unread-count", {
         credentials: "same-origin",
         cache: "no-store",
       })
         .then((response) => (response.ok ? response.json() : null))
         .then((data) => {
-          if (!closed && typeof data?.count === "number") {
+          if (typeof data?.count === "number") {
             setUnreadNotifications(data.count);
           }
         })
         .catch(() => {});
     };
 
-    const connect = () => {
-      if (closed) return;
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      socket = new WebSocket(`${protocol}//${window.location.host}/ws/notifications/`);
-      socket.onmessage = ({ data }) => {
-        try {
-          const event = JSON.parse(data);
-          if (event.type === "notification" && event.notification) {
-            window.dispatchEvent(
-              new CustomEvent("notification-received", { detail: event.notification }),
-            );
-            loadUnreadCount();
-          } else if (event.type === "read_all" || event.type === "read_state") {
-            loadUnreadCount();
-          }
-        } catch {
-          // Ignore malformed server events.
-        }
-      };
-      socket.onclose = () => {
-        if (!closed) reconnectTimer = setTimeout(connect, 3000);
-      };
-    };
-
     loadUnreadCount();
-    connect();
+    const interval = setInterval(loadUnreadCount, 5000);
     window.addEventListener("notifications-read", loadUnreadCount);
     return () => {
-      closed = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
+      clearInterval(interval);
       window.removeEventListener("notifications-read", loadUnreadCount);
-      socket?.close();
     };
   }, [user?.id]);
 

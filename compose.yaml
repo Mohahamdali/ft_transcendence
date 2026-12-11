@@ -26,7 +26,19 @@ services:
       interval: 5s
       timeout: 3s
       retries: 15
-
+  fastify-backend:
+    build: ./FastifyBackend
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-transcendence}
+      POSTGRES_USER: ${POSTGRES_USER:-transcendence}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      NOTIFICATION_SERVICE_SECRET: ${NOTIFICATION_SERVICE_SECRET:?Set NOTIFICATION_SERVICE_SECRET in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
   backend:
     build: ./backend
     environment:
@@ -40,6 +52,7 @@ services:
       FT_CLIENT_ID: ${FT_CLIENT_ID}
       FT_CLIENT_SECRET: ${FT_CLIENT_SECRET}
       FT_REDIRECT_URI: ${FT_REDIRECT_URI}
+      NOTIFICATION_SERVICE_SECRET: ${NOTIFICATION_SERVICE_SECRET:?Set NOTIFICATION_SERVICE_SECRET in .env}
       FRONTEND_URL: ${FRONTEND_URL:-https://localhost}
     volumes:
       - media_data:/var/lib/transcendence/media
