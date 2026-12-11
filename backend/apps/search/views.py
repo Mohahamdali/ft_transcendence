@@ -20,6 +20,19 @@ class SearchPagination(PageNumberPagination):
     max_page_size = 50
 
 
+def empty_page():
+    return {"count": 0, "next": None, "previous": None, "results": []}
+
+
+def paginate_results(queryset, serializer_class, request, page_parameter):
+    pagination = SearchPagination()
+    pagination.page_query_param = page_parameter
+    page = pagination.paginate_queryset(queryset, request)
+    return pagination.get_paginated_response(
+        serializer_class(page, many=True).data
+    ).data
+
+
 class SearchView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -76,21 +89,14 @@ class SearchView(APIView):
             ).order_by("search_rank", "-created_at", "-pk")
 
         if search_type == "users":
-            posts = posts.none()
+            user_data = paginate_results(users, SearchUserSerializer, request, "page")
+            post_data = empty_page()
         elif search_type == "posts":
-            users = users.none()
-
-        user_pagination = SearchPagination()
-        user_page = user_pagination.paginate_queryset(users, request)
-        user_data = user_pagination.get_paginated_response(
-            SearchUserSerializer(user_page, many=True).data
-        ).data
-
-        post_pagination = SearchPagination()
-        post_page = post_pagination.paginate_queryset(posts, request)
-        post_data = post_pagination.get_paginated_response(
-            SearchPostSerializer(post_page, many=True).data
-        ).data
+            user_data = empty_page()
+            post_data = paginate_results(posts, SearchPostSerializer, request, "page")
+        else:
+            user_data = paginate_results(users, SearchUserSerializer, request, "users_page")
+            post_data = paginate_results(posts, SearchPostSerializer, request, "posts_page")
 
         return Response(
             {

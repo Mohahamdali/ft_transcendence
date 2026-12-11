@@ -97,3 +97,47 @@ class SearchApiTests(APITestCase):
         offline = self.client.get("/api/search/?q=ch&type=users&online=false")
         self.assertEqual(online.data["users"]["results"], [])
         self.assertEqual([user["username"] for user in offline.data["users"]["results"]], ["charlie"])
+
+
+class SearchPageTwoTests(APITestCase):
+    def setUp(self):
+        self.viewer = User.objects.create_user(
+            username="viewer", email="viewer@example.test", password="test-password-123"
+        )
+        for name in ("zed1", "zed2"):
+            user = User.objects.create_user(
+                username=name, email=f"{name}@example.test", password="test-password-123"
+            )
+            Post.objects.create(author=user, content=f"zed post by {name}")
+        self.client.force_authenticate(self.viewer)
+
+    def test_users_page_two(self):
+        response = self.client.get("/api/search/?q=zed&type=users&sort=username&page_size=1&page=2")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([user["username"] for user in response.data["users"]["results"]], ["zed2"])
+        self.assertIsNotNone(response.data["users"]["previous"])
+        self.assertIsNone(response.data["users"]["next"])
+        self.assertEqual(response.data["posts"]["count"], 0)
+
+    def test_posts_page_two(self):
+        response = self.client.get("/api/search/?q=zed&type=posts&sort=oldest&page_size=1&page=2")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["posts"]["results"][0]["author"]["username"], "zed2")
+        self.assertIsNotNone(response.data["posts"]["previous"])
+        self.assertEqual(response.data["users"]["count"], 0)
+
+    def test_all_has_one_page_parameter_per_list(self):
+        first = self.client.get("/api/search/?q=zed&type=all&sort=username&page_size=1")
+        self.assertEqual(first.status_code, 200)
+        self.assertIn("users_page=2", first.data["users"]["next"])
+        self.assertIn("posts_page=2", first.data["posts"]["next"])
+
+        users_two = self.client.get("/api/search/?q=zed&type=all&sort=username&page_size=1&users_page=2")
+        self.assertEqual(users_two.status_code, 200)
+        self.assertEqual(users_two.data["users"]["results"][0]["username"], "zed2")
+        self.assertEqual(users_two.data["posts"]["results"][0]["author"]["username"], "zed1")
+
+        posts_two = self.client.get("/api/search/?q=zed&type=all&sort=username&page_size=1&posts_page=2")
+        self.assertEqual(posts_two.status_code, 200)
+        self.assertEqual(posts_two.data["users"]["results"][0]["username"], "zed1")
+        self.assertEqual(posts_two.data["posts"]["results"][0]["author"]["username"], "zed2")
