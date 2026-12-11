@@ -1,8 +1,7 @@
 from django.contrib import admin
 from django.urls import path, re_path, include
 from django.conf import settings
-from django.views.static import serve
-from apps.core.views import health
+from apps.core.views import health, protected_media
 
 urlpatterns = [
     path('api/health/', health, name='health'),
@@ -14,5 +13,5 @@ urlpatterns = [
     path("api/profile/", include("apps.profiles.urls")),
     path("api/notifications/", include("apps.notifications.urls")),
     path("api/search/", include("apps.search.urls")),
-    re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
+    re_path(r"^media/(?P<path>.*)$", protected_media, name="protected-media"),
 ]

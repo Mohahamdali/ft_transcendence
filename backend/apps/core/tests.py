@@ -96,3 +96,41 @@ class ProfileUpdatesConsumerTests(TransactionTestCase):
 
                 await second.disconnect()
                 self.assertFalse(await self.is_online())
+
+
+class ProtectedMediaTests(TransactionTestCase):
+    def setUp(self):
+        import tempfile
+
+        self.media_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.media_dir.cleanup)
+        import os
+
+        os.makedirs(os.path.join(self.media_dir.name, "avatars"))
+        with open(os.path.join(self.media_dir.name, "avatars", "me.png"), "wb") as file:
+            file.write(b"png")
+        self.user = User.objects.create_user(
+            username="mediauser", email="media@example.test", password="test-password-123"
+        )
+
+    def get(self, path):
+        with override_settings(MEDIA_ROOT=self.media_dir.name):
+            return self.client.get(path)
+
+    def test_visitor_is_refused(self):
+        response = self.get("/media/avatars/me.png")
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn("X-Accel-Redirect", response)
+
+    def test_logged_in_user_gets_the_file_through_nginx(self):
+        self.client.force_login(self.user)
+        response = self.get("/media/avatars/me.png")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["X-Accel-Redirect"], "/protected-media/avatars/me.png")
+        self.assertEqual(response["Content-Type"], "image/png")
+
+    def test_missing_and_outside_files_are_not_found(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.get("/media/avatars/none.png").status_code, 404)
+        self.assertEqual(self.get("/media/../../etc/passwd").status_code, 404)
+        self.assertEqual(self.get("/media/avatars").status_code, 404)
