@@ -26,8 +26,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 15
-  notification-api:
-    build: ./notification-api
+  fastify-backend:
+    build: ./FastifyBackend
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-transcendence}
       POSTGRES_USER: ${POSTGRES_USER:-transcendence}
@@ -52,6 +52,7 @@ services:
       FT_CLIENT_ID: ${FT_CLIENT_ID}
       FT_CLIENT_SECRET: ${FT_CLIENT_SECRET}
       FT_REDIRECT_URI: ${FT_REDIRECT_URI}
+      NOTIFICATION_SERVICE_SECRET: ${NOTIFICATION_SERVICE_SECRET:?Set NOTIFICATION_SERVICE_SECRET in .env}
       FRONTEND_URL: ${FRONTEND_URL:-https://localhost}
     volumes:
       - media_data:/var/lib/transcendence/media

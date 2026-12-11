@@ -15,6 +15,9 @@ class FriendshipApiTests(APITestCase):
         self.bob = User.objects.create_user(
             username="bob", email="bob@example.test", password="test-password-123"
         )
+        notification_request = patch("apps.utils.create_notification.requests.post")
+        self.notification_request = notification_request.start()
+        self.addCleanup(notification_request.stop)
 
     def test_send_and_accept_request(self):
         self.client.force_authenticate(self.alice)
@@ -32,6 +35,27 @@ class FriendshipApiTests(APITestCase):
 
         self.assertEqual(Friendship.objects.filter(status="accepted").count(), 1)
         self.assertEqual(self.client.get("/api/friends/").status_code, 200)
+
+    def test_sending_request_creates_notification_via_service(self):
+        self.client.force_authenticate(self.alice)
+
+        response = self.client.post(
+            "/api/friends/send-request/",
+            {"receiver_id": self.bob.pk},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            self.notification_request.call_args.kwargs["json"],
+            {
+                "recipient_id": self.bob.pk,
+                "actor_id": self.alice.pk,
+                "event_type": "friend_request",
+                "message": "alice sent you a friend request.",
+                "target_url": "/friends",
+            },
+        )
 
     def test_friendship_changes_are_broadcast_to_both_users(self):
         channel_layer = type("ChannelLayer", (), {})()
