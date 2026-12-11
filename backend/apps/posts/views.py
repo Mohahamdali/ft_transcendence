@@ -13,8 +13,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.notifications.models import Notification
-from apps.notifications.services import create_notification, notify_post_interactors
+from apps.utils.create_notification import create_notification, notify_post_interactors
 from apps.friends.models import Friendship
 from .models import Comment, Like, Post, PostAttachment
 from .serializers import (
@@ -138,11 +137,11 @@ def posts_list(request):
         accepted_friend_ids = set()
         for sender_id, receiver_id in friendship_pairs:
             accepted_friend_ids.add(receiver_id if sender_id == request.user.pk else sender_id)
-        for recipient in request.user.__class__.objects.filter(pk__in=accepted_friend_ids):
+        for recipient_id in accepted_friend_ids:
             create_notification(
-                recipient=recipient,
-                actor=request.user,
-                event_type=Notification.EventType.POST_CREATED,
+                recipient_id=recipient_id,
+                actor_id=request.user.pk,
+                event_type="post_created",
                 message=f"{request.user.username} created a post.",
                 target_url="/posts",
             )
@@ -191,19 +190,19 @@ def post_like_toggle(request, pk):
         current_reaction = reaction
 
     if current_reaction is None:
-        event_type = Notification.EventType.POST_UNLIKED
+        event_type = "post_unliked"
         message = f"{request.user.username} removed a reaction from your post."
     else:
         event_type = (
-            Notification.EventType.POST_REACTION_UPDATED
+            "post_reaction_updated"
             if previous_reaction is not None
-            else Notification.EventType.POST_LIKED
+            else "post_liked"
         )
         message = f"{request.user.username} reacted to your post."
     if post.author_id != request.user.pk:
         create_notification(
-            recipient=post.author,
-            actor=request.user,
+            recipient_id=post.author_id,
+            actor_id=request.user.pk,
             event_type=event_type,
             message=message,
             target_url="/posts",
@@ -246,9 +245,9 @@ def post_comments(request, pk):
     serializer.is_valid(raise_exception=True)
     comment = serializer.save(user=request.user, post=post)
     create_notification(
-        recipient=post.author,
-        actor=request.user,
-        event_type=Notification.EventType.COMMENT_CREATED,
+        recipient_id=post.author_id,
+        actor_id=request.user.pk,
+        event_type="comment_created",
         message=f"{request.user.username} commented on your post.",
         target_url="/posts",
     )
@@ -275,9 +274,9 @@ def comment_detail(request, pk, comment_id):
     post_author = comment.post.author
     comment.delete()
     create_notification(
-        recipient=post_author,
-        actor=request.user,
-        event_type=Notification.EventType.COMMENT_DELETED,
+        recipient_id=post_author.pk,
+        actor_id=request.user.pk,
+        event_type="comment_deleted",
         message=f"{request.user.username} deleted a comment on your post.",
         target_url="/posts",
     )
