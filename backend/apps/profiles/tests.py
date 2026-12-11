@@ -67,7 +67,6 @@ class ProfileImageTests(APITestCase):
         self.assertFalse(profile.cover.storage.exists(second_cover_name))
         self.assertEqual(profile.avatar.name, avatar_name)
 
-        # Cleanup remaining test avatar
         profile.avatar.delete(save=True)
 
     def test_remove_avatar_clears_storage(self):
@@ -99,3 +98,33 @@ class ProfileImageTests(APITestCase):
             format="json",
         )
         self.assertEqual(res.status_code, 405)
+
+
+class BirthDateValidationTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="birthday", email="birthday@example.test", password="test-password-123"
+        )
+        self.client.force_authenticate(self.user)
+
+    def patch_date(self, value):
+        return self.client.patch("/api/profile/me/", {"date_of_birth": value}, format="multipart")
+
+    def test_future_and_too_old_dates_are_refused(self):
+        import datetime
+
+        from django.utils import timezone
+
+        tomorrow = timezone.localdate() + datetime.timedelta(days=1)
+        for value in (tomorrow.isoformat(), "2999-01-01", "1899-12-31", "1890-01-01"):
+            with self.subTest(value=value):
+                response = self.patch_date(value)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("date_of_birth", response.json())
+
+    def test_realistic_dates_are_saved(self):
+        for value in ("1900-01-01", "1995-06-15"):
+            with self.subTest(value=value):
+                response = self.patch_date(value)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["date_of_birth"], value)

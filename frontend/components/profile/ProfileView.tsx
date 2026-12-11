@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { useFriends } from "@/components/friends/FriendsProvider";
+import { useCurrentAvatar } from "@/components/use-current-avatar";
 import { ImageIcon, MessageCircleIcon } from "@/components/icons";
 import { PostCard } from "@/components/posts-feed/post-card";
 import { PostComposer } from "@/components/posts-feed/post-composer";
@@ -260,6 +261,7 @@ export function ProfileView({
   }, [profile.user_id, postsPhotoKey, fallbackPhotos]);
 
   const avatar = avatarSrc(profile.avatar);
+  const currentUserAvatar = useCurrentAvatar(isMe ? avatar : undefined);
   const cover = avatarSrc(profile.cover);
   const birthDate = profile.date_of_birth
     ? new Date(`${profile.date_of_birth}T00:00:00`).toLocaleDateString(locale)
@@ -279,6 +281,7 @@ export function ProfileView({
         key={post.id}
         post={post}
         user={feedUser}
+        avatarUrl={currentUserAvatar}
         editing={feed.editingPostId === post.id}
         editContent={feed.editContent}
         savingEdit={feed.savingEdit}
@@ -291,6 +294,7 @@ export function ProfileView({
         commentContent={feed.commentContentByPost[post.id] ?? ""}
         submittingComment={feed.submittingCommentPostIds.includes(post.id)}
         deletingCommentIds={feed.deletingCommentIds}
+        deletingAttachmentIds={feed.deletingAttachmentIds}
         onReaction={feed.toggleReaction}
         onToggleReactionPicker={() => toggleReactionPicker(post.id)}
         onStartEdit={feed.startEditing}
@@ -307,6 +311,7 @@ export function ProfileView({
         }
         onSubmitComment={(event) => feed.publishComment(event, post.id)}
         onDeleteComment={(commentId) => feed.deleteComment(post.id, commentId)}
+        onDeleteAttachment={(attachmentId) => feed.deleteAttachment(post.id, attachmentId)}
       />
     );
   }
@@ -322,11 +327,9 @@ export function ProfileView({
         </p>
       )}
 
-      {/* Cover + Profile Picture Header (matching home page card design) */}
       <section className="overflow-hidden rounded-3xl bg-white shadow-xl shadow-brand-900/10 ring-1 ring-brand-100">
         <div className="relative h-40 sm:h-48">
           {cover ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={cover}
               alt=""
@@ -339,7 +342,6 @@ export function ProfileView({
               fill
               sizes="(min-width: 1024px) 1056px, 100vw"
               className="object-cover"
-              priority
             />
           )}
         </div>
@@ -365,7 +367,7 @@ export function ProfileView({
             {profile.username}
           </h1>
 
-          <p className="text-sm text-slate-500">@{profile.username}</p>
+          <p dir="ltr" className="text-sm text-slate-500">@{profile.username}</p>
 
           <div className="mt-5 flex flex-nowrap items-center justify-center gap-2 sm:gap-3">
             {isMe ? (
@@ -444,9 +446,7 @@ export function ProfileView({
         </div>
       </section>
 
-      {/* Two-column layout: Left = Static Info & Media Previews, Right = Interactive Feed */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[22.5rem_minmax(0,1fr)]">
-        {/* Left Column */}
         <aside className="space-y-5 lg:sticky lg:top-5">
           <ProfileIntroCard profile={profile} birthDate={birthDate} />
 
@@ -461,7 +461,6 @@ export function ProfileView({
           <ProfilePhotosCard photos={photos} loading={loadingPhotos} />
         </aside>
 
-        {/* Right Column */}
         <div className={styles.feedColumn}>
           {isMe && (
             <PostComposer

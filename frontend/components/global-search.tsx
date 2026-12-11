@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiPost } from "@/lib/api";
 import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
@@ -57,6 +57,7 @@ function SearchIcon() {
 
 export default function GlobalSearch() {
   const router = useRouter();
+  const searchRef = useRef<HTMLDivElement>(null);
   const { user } = useCurrentUser();
   const { t } = useI18n();
   const [query, setQuery] = useState("");
@@ -70,6 +71,17 @@ export default function GlobalSearch() {
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    function handleOutsidePointerDown(event: PointerEvent) {
+      if (!searchRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    return () => document.removeEventListener("pointerdown", handleOutsidePointerDown);
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -186,7 +198,7 @@ export default function GlobalSearch() {
   const showDropdown = open;
 
   return (
-    <div className="relative order-3 w-full min-w-0 md:order-none md:w-auto md:max-w-md md:flex-1">
+    <div ref={searchRef} className="relative order-3 w-full min-w-0 md:order-none md:w-auto md:max-w-md md:flex-1">
       <form onSubmit={submitSearch} role="search">
         <label htmlFor="global-user-search" className="sr-only">
           {t("search.label")}

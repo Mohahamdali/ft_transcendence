@@ -236,7 +236,6 @@ const refresh = useCallback(async () => {
       const saved = localStorage.getItem(`dismissed_suggestions_${currentUser.id}`);
       if (saved) setDismissedIds(JSON.parse(saved));
     } catch {
-      // ignore storage errors
     }
   }, [currentUser]);
 
@@ -248,7 +247,6 @@ const refresh = useCallback(async () => {
         try {
           localStorage.setItem(`dismissed_suggestions_${currentUser.id}`, JSON.stringify(next));
         } catch {
-          // ignore storage errors
         }
       }
       return next;

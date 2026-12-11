@@ -1,4 +1,5 @@
 import os
+import sys
 
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 DEBUG = os.environ.get('DJANGO_DEBUG', 'false').lower() == 'true'
@@ -10,11 +11,12 @@ ALLOWED_HOSTS = [
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
-        'DJANGO_CSRF_TRUSTED_ORIGINS', 'https://localhost'
+        'DJANGO_CSRF_TRUSTED_ORIGINS', 'https://localhost:8443'
     ).split(',')
     if origin.strip()
 ]
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -34,6 +36,9 @@ INSTALLED_APPS = [
     'apps.chat.apps.ChatConfig',
     'apps.friends.apps.FriendsConfig',
     'apps.profiles.apps.ProfilesConfig',
+    'apps.notifications.apps.NotificationsConfig',
+    'apps.search.apps.SearchConfig',
+    'apps.public_api.apps.PublicApiConfig',
 ]
 
 REST_FRAMEWORK = {
@@ -43,18 +48,42 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    "DEFAULT_THROTTLE_RATES": {
+        "login": "10/minute",
+        "two_factor": "5/minute",
+        "password_reset": "20/hour",
+        "password_reset_email": "3/15m",
+        "email_verification": "20/hour",
+        "email_verification_email": "3/15m",
+        "public_api": "60/minute",
+        "api_key_create": "10/hour",
+    },
+    "NUM_PROXIES": 1,
 }
 
 FT_CLIENT_ID = os.environ.get("FT_CLIENT_ID", "")
 FT_CLIENT_SECRET = os.environ.get("FT_CLIENT_SECRET", "")
 FT_REDIRECT_URI = os.environ.get("FT_REDIRECT_URI", "")
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://localhost")
+FRONTEND_URL = os.environ.get("FRONTEND_URL") or "https://localhost:8443"
+
+EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND") or "django.core.mail.backends.console.EmailBackend"
+EMAIL_HOST = os.environ.get("EMAIL_HOST") or "localhost"
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT") or 587)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = (os.environ.get("EMAIL_USE_TLS") or "true").lower() == "true"
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT") or 10)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or "Connecta <no-reply@localhost>"
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", "")
+BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME") or "Connecta"
 
 SESSION_COOKIE_SAMESITE = "Lax"
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.locale.LocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -93,6 +122,15 @@ DATABASES = {
 AUTH_USER_MODEL = "users.User"
 
 REDIS_URL = os.environ.get('REDIS_URL', 'redis://redis:6379/0')
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': os.environ.get('REDIS_CACHE_URL', 'redis://redis:6379/1'),
+        'KEY_PREFIX': 'connecta',
+    }
+}
+if sys.argv[1:2] == ['test']:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 CHANNEL_LAYERS = {
     'default': {
         'BACKEND': 'channels_redis.core.RedisChannelLayer',
@@ -101,12 +139,19 @@ CHANNEL_LAYERS = {
 }
 
 AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
 LANGUAGE_CODE = 'en-us'
+LANGUAGES = [
+    ('en', 'English'),
+    ('fr', 'Français'),
+    ('ar', 'العربية'),
+]
+LOCALE_PATHS = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'locale')]
 TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True

@@ -39,6 +39,14 @@ export default function EditProfilePage() {
   const [bio, setBio] = useState("");
   const [location, setLocation] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
+  const [today, setToday] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    setToday(`${now.getFullYear()}-${month}-${day}`);
+  }, []);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -130,8 +138,6 @@ export default function EditProfilePage() {
         croppedFile,
         setUploadProgress
       );
-      // The upload is near-instant on a fast connection, so hold the completed
-      // bar briefly to let the fill animation play and stay visible.
       setUploadProgress(100);
       await new Promise((resolve) => setTimeout(resolve, 700));
       setProfile(updated);
@@ -228,7 +234,6 @@ export default function EditProfilePage() {
       )}
 
       <section className={`p-6 sm:p-8 ${cardClass}`}>
-        {/* Cover Image Section */}
         <div className="mb-8 border-b border-slate-100 pb-8">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
@@ -246,7 +251,6 @@ export default function EditProfilePage() {
 
           <div className="relative h-36 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 sm:h-44">
             {coverUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={coverUrl}
                 alt={t("profile.currentCover")}
@@ -296,7 +300,6 @@ export default function EditProfilePage() {
           </div>
         </div>
 
-        {/* Profile Picture (Avatar) Section */}
         <div className="mb-8 flex flex-wrap items-center gap-5 border-b border-slate-100 pb-8">
           <Avatar
             name={profile.username}
@@ -387,6 +390,8 @@ export default function EditProfilePage() {
               id="dob"
               type="date"
               value={dateOfBirth}
+              min="1900-01-01"
+              max={today}
               onChange={(e) => setDateOfBirth(e.target.value)}
               className={inputClass}
             />

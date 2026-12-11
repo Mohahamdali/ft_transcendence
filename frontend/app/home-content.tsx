@@ -5,8 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRightIcon, HeartIcon, ImageIcon, UsersIcon } from "@/components/icons";
 import { LogoMark } from "@/components/logo";
-import { LogoutButton } from "@/components/nav";
-import { Avatar } from "@/components/ui";
 import { useCurrentUser } from "@/components/use-current-user";
 import { PostsFeed } from "@/components/posts-feed";
 import { useI18n } from "@/lib/i18n";
@@ -70,61 +68,15 @@ export default function HomeContent() {
     );
   }
 
-if (user) {
-  const coverUrl = avatarSrc(profile?.cover);
-  const avatarUrl = avatarSrc(profile?.avatar);
-  const isOnline = profile?.is_online ?? true;
-
-  return (
-    <div className="space-y-8">
-      <section className="mx-auto w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-xl shadow-brand-900/10 ring-1 ring-brand-100">
-        <div className="relative h-40 sm:h-48">
-          {coverUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={coverUrl}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <Image
-              src="/connecta-hero.jpg"
-              alt=""
-              fill
-              sizes="(min-width: 640px) 576px, 100vw"
-              className="object-cover"
-              priority
-            />
-          )}
-        </div>
-
-        <div className="-mt-12 flex flex-col items-center px-8 pb-10 text-center">
-          <div className="relative inline-block">
-            <Avatar name={user.username} src={avatarUrl} className="relative h-24 w-24 text-4xl" />
-            <span
-              title={isOnline ? t("home.online") : t("home.offline")}
-              className={`absolute bottom-1 right-1 h-4 w-4 rounded-full ring-2 ring-white ${
-                isOnline ? "bg-emerald-500" : "bg-slate-400"
-              }`}
-            />
-          </div>
-
-          <h1 className="mt-4 text-2xl font-bold">{user.username}</h1>
-
-          <p className="text-sm text-slate-500">@{user.username}</p>
-
-          <p className="mt-5 max-w-sm text-slate-600">
-            {t("home.welcomeBack")}
-          </p>
-
-          <LogoutButton className="mt-8" />
-        </div>
-      </section>
-
-      <PostsFeed user={user} avatarUrl={avatarUrl} isOnline={isOnline} />
-    </div>
-  );
-} // modify by maen-naj
+  if (user) {
+    return (
+      <PostsFeed
+        user={user}
+        avatarUrl={avatarSrc(profile?.avatar)}
+        isOnline={profile?.is_online ?? true}
+      />
+    );
+  }
 
   return (
     <div className="space-y-20">

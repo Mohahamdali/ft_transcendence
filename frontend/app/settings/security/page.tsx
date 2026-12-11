@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { DeveloperSection } from "@/components/settings/DeveloperSection";
 import { PrivacySection } from "@/components/settings/PrivacySection";
 import { TwoFactorCodeInput } from "@/components/two-factor-code-input";
 import {
@@ -11,11 +12,11 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/ui";
-import { apiPost, errorText } from "@/lib/api";
+import { apiPost, errorText, tooManyRequests } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
-type Feedback = { type: "success" | "error"; message: string } | null;
-type Setup = { qr_code: string };
+type Feedback = { type: "success" | "error"; message: string; values?: Record<string, number> } | null;
+type Setup = { qr_code: string; secret: string };
 
 export default function SecuritySettingsPage() {
   const { t } = useI18n();
@@ -30,10 +31,11 @@ export default function SecuritySettingsPage() {
   const [feedback, setFeedback] = useState<Feedback>(null);
 
   useEffect(() => {
-    fetch("/api/users/me/", { credentials: "same-origin", cache: "no-store" })
+    fetch("/api/users/session/", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) return;
         const data = await response.json();
+        if (data?.is_authenticated !== true) return;
         setSignedIn(true);
         setUsername(typeof data?.username === "string" ? data.username : "");
         setEnabled(data?.two_factor_enabled === true);
@@ -54,7 +56,7 @@ export default function SecuritySettingsPage() {
     try {
       const { ok, data } = await apiPost<Setup & { error?: string }>("/api/users/2fa/setup/");
       if (ok && typeof data?.qr_code === "string" && data.qr_code.startsWith("data:image/")) {
-        setSetup({ qr_code: data.qr_code });
+        setSetup({ qr_code: data.qr_code, secret: typeof data.secret === "string" ? data.secret : "" });
         setCode("");
       } else {
         setFeedback({ type: "error", message: "settings.setupFailed" });
@@ -76,7 +78,7 @@ export default function SecuritySettingsPage() {
     setBusy(true);
     setFeedback(null);
     try {
-      const { ok, status, data } = await apiPost(
+      const { ok, status, data, retryAfter } = await apiPost(
         turningOn ? "/api/users/2fa/enable/" : "/api/users/2fa/disable/",
         { code },
       );
@@ -92,6 +94,10 @@ export default function SecuritySettingsPage() {
         return;
       }
       setCode("");
+      if (status === 429) {
+        setFeedback({ type: "error", ...tooManyRequests(retryAfter) });
+        return;
+      }
       setFeedback({
         type: "error",
         message:
@@ -164,6 +170,17 @@ export default function SecuritySettingsPage() {
               height={224}
               className="h-56 w-56 rounded-2xl bg-white p-3 ring-1 ring-brand-100 [image-rendering:pixelated]"
             />
+            {setup.secret && (
+              <div className="space-y-1">
+                <p>{t("settings.manualKey")}</p>
+                <code
+                  dir="ltr"
+                  className="block select-all break-all rounded-xl bg-slate-50 px-4 py-2 font-mono text-sm tracking-widest text-brand-900 ring-1 ring-slate-200"
+                >
+                  {setup.secret.match(/.{1,4}/g)?.join(" ")}
+                </code>
+              </div>
+            )}
             <p>
               <span className="font-semibold text-brand-900">2.</span> {t("settings.enterCodeStep")}
             </p>
@@ -228,6 +245,8 @@ export default function SecuritySettingsPage() {
           </>
         )}
       </section>
+
+      <DeveloperSection />
 
       <PrivacySection username={username} />
     </div>

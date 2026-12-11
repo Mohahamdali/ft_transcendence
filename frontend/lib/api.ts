@@ -2,6 +2,7 @@ export type ApiResult<T = Record<string, unknown>> = {
   ok: boolean;
   status: number;
   data: T | null;
+  retryAfter?: number;
 };
 
 export type CurrentUser = { id: number; username: string };
@@ -50,7 +51,8 @@ export async function apiPost<T = Record<string, unknown>>(
       signal: controller.signal,
     });
     const data = (await response.json().catch(() => null)) as T | null;
-    return { ok: response.ok, status: response.status, data };
+    const retryAfter = Number(response.headers.get("Retry-After")) || undefined;
+    return { ok: response.ok, status: response.status, data, retryAfter };
   } finally {
     window.clearTimeout(timeout);
   }
@@ -113,7 +115,7 @@ export async function apiPostMultipart<T = Record<string, unknown>>(
 
 export async function fetchCurrentUser(): Promise<CurrentUser | null> {
   try {
-    const response = await fetch("/api/users/me/", {
+    const response = await fetch("/api/users/session/", {
       credentials: "same-origin",
       cache: "no-store",
     });
@@ -125,6 +127,12 @@ export async function fetchCurrentUser(): Promise<CurrentUser | null> {
   } catch {
     return null;
   }
+}
+
+export function tooManyRequests(retryAfter?: number) {
+  return retryAfter
+    ? { message: "auth.tryAgainIn", values: { minutes: Math.max(1, Math.ceil(retryAfter / 60)) } }
+    : { message: "auth.tooManyRequests" };
 }
 
 export function notifyAuthChanged() {
@@ -139,8 +147,6 @@ export function errorText(data: unknown): string | null {
   }
   return null;
 }
-/// added by maen-naj for deleting
-
 export async function apiDelete(
   path: string,
 ): Promise<ApiResult> {
@@ -167,8 +173,6 @@ export async function apiDelete(
     window.clearTimeout(timeout);
   }
 }
-
-// added by maen-naj for updating hehe 
 
 export async function apiPatch<T = Record<string, unknown>>(
   path: string,

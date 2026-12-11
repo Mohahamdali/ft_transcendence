@@ -35,6 +35,7 @@ export type Post = {
 export type Comment = {
 	id: number;
 	user: string;
+	user_avatar: string | null;
 	content: string;
 	created_at: string;
 };

@@ -1,13 +1,17 @@
 import base64
+import hmac
 import io
 import time
 
 import pyotp
 import qrcode
 from django.contrib.auth import get_user_model, login
-from rest_framework.decorators import api_view, permission_classes
+from django.db.models import Q
+from django.utils.translation import gettext
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from ..throttles import TwoFactorThrottle
 User = get_user_model()
 
 PENDING_KEY = "2fa_user_id"
@@ -33,7 +37,17 @@ def _read_code(request):
 def _code_is_valid(user, code):
     if not user.totp_secret:
         return False
-    return pyotp.TOTP(user.totp_secret).verify(code, valid_window=1)
+    totp = pyotp.TOTP(user.totp_secret)
+    now = int(time.time()) // totp.interval
+    for step in (now - 1, now, now + 1):
+        if hmac.compare_digest(totp.generate_otp(step), code):
+            updated = User.objects.filter(pk=user.pk).filter(
+                Q(totp_last_step__isnull=True) | Q(totp_last_step__lt=step)
+            ).update(totp_last_step=step)
+            if updated:
+                user.totp_last_step = step
+            return updated == 1
+    return False
 
 
 def start_two_factor(request, user):
@@ -55,7 +69,8 @@ def two_factor_setup(request):
         return Response({"error": "2FA is already enabled"}, status=400)
 
     user.totp_secret = pyotp.random_base32()
-    user.save(update_fields=["totp_secret"])
+    user.totp_last_step = None
+    user.save(update_fields=["totp_secret", "totp_last_step"])
 
     uri = pyotp.TOTP(user.totp_secret).provisioning_uri(
         name=user.email,
@@ -67,7 +82,10 @@ def two_factor_setup(request):
     image.save(buffer, format="PNG")
     encoded = base64.b64encode(buffer.getvalue()).decode()
 
-    return Response({"qr_code": f"data:image/png;base64,{encoded}"}, status=200)
+    return Response(
+        {"qr_code": f"data:image/png;base64,{encoded}", "secret": user.totp_secret},
+        status=200,
+    )
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
@@ -75,10 +93,10 @@ def two_factor_enable(request):
     user = request.user
     code = _read_code(request)
     if code is None:
-        return Response({"error": "Invalid input"}, status=400)
+        return Response({"error": gettext("Invalid input")}, status=400)
 
     if not _code_is_valid(user, code):
-        return Response({"error": "Invalid code"}, status=400)
+        return Response({"error": gettext("Invalid code")}, status=400)
 
     user.two_factor_enabled = True
     user.save(update_fields=["two_factor_enabled"])
@@ -94,46 +112,51 @@ def two_factor_disable(request):
 
     code = _read_code(request)
     if code is None:
-        return Response({"error": "Invalid input"}, status=400)
+        return Response({"error": gettext("Invalid input")}, status=400)
 
     if not _code_is_valid(user, code):
-        return Response({"error": "Invalid code"}, status=400)
+        return Response({"error": gettext("Invalid code")}, status=400)
 
     user.two_factor_enabled = False
     user.totp_secret = ""
-    user.save(update_fields=["two_factor_enabled", "totp_secret"])
+    user.totp_last_step = None
+    user.save(update_fields=["two_factor_enabled", "totp_secret", "totp_last_step"])
     return Response({"message": "2FA disabled."}, status=200)
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([TwoFactorThrottle])
 def two_factor_verify(request):
     user_id = request.session.get(PENDING_KEY)
     started_at = request.session.get(PENDING_TIME_KEY, 0)
 
     if user_id is None or int(time.time()) - started_at > PENDING_MAX_AGE:
         _clear_pending(request)
-        return Response({"error": "Login again"}, status=401)
+        return Response({"error": gettext("Login again")}, status=401)
 
     tries = request.session.get(PENDING_TRIES_KEY, 0) + 1
     request.session[PENDING_TRIES_KEY] = tries
     if tries > MAX_TRIES:
         _clear_pending(request)
-        return Response({"error": "Too many attempts. Login again"}, status=401)
+        return Response({"error": gettext("Too many attempts. Login again")}, status=401)
 
     code = _read_code(request)
     if code is None:
-        return Response({"error": "Invalid input"}, status=400)
+        return Response({"error": gettext("Invalid input")}, status=400)
 
     user = User.objects.filter(pk=user_id, is_active=True).first()
     if user is None or not _code_is_valid(user, code):
-        return Response({"error": "Invalid code"}, status=400)
+        if tries >= MAX_TRIES:
+            _clear_pending(request)
+            return Response({"error": gettext("Too many attempts. Login again")}, status=401)
+        return Response({"error": gettext("Invalid code")}, status=400)
 
     _clear_pending(request)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return Response(
         {
-            "message": "Login successful",
+            "message": gettext("Login successful"),
             "id": user.id,
             "username": user.username,
             "email": user.email,

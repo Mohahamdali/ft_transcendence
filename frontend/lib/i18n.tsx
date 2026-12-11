@@ -57,6 +57,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = localeDirection[locale];
+    document.cookie = `django_language=${locale}; path=/; max-age=31536000; SameSite=Lax; Secure`;
   }, [locale]);
 
   const setLocale = useCallback((nextLocale: Locale) => {

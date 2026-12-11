@@ -163,7 +163,6 @@ export function ProfileFriendsCard({
                 >
                   <div className="aspect-square w-full overflow-hidden rounded-xl bg-brand-100">
                     {src ? (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={src}
                         alt={friend.username}
@@ -230,7 +229,6 @@ export function ProfileFriendsCard({
                       >
                         <div className="aspect-square w-full overflow-hidden rounded-lg bg-brand-100">
                           {src ? (
-                            // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={src}
                               alt={friend.username}

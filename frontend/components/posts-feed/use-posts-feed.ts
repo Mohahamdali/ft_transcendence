@@ -18,6 +18,11 @@ import type {
 	ReactionResponse,
 } from "./types";
 
+const MAX_ATTACHMENTS = 10;
+const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024;
+const ALLOWED_ATTACHMENT = /\.(jpe?g|png|gif|webp|pdf)$/i;
+const ALLOWED_ATTACHMENT_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"];
+
 function isPaginatedPosts(value: unknown): value is PaginatedPosts {
 	return (
 		typeof value === "object" &&
@@ -32,12 +37,15 @@ function isPaginatedPosts(value: unknown): value is PaginatedPosts {
 export type UsePostsFeedOptions = {
 	authorId?: string | number;
 	authorUsername?: string;
+	/** Load only this post (used by the single post page). */
+	postId?: string | number;
 };
 
 export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 	const { t } = useI18n();
 	const authorId = options?.authorId;
 	const authorUsername = options?.authorUsername;
+	const postId = options?.postId;
 	const uploadStartedAt = useRef<number | null>(null);
 	const uploadProgressTimer = useRef<ReturnType<typeof setTimeout> | null>(
 		null,
@@ -75,6 +83,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 	const [deletingCommentIds, setDeletingCommentIds] = useState<number[]>([]);
 
 	const [deletingPostIds, setDeletingPostIds] = useState<number[]>([]);
+	const [deletingAttachmentIds, setDeletingAttachmentIds] = useState<number[]>([]);
 	const [editingPostId, setEditingPostId] = useState<number | null>(null);
 	const [editContent, setEditContent] = useState("");
 	const [savingEdit, setSavingEdit] = useState(false);
@@ -124,6 +133,23 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 
 		async function loadPosts() {
 			try {
+				if (postId !== undefined) {
+					const response = await fetch(
+						`/api/posts/${encodeURIComponent(String(postId))}/`,
+						{ credentials: "same-origin", cache: "no-store", signal: controller.signal },
+					);
+					if (response.status === 404) {
+						setPosts([]);
+						setNextPageUrl(null);
+						return;
+					}
+					if (!response.ok) throw new Error(t("errors.postsLoad"));
+					const post = (await response.json()) as Post;
+					setPosts(typeof post?.id === "number" ? [post] : []);
+					setNextPageUrl(null);
+					return;
+				}
+
 				const endpoint =
 					authorId !== undefined
 						? `/api/posts/?author=${encodeURIComponent(String(authorId))}`
@@ -165,7 +191,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		setLoadingPosts(true);
 		loadPosts();
 		return () => controller.abort();
-	}, [user.id, authorId, authorUsername, t]);
+	}, [user.id, authorId, authorUsername, postId, t]);
 
 	async function loadMorePosts() {
 		if (!nextPageUrl || loadingMore) return;
@@ -205,6 +231,18 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		event.preventDefault();
 		const text = content.trim();
 		if ((!text && selectedFiles.length === 0) || publishing) return;
+		if (
+			selectedFiles.length > MAX_ATTACHMENTS ||
+			selectedFiles.some(
+				(file) =>
+					file.size > MAX_ATTACHMENT_SIZE ||
+					!ALLOWED_ATTACHMENT.test(file.name) ||
+					!ALLOWED_ATTACHMENT_TYPES.includes(file.type),
+			)
+		) {
+			setError(t("posts.invalidAttachment"));
+			return;
+		}
 
 		if (uploadProgressTimer.current) {
 			clearTimeout(uploadProgressTimer.current);
@@ -467,6 +505,44 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		}
 	}
 
+	async function deleteAttachment(postId: number, attachmentId: number) {
+		if (deletingAttachmentIds.includes(attachmentId)) return;
+		if (!window.confirm(t("posts.removeAttachmentConfirm"))) return;
+
+		setDeletingAttachmentIds((current) => [...current, attachmentId]);
+		setError(null);
+		try {
+			const result = await apiDelete(
+				`/api/posts/${postId}/attachments/${attachmentId}/`,
+			);
+			if (!result.ok || result.status !== 204) {
+				throw new Error(t("errors.attachmentDelete"));
+			}
+			setPosts((current) =>
+				current.map((post) =>
+					post.id === postId
+						? {
+								...post,
+								attachments: post.attachments.filter(
+									(attachment) => attachment.id !== attachmentId,
+								),
+							}
+						: post,
+				),
+			);
+		} catch (deleteError) {
+			setError(
+				deleteError instanceof Error
+					? deleteError.message
+					: t("errors.attachmentDelete"),
+			);
+		} finally {
+			setDeletingAttachmentIds((current) =>
+				current.filter((id) => id !== attachmentId),
+			);
+		}
+	}
+
 	function startEditing(post: Post) {
 		setEditingPostId(post.id);
 		setEditContent(post.content);
@@ -537,6 +613,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		submittingCommentPostIds,
 		deletingCommentIds,
 		deletingPostIds,
+		deletingAttachmentIds,
 		editingPostId,
 		editContent,
 		savingEdit,
@@ -553,6 +630,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		publishComment,
 		deletePost,
 		deleteComment,
+		deleteAttachment,
 		startEditing,
 		cancelEditing,
 		saveEdit,

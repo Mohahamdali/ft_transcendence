@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
@@ -20,4 +21,4 @@ class IsOwnerOrReadOnly(BasePermission):
 
 def check_owner(request, obj):
     if not IsOwnerOrReadOnly().has_object_permission(request, None, obj):
-        raise PermissionDenied("You are not the owner.")
+        raise PermissionDenied(gettext("You are not the owner."))

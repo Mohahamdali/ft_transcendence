@@ -1,4 +1,3 @@
-//SEARCH
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -52,7 +51,8 @@ export default function SearchPage() {
   const [sort, setSort] = useState("relevance");
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [author, setAuthor] = useState("");
-  const [page, setPage] = useState(1);
+  const [usersPage, setUsersPage] = useState(1);
+  const [postsPage, setPostsPage] = useState(1);
   const [retryIndex, setRetryIndex] = useState(0);
   const [results, setResults] = useState<SearchResponse>({
     query: "",
@@ -62,10 +62,16 @@ export default function SearchPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const resetPages = () => {
+    setUsersPage(1);
+    setPostsPage(1);
+  };
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setQuery(queryInput.trim());
-      setPage(1);
+      setUsersPage(1);
+      setPostsPage(1);
     }, 300);
     return () => window.clearTimeout(timer);
   }, [queryInput]);
@@ -87,9 +93,16 @@ export default function SearchPage() {
       q: query,
       type: searchType,
       sort,
-      page: String(page),
       page_size: "10",
     });
+    if (searchType === "users") {
+      parameters.set("page", String(usersPage));
+    } else if (searchType === "posts") {
+      parameters.set("page", String(postsPage));
+    } else {
+      parameters.set("users_page", String(usersPage));
+      parameters.set("posts_page", String(postsPage));
+    }
     if (onlineOnly && searchType !== "posts") {
       parameters.set("online", "true");
     }
@@ -116,14 +129,37 @@ export default function SearchPage() {
       .finally(() => setLoading(false));
 
     return () => controller.abort();
-  }, [author, onlineOnly, page, query, retryIndex, searchType, sort, user, t]);
+  }, [author, onlineOnly, postsPage, query, retryIndex, searchType, sort, user, usersPage, t]);
 
   const showUsers = searchType !== "posts";
   const showPosts = searchType !== "users";
-  const canGoBack = page > 1;
-  const canGoForward =
-    (showUsers && Boolean(results.users.next)) ||
-    (showPosts && Boolean(results.posts.next));
+  const renderPager = (
+    current: number,
+    setCurrent: (update: (value: number) => number) => void,
+    hasNext: boolean,
+    label: string,
+  ) =>
+    current > 1 || hasNext ? (
+      <nav aria-label={label} className="mt-4 flex justify-center gap-3">
+        <button
+          type="button"
+          disabled={current <= 1}
+          onClick={() => setCurrent((value) => Math.max(1, value - 1))}
+          className={`${secondaryButtonClass} disabled:opacity-50`}
+        >
+          {t("search.previous")}
+        </button>
+        <span className="self-center text-sm text-slate-600">{t("search.page", { page: current })}</span>
+        <button
+          type="button"
+          disabled={!hasNext}
+          onClick={() => setCurrent((value) => value + 1)}
+          className={`${secondaryButtonClass} disabled:opacity-50`}
+        >
+          {t("search.next")}
+        </button>
+      </nav>
+    ) : null;
 
   if (accountLoading) {
     return (
@@ -154,7 +190,7 @@ export default function SearchPage() {
         onSubmit={(event) => {
           event.preventDefault();
           setQuery(queryInput.trim());
-          setPage(1);
+          resetPages();
         }}
         className={`${cardClass} grid gap-4 p-5 sm:grid-cols-2`}
       >
@@ -183,7 +219,7 @@ export default function SearchPage() {
               if (nextType === "users" && (sort === "newest" || sort === "oldest")) {
                 setSort("relevance");
               }
-              setPage(1);
+              resetPages();
             }}
             className={inputClass}
           >
@@ -200,7 +236,7 @@ export default function SearchPage() {
             value={sort}
             onChange={(event) => {
               setSort(event.target.value);
-              setPage(1);
+              resetPages();
             }}
             className={inputClass}
           >
@@ -231,7 +267,7 @@ export default function SearchPage() {
               value={author}
               onChange={(event) => {
                 setAuthor(event.target.value);
-                setPage(1);
+                resetPages();
               }}
               maxLength={150}
               placeholder={t("search.exactUsername")}
@@ -295,6 +331,7 @@ export default function SearchPage() {
               ) : (
                 <p className="text-sm text-slate-500">{t("search.matchingPeople")}</p>
               )}
+              {renderPager(usersPage, setUsersPage, Boolean(results.users.next), `${t("search.resultPages")}: ${t("search.people")}`)}
             </section>
           )}
           {showPosts && (
@@ -325,32 +362,12 @@ export default function SearchPage() {
               ) : (
                 <p className="text-sm text-slate-500">{t("search.matchingPosts")}</p>
               )}
+              {renderPager(postsPage, setPostsPage, Boolean(results.posts.next), `${t("search.resultPages")}: ${t("search.posts")}`)}
             </section>
           )}
         </div>
       )}
 
-      {query && !loading && (canGoBack || canGoForward) && (
-        <nav aria-label={t("search.resultPages")} className="flex justify-center gap-3">
-          <button
-            type="button"
-            disabled={!canGoBack}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className={`${secondaryButtonClass} disabled:opacity-50`}
-          >
-            {t("search.previous")}
-          </button>
-          <span className="self-center text-sm text-slate-600">{t("search.page", { page })}</span>
-          <button
-            type="button"
-            disabled={!canGoForward}
-            onClick={() => setPage((current) => current + 1)}
-            className={`${secondaryButtonClass} disabled:opacity-50`}
-          >
-            {t("search.next")}
-          </button>
-        </nav>
-      )}
     </section>
   );
 }

@@ -1,5 +1,7 @@
 
+from PIL import Image
 from django.db.models import Count
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from .models import Comment, Like, Post, PostAttachment
@@ -12,8 +14,35 @@ ALLOWED_ATTACHMENT_TYPES = {
     "image/webp",
     "application/pdf",
 }
+ALLOWED_ATTACHMENT_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".pdf"}
 MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024
 MAX_ATTACHMENTS_PER_POST = 10
+IMAGE_FORMATS_BY_CONTENT_TYPE = {
+    "image/jpeg": "JPEG",
+    "image/png": "PNG",
+    "image/gif": "GIF",
+    "image/webp": "WEBP",
+}
+
+
+def attachment_format_is_valid(uploaded_file):
+    content_type = uploaded_file.content_type
+    try:
+        uploaded_file.seek(0)
+        if content_type == "application/pdf":
+            return uploaded_file.read(5) == b"%PDF-"
+
+        expected_format = IMAGE_FORMATS_BY_CONTENT_TYPE.get(content_type)
+        if expected_format is None:
+            return False
+        with Image.open(uploaded_file) as image:
+            actual_format = image.format
+            image.verify()
+        return actual_format == expected_format
+    except Exception:
+        return False
+    finally:
+        uploaded_file.seek(0)
 
 
 class PostAttachmentSerializer(serializers.ModelSerializer):
@@ -75,7 +104,7 @@ class PostSerializer(serializers.ModelSerializer):
 
         if len(content) > 5000:
             raise serializers.ValidationError(
-                "Post content cannot exceed 5000 characters."
+                gettext("Post content cannot exceed 5000 characters.")
             )
 
         return content
@@ -99,18 +128,28 @@ class PostSerializer(serializers.ModelSerializer):
 
 class CommentSerializer(serializers.ModelSerializer):
     user = serializers.ReadOnlyField(source="user.username")
+    user_avatar = serializers.SerializerMethodField()
+
+    def get_user_avatar(self, obj):
+        profile = getattr(obj.user, "profile", None)
+        if profile and profile.avatar:
+            request = self.context.get("request")
+            if request:
+                return request.build_absolute_uri(profile.avatar.url)
+            return profile.avatar.url
+        return None
 
     def validate_content(self, value):
         content = value.strip()
 
         if not content:
             raise serializers.ValidationError(
-                "Comment content cannot be empty."
+                gettext("Comment content cannot be empty.")
             )
 
         if len(content) > 5000:
             raise serializers.ValidationError(
-                "Comment content cannot exceed 5000 characters."
+                gettext("Comment content cannot exceed 5000 characters.")
             )
 
         return content
@@ -120,6 +159,7 @@ class CommentSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "user",
+            "user_avatar",
             "content",
             "created_at",
         ]
