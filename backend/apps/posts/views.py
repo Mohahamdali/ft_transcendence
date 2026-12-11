@@ -161,7 +161,7 @@ def posts_list(request):
                 actor=request.user,
                 event_type=Notification.EventType.POST_CREATED,
                 message=f"{request.user.username} created a post.",
-                target_url="/posts",
+                target_url=f"/posts/{post.pk}",
             )
 
     return Response(
@@ -223,7 +223,7 @@ def post_like_toggle(request, pk):
             actor=request.user,
             event_type=event_type,
             message=message,
-            target_url="/posts",
+            target_url=f"/posts/{post.pk}",
         )
 
     reaction_counts = {reaction: 0 for reaction in Like.Reaction.values}
@@ -267,7 +267,7 @@ def post_comments(request, pk):
         actor=request.user,
         event_type=Notification.EventType.COMMENT_CREATED,
         message=f"{request.user.username} commented on your post.",
-        target_url="/posts",
+        target_url=f"/posts/{post.pk}",
     )
     return Response(CommentSerializer(comment).data, status=status.HTTP_201_CREATED)
 
@@ -296,7 +296,7 @@ def comment_detail(request, pk, comment_id):
         actor=request.user,
         event_type=Notification.EventType.COMMENT_DELETED,
         message=f"{request.user.username} deleted a comment on your post.",
-        target_url="/posts",
+        target_url=f"/posts/{pk}",
     )
 
     return Response(status=status.HTTP_204_NO_CONTENT)

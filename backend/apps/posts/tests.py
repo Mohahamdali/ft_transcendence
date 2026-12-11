@@ -352,3 +352,38 @@ class UserResourceAuthorizationTests(APITestCase):
         self.assertEqual(self.post.content, "Keep this post")
         self.assertTrue(Post.objects.filter(pk=self.post.pk).exists())
         self.assertTrue(self.post.comments.filter(pk=self.comment.pk).exists())
+
+
+class PostNotificationLinkTests(APITestCase):
+    """Notifications about a post must open that post, like on Facebook."""
+
+    def setUp(self):
+        self.author = User.objects.create_user(
+            username="author", email="author@example.com", password="test-password"
+        )
+        self.friend = User.objects.create_user(
+            username="friend", email="friend@example.com", password="test-password"
+        )
+        self.post = Post.objects.create(author=self.author, content="My post")
+        self.client.force_authenticate(user=self.friend)
+
+    def latest_link_for_author(self):
+        from apps.notifications.models import Notification
+
+        return Notification.objects.filter(recipient=self.author).latest("id").target_url
+
+    def test_reaction_notification_links_to_the_post(self):
+        self.client.post(
+            reverse("post-like-toggle", args=[self.post.pk]),
+            {"reaction": Like.Reaction.LIKED},
+            format="json",
+        )
+        self.assertEqual(self.latest_link_for_author(), f"/posts/{self.post.pk}")
+
+    def test_comment_notification_links_to_the_post(self):
+        self.client.post(
+            reverse("post-comments", args=[self.post.pk]),
+            {"content": "Nice!"},
+            format="json",
+        )
+        self.assertEqual(self.latest_link_for_author(), f"/posts/{self.post.pk}")

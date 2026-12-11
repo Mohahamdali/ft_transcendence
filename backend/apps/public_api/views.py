@@ -100,7 +100,7 @@ def posts(request):
             actor=request.user,
             event_type=Notification.EventType.POST_CREATED,
             message=f"{request.user.username} created a post.",
-            target_url="/posts",
+            target_url=f"/posts/{post.pk}",
         )
     return Response(PostSerializer(post, context={"request": request}).data, status=status.HTTP_201_CREATED)
 

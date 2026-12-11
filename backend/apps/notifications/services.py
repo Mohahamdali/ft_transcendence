@@ -104,7 +104,7 @@ def publish_all_read_state(recipient_id):
         )
 
 
-def notify_post_interactors(*, post, actor, event_type, message):
+def notify_post_interactors(*, post, actor, event_type, message, target_url=None):
     recipient_ids = set(post.likes.values_list("user_id", flat=True))
     recipient_ids.update(post.comments.values_list("user_id", flat=True))
     recipient_ids.discard(actor.pk)
@@ -117,7 +117,7 @@ def notify_post_interactors(*, post, actor, event_type, message):
             actor=actor,
             event_type=event_type,
             message=message,
-            target_url="/posts",
+            target_url=target_url if target_url is not None else f"/posts/{post.pk}",
         )
         for user in users
     ]

@@ -47,6 +47,8 @@ def post_detail(request, pk):
         actor=request.user,
         event_type=Notification.EventType.POST_DELETED,
         message=f"{request.user.username} deleted a post.",
+        # The post is about to be removed, so point to the feed instead.
+        target_url="/posts",
     )
     files = [(attachment.file.storage, attachment.file.name) for attachment in post.attachments.all() if attachment.file]
     post.delete()

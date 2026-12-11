@@ -45,7 +45,7 @@ export function PostComposer({
 	return (
 		<form onSubmit={onSubmit} className={styles.composer}>
 			<div className={styles.heading}>
-				<div className="relative inline-block">
+				<div className="relative inline-block shrink-0">
 					<Avatar name={user.username} src={avatarUrl} className={styles.avatar} />
 					<span
 						title={isOnline ? t("common.online") : t("common.offline")}
@@ -54,39 +54,16 @@ export function PostComposer({
 						}`}
 					/>
 				</div>
-				<div>
-					<p className={styles.title}>{t("posts.create")}</p>
-					<p className={styles.hint}>{t("posts.shareHint")}</p>
-				</div>
-			</div>
-
-			<textarea
-				value={content}
-				onChange={(event) => onContentChange(event.target.value)}
-				placeholder={t("posts.placeholder")}
-				maxLength={5000}
-				rows={4}
-				disabled={publishing}
-				className={styles.textarea}
-			/>
-
-			<div className={styles.attachmentsControl}>
-				<label className={styles.fileButton}>
-					<ImageIcon className="h-5 w-5" />
-					<span>{t("posts.addPhotos")}</span>
-					<input
-						type="file"
-						multiple
-						accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
-						disabled={publishing}
-						onChange={(event) => {
-							addFiles(Array.from(event.target.files ?? []));
-							event.target.value = "";
-						}}
-						className={styles.fileInput}
-					/>
-				</label>
-				<p className={styles.attachmentHint}>{t("posts.attachmentHint")}</p>
+				<textarea
+					value={content}
+					onChange={(event) => onContentChange(event.target.value)}
+					placeholder={t("posts.placeholder")}
+					aria-label={t("posts.create")}
+					maxLength={5000}
+					rows={1}
+					disabled={publishing}
+					className={styles.textarea}
+				/>
 			</div>
 
 			{files.length > 0 && (
@@ -143,14 +120,36 @@ export function PostComposer({
 			)}
 
 			<div className={styles.actions}>
-				<span className={styles.characterCount}>{content.length}/5000</span>
-				<button
-					type="submit"
-					disabled={(!content.trim() && files.length === 0) || publishing}
-					className={styles.publishButton}
-				>
-					{publishing ? t("posts.publishing") : t("posts.publish")}
-				</button>
+				<div className={styles.attachmentsControl}>
+					<label className={styles.fileButton} title={t("posts.attachmentHint")}>
+						<ImageIcon className="h-5 w-5" />
+						<span>{t("posts.addPhotos")}</span>
+						<input
+							type="file"
+							multiple
+							accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
+							disabled={publishing}
+							onChange={(event) => {
+								addFiles(Array.from(event.target.files ?? []));
+								event.target.value = "";
+							}}
+							className={styles.fileInput}
+						/>
+					</label>
+					<p className={styles.attachmentHint}>{t("posts.attachmentHint")}</p>
+				</div>
+				<div className={styles.submitGroup}>
+					{content.length > 0 && (
+						<span className={styles.characterCount}>{content.length}/5000</span>
+					)}
+					<button
+						type="submit"
+						disabled={(!content.trim() && files.length === 0) || publishing}
+						className={styles.publishButton}
+					>
+						{publishing ? t("posts.publishing") : t("posts.publish")}
+					</button>
+				</div>
 			</div>
 		</form>
 	);

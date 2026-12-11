@@ -37,12 +37,15 @@ function isPaginatedPosts(value: unknown): value is PaginatedPosts {
 export type UsePostsFeedOptions = {
 	authorId?: string | number;
 	authorUsername?: string;
+	/** Load only this post (used by the single post page). */
+	postId?: string | number;
 };
 
 export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 	const { t } = useI18n();
 	const authorId = options?.authorId;
 	const authorUsername = options?.authorUsername;
+	const postId = options?.postId;
 	const uploadStartedAt = useRef<number | null>(null);
 	const uploadProgressTimer = useRef<ReturnType<typeof setTimeout> | null>(
 		null,
@@ -130,6 +133,23 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 
 		async function loadPosts() {
 			try {
+				if (postId !== undefined) {
+					const response = await fetch(
+						`/api/posts/${encodeURIComponent(String(postId))}/`,
+						{ credentials: "same-origin", cache: "no-store", signal: controller.signal },
+					);
+					if (response.status === 404) {
+						setPosts([]);
+						setNextPageUrl(null);
+						return;
+					}
+					if (!response.ok) throw new Error(t("errors.postsLoad"));
+					const post = (await response.json()) as Post;
+					setPosts(typeof post?.id === "number" ? [post] : []);
+					setNextPageUrl(null);
+					return;
+				}
+
 				const endpoint =
 					authorId !== undefined
 						? `/api/posts/?author=${encodeURIComponent(String(authorId))}`
@@ -171,7 +191,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		setLoadingPosts(true);
 		loadPosts();
 		return () => controller.abort();
-	}, [user.id, authorId, authorUsername, t]);
+	}, [user.id, authorId, authorUsername, postId, t]);
 
 	async function loadMorePosts() {
 		if (!nextPageUrl || loadingMore) return;
