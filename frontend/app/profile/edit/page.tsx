@@ -39,6 +39,14 @@ export default function EditProfilePage() {
   const [bio, setBio] = useState("");
   const [location, setLocation] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
+  const [today, setToday] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    setToday(`${now.getFullYear()}-${month}-${day}`);
+  }, []);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -387,6 +395,8 @@ export default function EditProfilePage() {
               id="dob"
               type="date"
               value={dateOfBirth}
+              min="1900-01-01"
+              max={today}
               onChange={(e) => setDateOfBirth(e.target.value)}
               className={inputClass}
             />

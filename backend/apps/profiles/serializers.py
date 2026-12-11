@@ -1,5 +1,8 @@
 # Serializer hiya li katkhali DRF change les donnees dyali mn DB l JSON format bach Frontend i9dar i9raha l3akso shih
 
+import datetime
+
+from django.utils import timezone
 from django.utils.translation import gettext
 from PIL import Image
 from rest_framework import serializers
@@ -74,6 +77,15 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     def validate_avatar(self, value):
         return _validate_profile_image(value)
+
+    def validate_date_of_birth(self, value):
+        if value is None:
+            return value
+        if value > timezone.localdate():
+            raise serializers.ValidationError(gettext("Birth date cannot be in the future."))
+        if value < datetime.date(1900, 1, 1):
+            raise serializers.ValidationError(gettext("Birth date cannot be before 1900."))
+        return value
 
     def validate_cover(self, value):
         return _validate_profile_image(value)
