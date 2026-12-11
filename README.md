@@ -6,7 +6,7 @@
 
 **Mini Facebook (Connecta)** is an educational social network. Users create an account (email and password, or 42), confirm their email, can turn on two-factor authentication, build a profile with an avatar and a cover, add friends and see who is online, publish posts with images and PDF files, react and comment, chat in real time, receive real-time notifications, and search people and posts. The interface is available in English, French and Arabic (with a full right-to-left layout), and backend messages and emails follow the chosen language. Users can download all their data and delete their account.
 
-**Evaluation status:** 14 modules are claimed for **18 points** (14 mandatory + 4 bonus). Each one was tested live on 2026-12-11; see the Modules table and `docs/small-fixes-2026-12-10.md`.
+**Evaluation status:** 14 modules are claimed for **18 points** (14 mandatory + 4 bonus). Each one was tested live on 2026-12-11 (for 42 sign-in, only the redirect to 42: a full sign-in needs a real 42 account); see the Modules table and `docs/small-fixes-2026-12-10.md`.
 
 ## Instructions
 
@@ -199,7 +199,7 @@ Online presence connections and open chat rooms are temporary Redis data; `User.
 | 7 | File upload and management | Web | Minor | 1 | S2 (+ S4) | Works |
 | 8 | Advanced search (filters, sorting, pagination) | Web | Minor | 1 | S5 (+ S2) | Works |
 | 9 | Custom design system (10+ reusable components) | Web | Minor | 1 | S2 | Works (see Design System) |
-| 10 | Remote authentication with OAuth 2.0 (42) | User Management | Minor | 1 | S1 | Works (42 secret valid until 2026-12-30) |
+| 10 | Remote authentication with OAuth 2.0 (42) | User Management | Minor | 1 | S1 | Works; full 42 sign-in to re-test with a real account (secret valid until 2026-12-30) |
 | 11 | Two-factor authentication (2FA) | User Management | Minor | 1 | S1 | Works |
 | 12 | Support for multiple languages (3) | Accessibility and i18n | Minor | 1 | S4 (+ S1) | Works |
 | 13 | Right-to-left language support (Arabic) | Accessibility and i18n | Minor | 1 | S4 | Works |
