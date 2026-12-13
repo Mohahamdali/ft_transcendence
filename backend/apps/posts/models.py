@@ -17,11 +17,7 @@ class Post(models.Model):
 
 
 class PostAttachment(models.Model):
-    post = models.ForeignKey(
-        Post,
-        on_delete=models.CASCADE,
-        related_name="attachments"
-    )
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="attachments")
     file = models.FileField(upload_to="posts/%Y/%m/%d/")
     file_name = models.CharField(max_length=255)
     file_type = models.CharField(max_length=100)
@@ -39,29 +35,14 @@ class Like(models.Model):
         SAD = "sad", "Sad"
         ANGRY = "angry", "Angry"
 
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="likes"
-    )
-    post = models.ForeignKey(
-        Post,
-        on_delete=models.CASCADE,
-        related_name="likes"
-    )
-    reaction = models.CharField(
-        max_length=10,
-        choices=Reaction.choices,
-        default=Reaction.LIKED,
-    )
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="likes")
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="likes")
+    reaction = models.CharField(max_length=10, choices=Reaction.choices, default=Reaction.LIKED,)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(
-                fields=["user", "post"],
-                name="unique_user_like_per_post"
-            )
+            models.UniqueConstraint( fields=["user", "post"], name="unique_user_like_per_post" )
         ]
 
     def __str__(self):
@@ -69,16 +50,8 @@ class Like(models.Model):
 
 
 class Comment(models.Model):
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="comments"
-    )
-    post = models.ForeignKey(
-        Post,
-        on_delete=models.CASCADE,
-        related_name="comments"
-    )
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="comments")
+    post = models.ForeignKey( Post, on_delete=models.CASCADE, related_name="comments")
     content = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 

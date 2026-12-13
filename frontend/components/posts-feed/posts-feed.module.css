@@ -1,4 +1,4 @@
-/* Clean, Facebook-style feed: white cards, small radius, light shadow, system font. */
+
 .feed {
 	display: flex;
 	width: 100%;
@@ -10,7 +10,7 @@
 	font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-/* ---------- Shared with the profile page ---------- */
+
 .feedColumn {
 	display: flex;
 	min-width: 0;
@@ -68,7 +68,6 @@
 	gap: 1rem;
 }
 
-/* ---------- Loading skeleton ---------- */
 .postSkeleton {
 	display: grid;
 	grid-template-columns: 2.5rem 1fr;
@@ -110,7 +109,7 @@
 	}
 }
 
-/* ---------- Empty / not found ---------- */
+
 .emptyState {
 	display: flex;
 	min-height: 14rem;
@@ -150,7 +149,7 @@
 	line-height: 1.4;
 }
 
-/* ---------- Single post page ---------- */
+
 .backLink {
 	display: inline-flex;
 	align-self: flex-start;
@@ -169,7 +168,7 @@
 	color: #050505;
 }
 
-/* ---------- Load more ---------- */
+
 .loadMore {
 	display: flex;
 	justify-content: center;

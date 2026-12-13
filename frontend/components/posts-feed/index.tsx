@@ -46,7 +46,6 @@ function EmptyFeed() {
 
 type Feed = ReturnType<typeof usePostsFeed>;
 
-/** One post wired to the shared feed state; used by the feed and the single post page. */
 export function FeedPostCard({
 	feed,
 	post,

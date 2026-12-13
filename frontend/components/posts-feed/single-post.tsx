@@ -10,7 +10,7 @@ import { FeedPostCard } from "./index";
 import { usePostsFeed } from "./use-posts-feed";
 import styles from "./posts-feed.module.css";
 
-/** One post on its own page, with its comments open (where notifications lead). */
+
 export function SinglePost({ user, postId }: { user: CurrentUser; postId: string }) {
 	const feed = usePostsFeed(user, { postId });
 	const avatarUrl = useCurrentAvatar();

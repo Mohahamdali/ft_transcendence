@@ -37,7 +37,6 @@ function isPaginatedPosts(value: unknown): value is PaginatedPosts {
 export type UsePostsFeedOptions = {
 	authorId?: string | number;
 	authorUsername?: string;
-	/** Load only this post (used by the single post page). */
 	postId?: string | number;
 };
 

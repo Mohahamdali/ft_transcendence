@@ -1,29 +1,15 @@
-
 from PIL import Image
 from django.db.models import Count
 from django.utils.translation import gettext
 from rest_framework import serializers
-
 from .models import Comment, Like, Post, PostAttachment
 
 
-ALLOWED_ATTACHMENT_TYPES = {
-    "image/jpeg",
-    "image/png",
-    "image/gif",
-    "image/webp",
-    "application/pdf",
-}
+ALLOWED_ATTACHMENT_TYPES = { "image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf",}
 ALLOWED_ATTACHMENT_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".pdf"}
 MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024
 MAX_ATTACHMENTS_PER_POST = 10
-IMAGE_FORMATS_BY_CONTENT_TYPE = {
-    "image/jpeg": "JPEG",
-    "image/png": "PNG",
-    "image/gif": "GIF",
-    "image/webp": "WEBP",
-}
-
+IMAGE_FORMATS_BY_CONTENT_TYPE = {"image/jpeg": "JPEG", "image/png": "PNG", "image/gif": "GIF", "image/webp": "WEBP",}
 
 def attachment_format_is_valid(uploaded_file):
     content_type = uploaded_file.content_type
@@ -69,26 +55,8 @@ class PostSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Post
-        fields = [
-            "id",
-            "author",
-            "author_avatar",
-            "content",
-            "created_at",
-            "updated_at",
-            "attachments",
-            "reaction_counts",
-            "my_reaction",
-        ]
-        read_only_fields = [
-            "id",
-            "author",
-            "author_avatar",
-            "created_at",
-            "updated_at",
-            "reaction_counts",
-            "my_reaction",
-        ]
+        fields = [ "id", "author", "author_avatar", "content", "created_at", "updated_at", "attachments", "reaction_counts", "my_reaction",]
+        read_only_fields = [ "id", "author", "author_avatar", "created_at", "updated_at", "reaction_counts", "my_reaction",]
 
     def get_author_avatar(self, obj):
         profile = getattr(obj.author, "profile", None)
@@ -103,10 +71,7 @@ class PostSerializer(serializers.ModelSerializer):
         content = value.strip()
 
         if len(content) > 5000:
-            raise serializers.ValidationError(
-                gettext("Post content cannot exceed 5000 characters.")
-            )
-
+            raise serializers.ValidationError( gettext("Post content cannot exceed 5000 characters."))
         return content
 
     def get_reaction_counts(self, obj):
@@ -119,10 +84,7 @@ class PostSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
 
         if request and request.user.is_authenticated:
-            return obj.likes.filter(user=request.user).values_list(
-                "reaction", flat=True
-            ).first()
-
+            return obj.likes.filter(user=request.user).values_list("reaction", flat=True).first()
         return None
 
 
@@ -143,28 +105,13 @@ class CommentSerializer(serializers.ModelSerializer):
         content = value.strip()
 
         if not content:
-            raise serializers.ValidationError(
-                gettext("Comment content cannot be empty.")
-            )
+            raise serializers.ValidationError( gettext("Comment content cannot be empty."))
 
         if len(content) > 5000:
-            raise serializers.ValidationError(
-                gettext("Comment content cannot exceed 5000 characters.")
-            )
-
+            raise serializers.ValidationError(gettext("Comment content cannot exceed 5000 characters."))
         return content
 
     class Meta:
         model = Comment
-        fields = [
-            "id",
-            "user",
-            "user_avatar",
-            "content",
-            "created_at",
-        ]
-        read_only_fields = [
-            "id",
-            "user",
-            "created_at",
-        ]
+        fields = ["id", "user", "user_avatar", "content", "created_at", ]
+        read_only_fields = ["id", "user", "created_at",]

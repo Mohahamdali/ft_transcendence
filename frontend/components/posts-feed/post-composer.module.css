@@ -1,4 +1,4 @@
-/* Facebook-style composer: avatar + gray pill input, divider, then a row of actions. */
+
 .composer {
 	display: flex;
 	flex-direction: column;
@@ -39,7 +39,7 @@
 	transition: background-color 150ms ease;
 }
 
-/* Grow into a real text box once the user starts writing */
+
 .textarea:focus,
 .textarea:not(:placeholder-shown) {
 	min-height: 6.5rem;
@@ -62,7 +62,6 @@
 	opacity: 0.6;
 }
 
-/* ---------- Bottom row ---------- */
 .actions {
 	display: flex;
 	align-items: center;
@@ -119,7 +118,6 @@
 	cursor: pointer;
 }
 
-/* The size hint is available as the button's tooltip */
 .attachmentHint {
 	display: none;
 }
@@ -158,7 +156,7 @@
 	cursor: not-allowed;
 }
 
-/* ---------- Selected files ---------- */
+
 .fileList {
 	display: flex;
 	flex-wrap: wrap;
@@ -213,7 +211,7 @@
 	color: #050505;
 }
 
-/* ---------- Upload progress ---------- */
+
 .uploadProgress {
 	display: flex;
 	flex-direction: column;
