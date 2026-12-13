@@ -30,6 +30,7 @@ type ChatMessage = {
   username: string;
   message: string;
   created_at?: string;
+  read_at?: string | null;
 };
 
 function MessagesIcon() {
@@ -51,11 +52,27 @@ export default function MessengerPanel() {
   const [search, setSearch] = useState("");
   const [messageText, setMessageText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [typingUsername, setTypingUsername] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingSendTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingKeepaliveRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const typingSentRef = useRef(false);
+
+  const clearTypingTimers = () => {
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    if (typingSendTimeoutRef.current) clearTimeout(typingSendTimeoutRef.current);
+    if (typingKeepaliveRef.current) clearInterval(typingKeepaliveRef.current);
+    typingTimeoutRef.current = null;
+    typingSendTimeoutRef.current = null;
+    typingKeepaliveRef.current = null;
+  };
 
   const handleChatEvent = (data: ChatSocketEvent) => {
-    if (data.type === "opened") setError(null);
-    else if (data.type === "closed") {
+    if (data.type === "opened") {
+      typingSentRef.current = false;
+      setError(null);
+    } else if (data.type === "closed") {
       setError(
         data.code === 4401 || data.code === 4403
           ? t("chat.accessError")
@@ -74,6 +91,7 @@ export default function MessengerPanel() {
         username: data.username,
         message: typeof data.message === "string" ? data.message : "",
         created_at: typeof data.created_at === "string" ? data.created_at : undefined,
+        read_at: null,
       };
       setMessages((current) =>
         current.some((item) => item.id === message.id) ? current : [...current, message],
@@ -92,6 +110,21 @@ export default function MessengerPanel() {
             : contact,
         ),
       );
+    } else if (data.type === "read_receipt" && Array.isArray(data.message_ids)) {
+      const ids = new Set(data.message_ids);
+      setMessages((current) =>
+        current.map((message) =>
+          ids.has(message.id) && message.username === user?.username
+            ? { ...message, read_at: new Date().toISOString() }
+            : message,
+        ),
+      );
+    } else if (data.type === "typing" && data.username !== user?.username) {
+      setTypingUsername(data.is_typing === true ? String(data.username ?? "") || null : null);
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      if (data.is_typing === true) {
+        typingTimeoutRef.current = setTimeout(() => setTypingUsername(null), 3000);
+      }
     } else if (data.type === "error") setError(t("chat.sendError"));
   };
 
@@ -143,27 +176,62 @@ export default function MessengerPanel() {
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        setActiveContact(null);
-      }
+      if (event.key === "Escape") closePanel();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [open]);
+  }, [open, connected]);
 
   useEffect(() => {
     setMessages([]);
+    setTypingUsername(null);
+    typingSentRef.current = false;
+    clearTypingTimers();
   }, [activeContact?.room_name, activeContact?.blocked_by_me, activeContact?.blocked_me]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, typingUsername]);
+
+  useEffect(() => () => clearTypingTimers(), []);
+
+  function updateTyping(isTyping: boolean, force = false) {
+    if (
+      (force || typingSentRef.current !== isTyping) &&
+      send({ type: "typing", is_typing: isTyping })
+    ) {
+      typingSentRef.current = isTyping;
+    }
+  }
+
+  function handleMessageInputChange(value: string) {
+    setMessageText(value);
+    const isTyping = Boolean(value.trim());
+    updateTyping(isTyping);
+    if (typingSendTimeoutRef.current) clearTimeout(typingSendTimeoutRef.current);
+    if (typingKeepaliveRef.current) {
+      clearInterval(typingKeepaliveRef.current);
+      typingKeepaliveRef.current = null;
+    }
+    if (isTyping) {
+      typingKeepaliveRef.current = setInterval(() => updateTyping(true, true), 2000);
+      typingSendTimeoutRef.current = setTimeout(() => {
+        if (typingKeepaliveRef.current) {
+          clearInterval(typingKeepaliveRef.current);
+          typingKeepaliveRef.current = null;
+        }
+        updateTyping(false);
+      }, 800);
+    }
+  }
 
   function closePanel() {
+    updateTyping(false);
+    clearTypingTimers();
     setOpen(false);
     setActiveContact(null);
     setMessages([]);
+    setTypingUsername(null);
     setSearch("");
   }
 
@@ -175,6 +243,8 @@ export default function MessengerPanel() {
       setError(t("chat.reconnecting"));
       return;
     }
+    updateTyping(false);
+    clearTypingTimers();
     setMessageText("");
   }
 
@@ -212,7 +282,12 @@ export default function MessengerPanel() {
               {activeContact && (
                 <button
                   type="button"
-                  onClick={() => setActiveContact(null)}
+                  onClick={() => {
+                    updateTyping(false);
+                    clearTypingTimers();
+                    setTypingUsername(null);
+                    setActiveContact(null);
+                  }}
                   aria-label={t("common.back")}
                   className="rounded-lg px-2 py-1 text-slate-500 transition hover:bg-slate-100"
                 >
@@ -272,6 +347,7 @@ export default function MessengerPanel() {
                           {message.created_at !== undefined && (
                             <time className={`mt-1 block text-[10px] ${mine ? "text-white/70" : "text-slate-400"}`}>
                               {formatChatTime(message.created_at, locale, t("chat.timeUnavailable"), t("chat.justNow"))}
+                              {mine && message.read_at ? ` · ${t("chat.seen")}` : ""}
                             </time>
                           )}
                         </div>
@@ -283,13 +359,18 @@ export default function MessengerPanel() {
                     {connected ? t("chat.start") : t("chat.connecting")}
                   </p>
                 )}
+                {typingUsername && (
+                  <p className="text-xs text-slate-500">
+                    {t("chat.typing", { username: typingUsername })}
+                  </p>
+                )}
                 {error && <p role="alert" className="text-center text-xs text-rose-600">{error}</p>}
                 <div ref={messagesEndRef} />
               </div>
               <form onSubmit={sendMessage} className="flex gap-2 border-t border-slate-100 p-3">
                 <input
                   value={messageText}
-                  onChange={(event) => setMessageText(event.target.value)}
+                  onChange={(event) => handleMessageInputChange(event.target.value)}
                   disabled={!connected || activeContact.blocked_by_me || activeContact.blocked_me}
                   aria-label={t("chat.writeMessage")}
                   placeholder={t("chat.writeMessage")}

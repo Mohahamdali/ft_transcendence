@@ -64,9 +64,19 @@ export default function ChatPage() {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingSendTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingKeepaliveRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const typingSentRef = useRef(false);
   const requestedRoomRef = useRef<string | null>(null);
   const requestedUserIdRef = useRef<number | null>(null);
+
+  const clearTypingTimers = () => {
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    if (typingSendTimeoutRef.current) clearTimeout(typingSendTimeoutRef.current);
+    if (typingKeepaliveRef.current) clearInterval(typingKeepaliveRef.current);
+    typingTimeoutRef.current = null;
+    typingSendTimeoutRef.current = null;
+    typingKeepaliveRef.current = null;
+  };
 
   const handleChatEvent = (data: ChatSocketEvent) => {
     if (data.type === "opened") {
@@ -211,19 +221,50 @@ export default function ChatPage() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, typingUsername]);
 
   useEffect(() => {
     setMessages([]);
     setTypingUsername(null);
     typingSentRef.current = false;
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    if (typingSendTimeoutRef.current) clearTimeout(typingSendTimeoutRef.current);
+    clearTypingTimers();
   }, [
     activeContact?.room_name,
     activeContact?.blocked_by_me,
     activeContact?.blocked_me,
   ]);
+
+  useEffect(() => () => clearTypingTimers(), []);
+
+  const updateTyping = (isTyping: boolean, force = false) => {
+    if (
+      (force || typingSentRef.current !== isTyping) &&
+      send({ type: "typing", is_typing: isTyping })
+    ) {
+      typingSentRef.current = isTyping;
+    }
+  };
+
+  const handleMessageInputChange = (value: string) => {
+    setInputText(value);
+    const isTyping = Boolean(value.trim());
+    updateTyping(isTyping);
+    if (typingSendTimeoutRef.current) clearTimeout(typingSendTimeoutRef.current);
+    if (typingKeepaliveRef.current) {
+      clearInterval(typingKeepaliveRef.current);
+      typingKeepaliveRef.current = null;
+    }
+    if (isTyping) {
+      typingKeepaliveRef.current = setInterval(() => updateTyping(true, true), 2000);
+      typingSendTimeoutRef.current = setTimeout(() => {
+        if (typingKeepaliveRef.current) {
+          clearInterval(typingKeepaliveRef.current);
+          typingKeepaliveRef.current = null;
+        }
+        updateTyping(false);
+      }, 800);
+    }
+  };
 
   const sendMessage = (e: FormEvent) => {
     e.preventDefault();
@@ -235,13 +276,8 @@ export default function ChatPage() {
     }
 
     updateTyping(false);
+    clearTypingTimers();
     setInputText("");
-  };
-
-  const updateTyping = (isTyping: boolean) => {
-    if (typingSentRef.current !== isTyping && send({ type: "typing", is_typing: isTyping })) {
-      typingSentRef.current = isTyping;
-    }
   };
 
   const toggleBlock = async () => {
@@ -519,20 +555,7 @@ export default function ChatPage() {
                     type="text"
                     value={inputText}
                     maxLength={2000}
-                    onChange={(event) => {
-                      setInputText(event.target.value);
-                      const isTyping = Boolean(event.target.value.trim());
-                      updateTyping(isTyping);
-                      if (typingSendTimeoutRef.current) {
-                        clearTimeout(typingSendTimeoutRef.current);
-                      }
-                      if (isTyping) {
-                        typingSendTimeoutRef.current = setTimeout(
-                          () => updateTyping(false),
-                          800
-                        );
-                      }
-                    }}
+                    onChange={(event) => handleMessageInputChange(event.target.value)}
                     placeholder={t("chat.writeMessage")}
                     className="flex-1 rounded-full bg-slate-100 px-5 py-2.5 text-sm text-brand-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition"
                   />
