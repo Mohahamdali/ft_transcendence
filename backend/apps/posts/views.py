@@ -11,9 +11,10 @@ from django.contrib.auth import get_user_model
 from django.utils.translation import gettext
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification
@@ -32,6 +33,16 @@ from .serializers import (
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
+
+# Translation limits: only the languages the app supports, a text size cap,
+# and a per-user request rate.
+ALLOWED_TRANSLATE_LANGS = {"fr", "en", "ar"}
+MAX_TRANSLATE_CHARS = 5000
+
+
+class TranslateThrottle(UserRateThrottle):
+    scope = "translate"
+    rate = "20/min"
 
 
 def publish_post_reaction(post_id, user_id, reaction, reaction_counts):
@@ -353,6 +364,7 @@ def _translate_with_mymemory(text, target_lang):
 
 
 @api_view(["POST"])
+@throttle_classes([TranslateThrottle])
 @permission_classes([IsAuthenticated])
 def post_translate(request, pk):
     import json
@@ -363,9 +375,12 @@ def post_translate(request, pk):
     text = (post.content or "").strip()
     if not text:
         return Response({"error": gettext("There is no text to translate.")}, status=400)
+    text = text[:MAX_TRANSLATE_CHARS]
 
     raw_lang = str(request.data.get("target_lang") or "fr").strip().lower()
     target_lang = raw_lang.split("-")[0] or "fr"
+    if target_lang not in ALLOWED_TRANSLATE_LANGS:
+        return Response({"error": gettext("Unsupported language.")}, status=400)
 
     url = (
         "https://translate.googleapis.com/translate_a/single?"
@@ -397,12 +412,23 @@ def post_translate(request, pk):
             )
             translated_text, source_lang = _translate_with_mymemory(text, target_lang)
 
+        if source_lang.split("-")[0].lower() == target_lang:
+            return Response(
+                {
+                    "error": gettext("This post is already in the selected language."),
+                    "source_lang": source_lang,
+                    "target_lang": target_lang,
+                    "same_language": True,
+                },
+                status=400,
+            )
+
         return Response(
             {
                 "translated_text": translated_text,
                 "source_lang": source_lang,
                 "target_lang": target_lang,
-                "same_language": source_lang.split("-")[0].lower() == target_lang,
+                "same_language": False,
             }
         )
     except Exception:
