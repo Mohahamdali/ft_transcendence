@@ -129,6 +129,9 @@ msgstr "Vous ne pouvez pas supprimer ce commentaire."
 msgid "There is no text to translate."
 msgstr "Aucun texte à traduire."
 
+msgid "This post is already in the selected language."
+msgstr "Cette publication est déjà dans la langue sélectionnée."
+
 msgid "Translation is temporarily unavailable."
 msgstr "La traduction est temporairement indisponible."
 

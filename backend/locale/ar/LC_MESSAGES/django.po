@@ -130,6 +130,9 @@ msgstr "لا يمكنك حذف هذا التعليق."
 msgid "There is no text to translate."
 msgstr "لا يوجد نص للترجمة."
 
+msgid "This post is already in the selected language."
+msgstr "هذا المنشور باللغة المحددة بالفعل."
+
 msgid "Translation is temporarily unavailable."
 msgstr "الترجمة غير متاحة مؤقتًا."
 

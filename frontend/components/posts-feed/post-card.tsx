@@ -151,14 +151,13 @@ export function PostCard({
 		setSameLanguageFor(null);
 		try {
 			const result = await apiPost<{
-				translated_text: string;
+				translated_text?: string;
 				same_language?: boolean;
 			}>(`/api/posts/${post.id}/translate/`, { target_lang: targetLang });
-			if (!result.ok || !result.data) {
-				throw new Error(t("errors.translatePost"));
-			}
-			if (result.data.same_language) {
+			if (result.data?.same_language) {
 				setSameLanguageFor({ content: post.content, locale: targetLang });
+			} else if (!result.ok || !result.data?.translated_text) {
+				throw new Error(t("errors.translatePost"));
 			} else {
 				setTranslatedText({
 					content: post.content,
@@ -167,10 +166,8 @@ export function PostCard({
 				});
 				setShowTranslation(true);
 			}
-		} catch (err) {
-			setTranslateError(
-				err instanceof Error ? err.message : t("errors.translatePost"),
-			);
+		} catch {
+			setTranslateError(t("errors.translatePost"));
 		} finally {
 			setTranslating(false);
 		}
