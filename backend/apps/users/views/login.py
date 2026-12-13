@@ -5,6 +5,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from .two_factor import start_two_factor
 from ..throttles import LoginThrottle
+from .emails import notify_new_login
 User = get_user_model()
 
 
@@ -44,6 +45,7 @@ def login_view(request):
         start_two_factor(request, user)
         return Response({"two_factor_required": True}, status=200)
     login(request, user)
+    notify_new_login(user, request)
     return Response(
         {
             "message": gettext("Login successful"),

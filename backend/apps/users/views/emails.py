@@ -4,7 +4,8 @@ from django.core.mail import send_mail
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.utils.translation import gettext
-
+from smtplib import SMTPException
+from django.utils import timezone
 from ..tokens import email_verification_token
 
 
@@ -23,6 +24,55 @@ def send_verification_email(user):
         [user.email],
     )
 
+def _describe_device(user_agent):
+    ua = user_agent.lower()
+    if "edg/" in ua:
+        browser = "Edge"
+    elif "chrome/" in ua:
+        browser = "Chrome"
+    elif "firefox/" in ua:
+        browser = "Firefox"
+    elif "safari/" in ua:
+        browser = "Safari"
+    else:
+        browser = "an unknown browser"
+    if "android" in ua:
+        system = "Android"
+    elif "iphone" in ua or "ipad" in ua:
+        system = "iOS"
+    elif "windows" in ua:
+        system = "Windows"
+    elif "mac os" in ua:
+        system = "macOS"
+    elif "linux" in ua:
+        system = "Linux"
+    else:
+        system = "an unknown system"
+    return f"{browser} on {system}"
+
+def send_new_login_email(user, request):
+    device = _describe_device(request.META.get("HTTP_USER_AGENT", ""))
+    ip = request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR", "unknown")
+    when = timezone.now().strftime("%Y-%m-%d %H:%M UTC")
+    reset_link = f"{settings.FRONTEND_URL}/forgot-password"
+    send_mail(
+        "New login to your Connecta account",
+        f"Hi {user.username},\n\n"
+        f"Someone just logged in to your account.\n\n"
+        f"Device: {device}\n"
+        f"IP address: {ip}\n"
+        f"Time: {when}\n\n"
+        f"If this was you, you can ignore this email.\n"
+        f"If it wasn't you, reset your password now: {reset_link}\n",
+        None,
+        [user.email],
+    )
+
+def notify_new_login(user, request):
+    try:
+        send_new_login_email(user, request)
+    except (SMTPException, OSError):
+        pass
 
 def send_password_reset_email(user):
     token = default_token_generator.make_token(user)

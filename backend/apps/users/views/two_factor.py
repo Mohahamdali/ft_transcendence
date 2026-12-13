@@ -12,6 +12,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from ..throttles import TwoFactorThrottle
+from .emails import notify_new_login
 User = get_user_model()
 
 PENDING_KEY = "2fa_user_id"
@@ -154,6 +155,7 @@ def two_factor_verify(request):
 
     _clear_pending(request)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    notify_new_login(user, request)
     return Response(
         {
             "message": gettext("Login successful"),

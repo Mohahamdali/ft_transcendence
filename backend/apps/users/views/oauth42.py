@@ -8,6 +8,7 @@ from django.db import IntegrityError
 from django.shortcuts import redirect
 from django.views.decorators.http import require_GET
 from .two_factor import start_two_factor
+from .emails import notify_new_login
 User = get_user_model()
 
 AUTHORIZE_URL = "https://api.intra.42.fr/oauth/authorize"
@@ -125,4 +126,5 @@ def ft_callback(request):
         start_two_factor(request, user)
         return redirect(f"{settings.FRONTEND_URL}/login?step=2fa")
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    notify_new_login(user, request)
     return redirect(f"{settings.FRONTEND_URL}/")
