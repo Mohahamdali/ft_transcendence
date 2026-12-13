@@ -12,11 +12,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-<<<<<<< HEAD
 from rest_framework.throttling import UserRateThrottle
-
-=======
->>>>>>> 4a329f9 (update)
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification
 from apps.friends.models import Friendship
@@ -35,8 +31,6 @@ from .serializers import (
 User = get_user_model()
 logger = logging.getLogger(__name__)
 
-# Translation limits: only the languages the app supports, a text size cap,
-# and a per-user request rate.
 ALLOWED_TRANSLATE_LANGS = {"fr", "en", "ar"}
 MAX_TRANSLATE_CHARS = 5000
 
