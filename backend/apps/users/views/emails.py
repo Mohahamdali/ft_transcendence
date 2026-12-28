@@ -6,6 +6,7 @@ from django.utils.http import urlsafe_base64_encode
 from django.utils.translation import gettext
 from smtplib import SMTPException
 from django.utils import timezone
+from ..models import UserSettings
 from ..tokens import email_verification_token
 
 
@@ -24,7 +25,7 @@ def send_verification_email(user):
         [user.email],
     )
 
-def _describe_device(user_agent):
+def describe_device(user_agent):
     ua = user_agent.lower()
     if "edg/" in ua:
         browser = "Edge"
@@ -51,7 +52,7 @@ def _describe_device(user_agent):
     return f"{browser} on {system}"
 
 def send_new_login_email(user, request):
-    device = _describe_device(request.META.get("HTTP_USER_AGENT", ""))
+    device = describe_device(request.META.get("HTTP_USER_AGENT", ""))
     ip = request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR", "unknown")
     when = timezone.now().strftime("%Y-%m-%d %H:%M UTC")
     reset_link = f"{settings.FRONTEND_URL}/forgot-password"
@@ -69,6 +70,8 @@ def send_new_login_email(user, request):
     )
 
 def notify_new_login(user, request):
+    if not UserSettings.of(user.pk).login_alerts:
+        return
     try:
         send_new_login_email(user, request)
     except (SMTPException, OSError):

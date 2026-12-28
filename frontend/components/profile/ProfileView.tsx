@@ -6,17 +6,13 @@ import Link from "next/link";
 
 import { useFriends } from "@/components/friends/FriendsProvider";
 import { useCurrentAvatar } from "@/components/use-current-avatar";
-import { ImageIcon, MessageCircleIcon } from "@/components/icons";
-import { PostCard } from "@/components/posts-feed/post-card";
+import { useCall } from "@/components/calls/call-provider";
+import { CameraIcon, MessageCircleIcon, PhoneIcon, SettingsIcon, VideoIcon } from "@/components/icons";
+import { FeedPostCard, LoadingPosts } from "@/components/posts-feed";
 import { PostComposer } from "@/components/posts-feed/post-composer";
 import styles from "@/components/posts-feed/posts-feed.module.css";
-import type { Post } from "@/components/posts-feed/types";
 import { usePostsFeed } from "@/components/posts-feed/use-posts-feed";
-import {
-  ProfileFriendsCard,
-  ProfileIntroCard,
-  ProfilePhotosCard,
-} from "@/components/profile/ProfileSidebarCards";
+import { AboutCard, FriendGrid, PhotoGrid, ProfileCard, ShopTab } from "@/components/profile/profile-sections";
 import {
   Avatar,
   primaryButtonClass,
@@ -27,6 +23,7 @@ import { useI18n } from "@/lib/i18n";
 import {
   PROFILE_CHANGED_EVENT,
   avatarSrc,
+  displayName,
   fetchUserFriends,
   fetchUserPhotos,
   type Profile,
@@ -34,43 +31,14 @@ import {
   type UserPhoto,
 } from "@/lib/profile";
 
-function LoadingPosts() {
-  const { t } = useI18n();
-  return (
-    <div className={styles.postsList} role="status" aria-label={t("posts.loading")}>
-      {[0, 1, 2].map((item) => (
-        <div className={styles.postSkeleton} key={item} aria-hidden="true">
-          <span className={styles.skeletonAvatar} />
-          <span className={styles.skeletonLines} />
-          <span className={styles.skeletonBlock} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function EmptyUserPosts({
-  isMe,
-  username,
-}: {
-  isMe: boolean;
-  username: string;
-}) {
-  const { t } = useI18n();
-  return (
-    <div className={styles.emptyState}>
-      <div className={styles.emptyStateIcon} aria-hidden="true">
-        <ImageIcon className="h-7 w-7" />
-      </div>
-      <h3>{isMe ? t("profile.yourFeedStarting") : t("profile.noPosts")}</h3>
-      <p>
-        {isMe
-          ? t("profile.emptyFeedHint")
-          : t("profile.userNoPosts", { username })}
-      </p>
-    </div>
-  );
-}
+type Tab = "posts" | "photos" | "friends" | "shop";
+const TABS: { value: Tab; key: string }[] = [
+  { value: "posts", key: "profile.posts" },
+  { value: "photos", key: "profile.photos" },
+  { value: "friends", key: "navigation.friends" },
+  { value: "shop", key: "navigation.marketplace" },
+];
+const iconButtonClass = `${secondaryButtonClass} h-11 w-11 shrink-0 !rounded-full !p-0`;
 
 export function ProfileView({
   profile,
@@ -104,6 +72,8 @@ export function ProfileView({
   const pendingIncomingRequest = invitations.find(
     (request) => request.person.id === String(profile.user_id)
   );
+  const [tab, setTab] = useState<Tab>("posts");
+  const { start: startCall, busy: inCall } = useCall();
   const requestSent = sentIds.includes(String(profile.user_id));
   const { t, locale } = useI18n();
 
@@ -119,10 +89,8 @@ export function ProfileView({
   const [profileFriends, setProfileFriends] = useState<UserFriend[]>([]);
   const [friendsCount, setFriendsCount] = useState(0);
   const [mutualCount, setMutualCount] = useState(0);
-  const [loadingProfileFriends, setLoadingProfileFriends] = useState(true);
 
   const [photos, setPhotos] = useState<UserPhoto[]>([]);
-  const [loadingPhotos, setLoadingPhotos] = useState(true);
 
   const fallbackPhotos = useMemo<UserPhoto[]>(
     () =>
@@ -135,7 +103,6 @@ export function ProfileView({
   );
 
   const loadFriends = useCallback(async () => {
-    setLoadingProfileFriends(true);
     try {
       const data = await fetchUserFriends(profile.user_id);
       setProfileFriends(data.friends);
@@ -158,8 +125,6 @@ export function ProfileView({
         setFriendsCount(0);
         setMutualCount(0);
       }
-    } finally {
-      setLoadingProfileFriends(false);
     }
   }, [profile.user_id, isMe, myFriends]);
 
@@ -246,10 +211,6 @@ export function ProfileView({
         if (active) {
           setPhotos(fallbackPhotos);
         }
-      } finally {
-        if (active) {
-          setLoadingPhotos(false);
-        }
       }
     }
 
@@ -267,262 +228,260 @@ export function ProfileView({
     ? new Date(`${profile.date_of_birth}T00:00:00`).toLocaleDateString(locale)
     : null;
 
-  function toggleReactionPicker(postId: number) {
-    feed.setOpenReactionPostId((current) =>
-      current === postId ? null : postId
-    );
-  }
+  const userId = String(profile.user_id);
+  const seeAll = (target: Tab) => (
+    <button type="button" onClick={() => setTab(target)} className="text-sm font-semibold text-brand-600 hover:underline">
+      {t("profile.seeAll")}
+    </button>
+  );
 
-  function renderPost(post: Post) {
-    const comments = feed.commentsByPost[post.id] ?? [];
-
-    return (
-      <PostCard
-        key={post.id}
-        post={post}
-        user={feedUser}
-        avatarUrl={currentUserAvatar}
-        editing={feed.editingPostId === post.id}
-        editContent={feed.editContent}
-        savingEdit={feed.savingEdit}
-        deletingPost={feed.deletingPostIds.includes(post.id)}
-        liking={feed.likingPostIds.includes(post.id)}
-        reactionPickerOpen={feed.openReactionPostId === post.id}
-        commentsExpanded={feed.expandedCommentPostIds.includes(post.id)}
-        commentsLoading={feed.loadingCommentPostIds.includes(post.id)}
-        comments={comments}
-        commentContent={feed.commentContentByPost[post.id] ?? ""}
-        submittingComment={feed.submittingCommentPostIds.includes(post.id)}
-        deletingCommentIds={feed.deletingCommentIds}
-        deletingAttachmentIds={feed.deletingAttachmentIds}
-        onReaction={feed.toggleReaction}
-        onToggleReactionPicker={() => toggleReactionPicker(post.id)}
-        onStartEdit={feed.startEditing}
-        onEditContentChange={feed.setEditContent}
-        onSaveEdit={() => feed.saveEdit(post.id)}
-        onCancelEdit={feed.cancelEditing}
-        onDeletePost={() => feed.deletePost(post.id)}
-        onToggleComments={() => feed.toggleComments(post.id)}
-        onCommentContentChange={(value) =>
-          feed.setCommentContentByPost((current) => ({
-            ...current,
-            [post.id]: value,
-          }))
-        }
-        onSubmitComment={(event) => feed.publishComment(event, post.id)}
-        onDeleteComment={(commentId) => feed.deleteComment(post.id, commentId)}
-        onDeleteAttachment={(attachmentId) => feed.deleteAttachment(post.id, attachmentId)}
-      />
-    );
-  }
+  const actions = isMe ? (
+    <>
+      <Link href="/profile/edit" className={`${primaryButtonClass} !rounded-full`}>
+        {t("profile.edit")}
+      </Link>
+      <Link href="/settings" aria-label={t("profile.settings")} title={t("profile.settings")} className={iconButtonClass}>
+        <SettingsIcon />
+      </Link>
+    </>
+  ) : (
+    <>
+      {isFriend ? (
+        <button
+          type="button"
+          onClick={() => void removeFriend(userId)}
+          className={`${secondaryButtonClass} !rounded-full hover:!border-red-200 hover:!bg-red-50 hover:!text-red-700`}
+        >
+          {t("profile.removeFriend")}
+        </button>
+      ) : pendingIncomingRequest ? (
+        <>
+          <button
+            type="button"
+            onClick={() => void acceptRequest(pendingIncomingRequest.requestId)}
+            className={`${primaryButtonClass} !rounded-full`}
+          >
+            {t("profile.confirmRequest")}
+          </button>
+          <button
+            type="button"
+            onClick={() => void rejectRequest(pendingIncomingRequest.requestId)}
+            className={`${secondaryButtonClass} !rounded-full`}
+          >
+            {t("common.delete")}
+          </button>
+        </>
+      ) : requestSent && pendingSentRequest ? (
+        <button
+          type="button"
+          onClick={() => void cancelRequest(pendingSentRequest.requestId)}
+          className={`${secondaryButtonClass} !rounded-full`}
+        >
+          {t("profile.cancelRequest")}
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={requestSent}
+          onClick={() => void sendRequest(userId)}
+          className={`${primaryButtonClass} !rounded-full`}
+        >
+          {requestSent ? t("profile.cancelRequest") : t("profile.sendRequest")}
+        </button>
+      )}
+      <Link
+        href={`/chat?user=${userId}`}
+        aria-label={t("profile.sendMessage")}
+        title={t("profile.sendMessage")}
+        className={iconButtonClass}
+      >
+        <MessageCircleIcon />
+      </Link>
+      {isFriend &&
+        ([false, true] as const).map((video) => (
+          <button
+            key={String(video)}
+            type="button"
+            disabled={inCall}
+            onClick={() => startCall({ id: profile.user_id, username: profile.username, avatar: liveAvatar }, video)}
+            aria-label={t(video ? "calls.video" : "calls.voice")}
+            title={t(video ? "calls.video" : "calls.voice")}
+            className={iconButtonClass}
+          >
+            {video ? <VideoIcon /> : <PhoneIcon />}
+          </button>
+        ))}
+    </>
+  );
 
   return (
-    <div className="mx-auto w-full max-w-[66rem] space-y-6">
+    <div className="mx-auto w-full max-w-[66rem] space-y-5">
       {friendsError && (
-        <p
-          role="alert"
-          className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200"
-        >
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
           {friendsError}
         </p>
       )}
 
-      <section className="overflow-hidden rounded-3xl bg-white shadow-xl shadow-brand-900/10 ring-1 ring-brand-100">
-        <div className="relative h-40 sm:h-48">
+      <section className="rise overflow-hidden rounded-[2rem] bg-white shadow-[var(--card-shadow)]">
+        <div className="relative h-44 sm:h-72">
           {cover ? (
-            <img
-              src={cover}
-              alt=""
-              className="h-full w-full object-cover"
-            />
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cover} alt="" className="h-full w-full object-cover" />
           ) : (
             <Image
               src="/connecta-hero.jpg"
               alt=""
               fill
+              priority
               sizes="(min-width: 1024px) 1056px, 100vw"
               className="object-cover"
             />
           )}
+          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/25 to-transparent" />
+          {isMe && (
+            <Link
+              href="/profile/edit"
+              className="absolute end-4 top-4 flex items-center gap-2 rounded-full bg-black/45 px-4 py-2 text-sm font-medium text-white backdrop-blur-md transition hover:bg-black/60"
+            >
+              <CameraIcon className="h-4 w-4" />
+              {t("profile.changeCover")}
+            </Link>
+          )}
         </div>
 
-        <div className="-mt-12 flex flex-col items-center px-6 pb-8 text-center sm:px-8">
-          <div className="relative inline-block">
-            <Avatar
-              name={profile.username}
-              src={liveAvatar}
-              className="relative h-24 w-24 text-4xl"
-            />
-            {(isMe || isFriend) && liveIsOnline !== null && liveIsOnline !== undefined && (
-              <span
-                title={liveIsOnline ? t("common.online") : t("common.offline")}
-                className={`absolute bottom-1 end-1 h-4 w-4 rounded-full ring-2 ring-white ${
-                  liveIsOnline ? "bg-emerald-500" : "bg-slate-400"
-                }`}
-              />
-            )}
+        <div className="px-5 pb-5 sm:px-8 sm:pb-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="relative -mt-16 sm:-mt-20">
+              <Avatar name={profile.username} src={liveAvatar} className="relative h-32 w-32 text-5xl !ring-[5px] sm:h-40 sm:w-40" />
+              {(isMe || isFriend) && liveIsOnline !== null && (
+                <span
+                  role="img"
+                  aria-label={liveIsOnline ? t("common.online") : t("common.offline")}
+                  title={liveIsOnline ? t("common.online") : t("common.offline")}
+                  className={`absolute bottom-2 end-2 h-6 w-6 rounded-full ring-4 ring-white sm:bottom-3 sm:end-3 ${
+                    liveIsOnline ? "bg-emerald-500" : "bg-slate-400"
+                  }`}
+                />
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">{actions}</div>
           </div>
 
-          <h1 className="mt-4 text-2xl font-bold text-brand-900">
-            {profile.username}
+          <h1 className="mt-4 break-words text-3xl font-bold tracking-tight sm:text-4xl">
+            <bdi>{displayName(profile)}</bdi>
           </h1>
+          <p className="mt-0.5 text-slate-500">
+            <bdi>@{profile.username}</bdi>
+          </p>
+          {profile.bio && (
+            <p className="mt-3 max-w-2xl whitespace-pre-wrap break-words text-[17px] leading-relaxed">
+              <bdi>{profile.bio}</bdi>
+            </p>
+          )}
+          <p className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-[15px] text-slate-500">
+            {(
+              [
+                [profile.posts_count ?? 0, "profile.stat.posts"],
+                [friendsCount, "profile.stat.friends"],
+                ...(isMe || !mutualCount ? [] : [[mutualCount, "profile.stat.mutual"]]),
+              ] as [number, string][]
+            ).map(([count, label]) => (
+              <span key={label}>
+                <strong className="font-semibold text-brand-900">{count.toLocaleString(locale)}</strong> {t(label, { count })}
+              </span>
+            ))}
+          </p>
+        </div>
 
-          <p dir="ltr" className="text-sm text-slate-500">@{profile.username}</p>
-
-          <div className="mt-5 flex flex-nowrap items-center justify-center gap-2 sm:gap-3">
-            {isMe ? (
-              <>
-                <Link href="/settings/security" className={`${secondaryButtonClass} whitespace-nowrap`}>
-                  {t("profile.settings")}
-                </Link>
-                <Link href="/profile/edit" className={`${primaryButtonClass} whitespace-nowrap`}>
-                  {t("profile.edit")}
-                </Link>
-              </>
-            ) : (
-              <>
-                {isFriend ? (
-                  <button
-                    type="button"
-                    onClick={() => void removeFriend(String(profile.user_id))}
-                    className={`${secondaryButtonClass} whitespace-nowrap hover:!border-red-200 hover:!bg-red-50 hover:!text-red-700`}
-                  >
-                    {t("profile.removeFriend")}
-                  </button>
-                ) : pendingIncomingRequest ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => void acceptRequest(pendingIncomingRequest.requestId)}
-                      className={`${primaryButtonClass} shrink-0 whitespace-nowrap !px-3 text-xs sm:!px-4 sm:text-sm`}
-                    >
-                      {t("profile.confirmRequest")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void rejectRequest(pendingIncomingRequest.requestId)}
-                      className={`${secondaryButtonClass} shrink-0 whitespace-nowrap !px-3 text-xs sm:!px-4 sm:text-sm`}
-                    >
-                      {t("common.delete")}
-                    </button>
-                    <Link
-                      href={`/chat?user=${profile.user_id}`}
-                      aria-label={t("profile.sendMessage")}
-                      title={t("profile.sendMessage")}
-                      className={`${secondaryButtonClass} h-10 w-10 shrink-0 !p-0`}
-                    >
-                      <MessageCircleIcon className="h-5 w-5" />
-                    </Link>
-                  </>
-                ) : requestSent && pendingSentRequest ? (
-                  <button
-                    type="button"
-                    onClick={() => void cancelRequest(pendingSentRequest.requestId)}
-                    className={`${secondaryButtonClass} whitespace-nowrap hover:!border-red-200 hover:!bg-red-50 hover:!text-red-700`}
-                  >
-                    {t("profile.cancelRequest")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={requestSent}
-                    onClick={() => void sendRequest(String(profile.user_id))}
-                    className={`${primaryButtonClass} whitespace-nowrap`}
-                  >
-                    {requestSent ? t("profile.cancelRequest") : t("profile.sendRequest")}
-                  </button>
-                )}
-                {!pendingIncomingRequest && (
-                  <Link
-                    href={`/chat?user=${profile.user_id}`}
-                    className={`${primaryButtonClass} whitespace-nowrap`}
-                  >
-                    {t("profile.sendMessage")}
-                  </Link>
-                )}
-              </>
-            )}
-          </div>
+        <div className="flex gap-6 overflow-x-auto border-t border-[var(--hairline)] px-5 sm:px-8" role="tablist" aria-label={profile.username}>
+          {TABS.map(({ value, key }) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={tab === value}
+              onClick={() => setTab(value)}
+              className="shrink-0 border-b-2 border-transparent py-3.5 text-[15px] font-semibold text-slate-500 transition hover:text-brand-900 aria-selected:border-brand-600 aria-selected:text-brand-600"
+            >
+              {t(key)}
+            </button>
+          ))}
         </div>
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[22.5rem_minmax(0,1fr)]">
-        <aside className="space-y-5 lg:sticky lg:top-5">
-          <ProfileIntroCard profile={profile} birthDate={birthDate} />
+      {tab === "photos" && (
+        <ProfileCard title={t("profile.photos")}>
+          <PhotoGrid photos={photos} wide />
+        </ProfileCard>
+      )}
+      {tab === "friends" && (
+        <ProfileCard title={t("navigation.friends")}>
+          <FriendGrid friends={profileFriends} wide />
+        </ProfileCard>
+      )}
+      {tab === "shop" && <ShopTab userId={profile.user_id} />}
 
-          <ProfileFriendsCard
-            friends={profileFriends}
-            friendsCount={friendsCount}
-            mutualCount={mutualCount}
-            isMe={isMe}
-            loading={loadingProfileFriends}
-          />
+      {tab === "posts" && (
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[19rem_minmax(0,1fr)]">
+          <aside className="space-y-5 lg:sticky lg:top-24">
+            <AboutCard profile={profile} birthDate={birthDate} />
+            {photos.length > 0 && (
+              <ProfileCard title={t("profile.photos")} action={seeAll("photos")}>
+                <PhotoGrid photos={photos.slice(0, 9)} />
+              </ProfileCard>
+            )}
+            {profileFriends.length > 0 && (
+              <ProfileCard title={t("navigation.friends")} action={seeAll("friends")}>
+                <FriendGrid friends={profileFriends.slice(0, 6)} />
+              </ProfileCard>
+            )}
+          </aside>
 
-          <ProfilePhotosCard photos={photos} loading={loadingPhotos} />
-        </aside>
-
-        <div className={styles.feedColumn}>
-          {isMe && (
-            <PostComposer
-              user={feedUser}
-              avatarUrl={liveAvatar}
-              content={feed.content}
-              files={feed.selectedFiles}
-              publishing={feed.publishing}
-              uploadProgress={feed.uploadProgress}
-              onContentChange={feed.setContent}
-              onFilesChange={feed.setSelectedFiles}
-              onSubmit={feed.publishPost}
-            />
-          )}
-
-          {feed.error && (
-            <p role="alert" className={styles.error}>
-              {feed.error}
-            </p>
-          )}
-
-          {feed.loadingPosts ? (
-            <LoadingPosts />
-          ) : profilePosts.length === 0 ? (
-            <EmptyUserPosts isMe={isMe} username={profile.username} />
-          ) : (
-            <section className={styles.postsSection} aria-label={t("profile.posts")}>
-              <header className={styles.postsHeading}>
-                <div>
-                  <h2>{t("profile.posts")}</h2>
-                  <p>
-                    {isMe
-                      ? t("profile.yourPosts")
-                      : t("profile.postsBy", { username: profile.username })}
-                  </p>
-                </div>
-                <span className={styles.postCount}>
-                {t("profile.showingPosts", { count: profilePosts.length })}
-                </span>
-              </header>
-
-              <div className={styles.postsList}>
-                {profilePosts.map(renderPost)}
+          <div className={styles.feedColumn}>
+            {isMe && (
+              <PostComposer
+                user={feedUser}
+                avatarUrl={liveAvatar}
+                content={feed.content}
+                files={feed.selectedFiles}
+                publishing={feed.publishing}
+                uploadProgress={feed.uploadProgress}
+                onContentChange={feed.setContent}
+                onFilesChange={feed.setSelectedFiles}
+                onSubmit={feed.publishPost}
+              />
+            )}
+            {feed.error && (
+              <p role="alert" className={styles.error}>
+                {feed.error}
+              </p>
+            )}
+            {feed.loadingPosts ? (
+              <LoadingPosts />
+            ) : profilePosts.length === 0 ? (
+              <div className="rounded-3xl bg-white px-6 py-12 text-center shadow-[var(--card-shadow)]">
+                <h2 className="font-semibold">{t(isMe ? "profile.yourFeedStarting" : "profile.noPosts")}</h2>
+                <p className="mt-1 text-slate-500">
+                  {isMe ? t("profile.emptyFeedHint") : t("profile.userNoPosts", { username: profile.username })}
+                </p>
               </div>
-            </section>
-          )}
-
-          {feed.nextPageUrl && (
-            <div className={styles.loadMore}>
-              <button
-                type="button"
-                onClick={feed.loadMorePosts}
-                disabled={feed.loadingMore}
-                className={styles.loadMoreButton}
-              >
-                {feed.loadingMore ? t("posts.loadingMore") : t("posts.loadMore")}
-              </button>
-            </div>
-          )}
+            ) : (
+              <section className={styles.postsList} aria-label={t("profile.posts")}>
+                {profilePosts.map((post) => (
+                  <FeedPostCard key={post.id} feed={feed} post={post} user={feedUser} avatarUrl={currentUserAvatar} />
+                ))}
+              </section>
+            )}
+            {feed.nextPageUrl && (
+              <div className={styles.loadMore}>
+                <button type="button" onClick={feed.loadMorePosts} disabled={feed.loadingMore} className={styles.loadMoreButton}>
+                  {t(feed.loadingMore ? "posts.loadingMore" : "posts.loadMore")}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
-

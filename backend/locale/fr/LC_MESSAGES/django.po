@@ -321,3 +321,117 @@ msgstr "Trop de tentatives. Reconnectez-vous"
 
 msgid "If this account needs it, we sent a new confirmation link."
 msgstr "Si ce compte en a besoin, nous avons envoyé un nouveau lien de confirmation."
+
+msgid "Choose all, friends or saved."
+msgstr "Choisissez all, friends ou saved."
+
+msgid "A voice recording is required."
+msgstr "Un enregistrement vocal est requis."
+
+msgid "The voice message is too large."
+msgstr "Le message vocal est trop volumineux."
+
+msgid "Unsupported audio format."
+msgstr "Format audio non pris en charge."
+
+msgid "Invalid voice message duration."
+msgstr "Durée du message vocal invalide."
+
+msgid "Use the password reset link to create a password for this account."
+msgstr "Utilisez le lien de réinitialisation pour créer un mot de passe pour ce compte."
+
+msgid "Choose a password you are not using now."
+msgstr "Choisissez un mot de passe différent de l'actuel."
+
+msgid "Password changed. Your other devices were signed out."
+msgstr "Mot de passe modifié. Vos autres appareils ont été déconnectés."
+
+msgid "Use log out to close this session."
+msgstr "Utilisez la déconnexion pour fermer cette session."
+
+msgid "Too many attempts. Try again later."
+msgstr "Trop de tentatives. Réessayez plus tard."
+
+msgid "Choose the people to add."
+msgstr "Choisissez les personnes à ajouter."
+
+msgid "You can only add your friends."
+msgstr "Vous ne pouvez ajouter que vos amis."
+
+msgid "A group can have at most 50 people."
+msgstr "Un groupe peut compter 50 personnes maximum."
+
+msgid "Give the group a name of 1 to 80 characters."
+msgstr "Donnez au groupe un nom de 1 à 80 caractères."
+
+msgid "Only the group owner can do this."
+msgstr "Seul le propriétaire du groupe peut faire cela."
+
+msgid "This person only accepts messages from friends."
+msgstr "Cette personne n'accepte que les messages de ses amis."
+
+msgid "Use at least 3 characters."
+msgstr "Utilisez au moins 3 caractères."
+
+msgid "Use a JPEG, PNG, GIF or WebP image of 5 MB or less."
+msgstr "Utilisez une image JPEG, PNG, GIF ou WebP de 5 Mo maximum."
+
+msgid "You cannot do this in this group."
+msgstr "Vous ne pouvez pas faire cela dans ce groupe."
+
+msgid "You already own 20 groups."
+msgstr "Vous possédez déjà 20 groupes."
+
+msgid "A private group cannot become public."
+msgstr "Un groupe privé ne peut pas devenir public."
+
+msgid "Group not found."
+msgstr "Groupe introuvable."
+
+msgid "Join the group before posting in it."
+msgstr "Rejoignez le groupe avant d'y publier."
+
+msgid "A listing can have up to 6 photos."
+msgstr "Une annonce peut contenir jusqu'à 6 photos."
+
+msgid "Write a message of 1 to 1000 characters."
+msgstr "Écrivez un message de 1 à 1000 caractères."
+
+msgid "You can only play with your friends."
+msgstr "Vous ne pouvez jouer qu'avec vos amis."
+
+msgid "This person is not available for a game."
+msgstr "Cette personne n'est pas disponible pour jouer."
+
+msgid "It is not your turn."
+msgstr "Ce n'est pas votre tour."
+
+msgid "This move is not allowed."
+msgstr "Ce coup n'est pas autorisé."
+
+msgid "This game has already changed. Refresh the page."
+msgstr "Cette partie a déjà changé. Actualisez la page."
+
+msgid "Choose a game and a friend."
+msgstr "Choisissez un jeu et un ami."
+
+msgid "This message can no longer be changed."
+msgstr "Ce message ne peut plus être modifié."
+
+msgid "Choose a file to send."
+msgstr "Choisissez un fichier à envoyer."
+
+msgid "Files can be up to 10 MB, and photos up to 5 MB."
+msgstr "Les fichiers peuvent atteindre 10 Mo, et les photos 5 Mo."
+
+msgid "This type of file can't be sent."
+msgstr "Ce type de fichier ne peut pas être envoyé."
+
+msgid "Choose a video."
+msgstr "Choisissez une vidéo."
+
+msgid "Videos can be up to 50 MB."
+msgstr "Les vidéos peuvent atteindre 50 Mo."
+
+msgid "Use an MP4 or WebM video."
+msgstr "Utilisez une vidéo MP4 ou WebM."

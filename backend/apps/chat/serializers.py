@@ -3,11 +3,15 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 
 from .models import Conversation, Message
-from .services import get_direct_conversation
+from .services import get_direct_conversation, privacy_allows_message
 
 
 class MessageSerializer(serializers.ModelSerializer):
     sender_username = serializers.CharField(source="sender.username", read_only=True)
+    audio_url = serializers.SerializerMethodField()
+
+    def get_audio_url(self, message):
+        return message.audio.url if message.audio else None
 
     class Meta:
         model = Message
@@ -16,6 +20,8 @@ class MessageSerializer(serializers.ModelSerializer):
             "conversation",
             "sender_username",
             "content",
+            "audio_url",
+            "audio_duration",
             "created_at",
             "read_at",
         ]
@@ -53,6 +59,10 @@ class ConversationSerializer(serializers.ModelSerializer):
         if conversation is None:
             raise serializers.ValidationError(
                 {"recipient_id": gettext("This conversation is not available.")}
+            )
+        if not privacy_allows_message(conversation, self.context["request"].user.pk, recipient.pk):
+            raise serializers.ValidationError(
+                {"recipient_id": gettext("This person only accepts messages from friends.")}
             )
         if not conversation.explicitly_started:
             conversation.explicitly_started = True

@@ -122,7 +122,7 @@ export function DeveloperSection() {
   }
 
   return (
-    <section className={`${cardClass} space-y-5 p-6 sm:p-8`} aria-labelledby="developer-title">
+    <section className={`${cardClass} space-y-5 p-5 sm:p-6`} aria-labelledby="developer-title">
       <div>
         <h2 id="developer-title" className="text-lg font-semibold text-brand-900">
           {t("developer.title")}

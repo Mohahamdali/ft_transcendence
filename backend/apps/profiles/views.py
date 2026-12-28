@@ -13,8 +13,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.friends.models import Friendship
+from apps.friends.services import are_friends, audience_allows
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification
+
+from apps.posts.models import Post
+from apps.users.models import UserSettings
 
 from .models import Profile
 from .serializers import ProfileSerializer
@@ -28,16 +32,18 @@ def my_profile(request):
     profile, _ = Profile.objects.get_or_create(user=request.user)
 
     if request.method == "GET":
-        User.objects.filter(pk=request.user.pk).update(
-            is_online=True,
-            last_seen=timezone.now(),
-        )
+        if UserSettings.of(request.user.pk).show_online:
+            User.objects.filter(pk=request.user.pk).update(
+                is_online=True,
+                last_seen=timezone.now(),
+            )
         serializer = ProfileSerializer(
             profile,
             context={"request": request}
         )
         data = dict(serializer.data)
         data["is_online"] = True
+        data["posts_count"] = request.user.posts.count()
         return Response(data)
 
     serializer = ProfileSerializer(
@@ -92,13 +98,12 @@ def user_profile(request, user_id):
         context={"request": request}
     )
     data = dict(serializer.data)
+    preferences = UserSettings.of(user.pk)
+    if not audience_allows(preferences.details_privacy, user.pk, request.user.pk):
+        data.update(date_of_birth=None, location="", details_hidden=True)
+    data["posts_count"] = Post.objects.visible_to(request.user).filter(author=user).count()
 
-    from apps.friends.models import Friendship
-    is_friend = Friendship.objects.filter(
-        Q(sender=request.user, receiver=user)
-        | Q(sender=user, receiver=request.user),
-        status=Friendship.Status.ACCEPTED,
-    ).exists()
+    is_friend = are_friends(request.user.pk, user.pk)
     if is_friend:
         last_seen = getattr(user, "last_seen", None)
         data["is_online"] = bool(

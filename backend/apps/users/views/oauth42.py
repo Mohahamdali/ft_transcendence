@@ -49,6 +49,7 @@ def _find_or_create_user(intra_id, login_name, email):
             user.two_factor_enabled = False
             user.totp_secret = ""
             user.totp_last_step = None
+            user.recovery_codes.all().delete()
         user.intra_id = intra_id
         user.email_verified = True
         user.save()

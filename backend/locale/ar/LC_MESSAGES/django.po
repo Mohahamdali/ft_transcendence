@@ -322,3 +322,117 @@ msgstr "محاولات كثيرة جدًا. سجّل الدخول مرة أخر�
 
 msgid "If this account needs it, we sent a new confirmation link."
 msgstr "إذا كان هذا الحساب يحتاج إلى ذلك، فقد أرسلنا رابط تأكيد جديدًا."
+
+msgid "Choose all, friends or saved."
+msgstr "اختر all أو friends أو saved."
+
+msgid "A voice recording is required."
+msgstr "التسجيل الصوتي مطلوب."
+
+msgid "The voice message is too large."
+msgstr "الرسالة الصوتية كبيرة جدًا."
+
+msgid "Unsupported audio format."
+msgstr "تنسيق الصوت غير مدعوم."
+
+msgid "Invalid voice message duration."
+msgstr "مدة الرسالة الصوتية غير صالحة."
+
+msgid "Use the password reset link to create a password for this account."
+msgstr "استخدم رابط إعادة التعيين لإنشاء كلمة مرور لهذا الحساب."
+
+msgid "Choose a password you are not using now."
+msgstr "اختر كلمة مرور مختلفة عن الحالية."
+
+msgid "Password changed. Your other devices were signed out."
+msgstr "تم تغيير كلمة المرور وتسجيل خروج أجهزتك الأخرى."
+
+msgid "Use log out to close this session."
+msgstr "استخدم تسجيل الخروج لإغلاق هذه الجلسة."
+
+msgid "Too many attempts. Try again later."
+msgstr "محاولات كثيرة جدًا. حاول مرة أخرى لاحقًا."
+
+msgid "Choose the people to add."
+msgstr "اختر الأشخاص المراد إضافتهم."
+
+msgid "You can only add your friends."
+msgstr "يمكنك إضافة أصدقائك فقط."
+
+msgid "A group can have at most 50 people."
+msgstr "يمكن أن تضم المجموعة 50 شخصًا كحد أقصى."
+
+msgid "Give the group a name of 1 to 80 characters."
+msgstr "أعطِ المجموعة اسمًا من 1 إلى 80 حرفًا."
+
+msgid "Only the group owner can do this."
+msgstr "مالك المجموعة فقط يمكنه فعل ذلك."
+
+msgid "This person only accepts messages from friends."
+msgstr "هذا الشخص لا يقبل الرسائل إلا من أصدقائه."
+
+msgid "Use at least 3 characters."
+msgstr "استخدم 3 أحرف على الأقل."
+
+msgid "Use a JPEG, PNG, GIF or WebP image of 5 MB or less."
+msgstr "استخدم صورة JPEG أو PNG أو GIF أو WebP بحجم 5 ميغابايت أو أقل."
+
+msgid "You cannot do this in this group."
+msgstr "لا يمكنك فعل ذلك في هذه المجموعة."
+
+msgid "You already own 20 groups."
+msgstr "لديك 20 مجموعة بالفعل."
+
+msgid "A private group cannot become public."
+msgstr "لا يمكن تحويل مجموعة خاصة إلى عامة."
+
+msgid "Group not found."
+msgstr "المجموعة غير موجودة."
+
+msgid "Join the group before posting in it."
+msgstr "انضم إلى المجموعة قبل النشر فيها."
+
+msgid "A listing can have up to 6 photos."
+msgstr "يمكن أن يحتوي الإعلان على 6 صور كحد أقصى."
+
+msgid "Write a message of 1 to 1000 characters."
+msgstr "اكتب رسالة من 1 إلى 1000 حرف."
+
+msgid "You can only play with your friends."
+msgstr "يمكنك اللعب مع أصدقائك فقط."
+
+msgid "This person is not available for a game."
+msgstr "هذا الشخص غير متاح للعب."
+
+msgid "It is not your turn."
+msgstr "ليس دورك الآن."
+
+msgid "This move is not allowed."
+msgstr "هذه الحركة غير مسموح بها."
+
+msgid "This game has already changed. Refresh the page."
+msgstr "تغيّرت هذه اللعبة بالفعل. حدّث الصفحة."
+
+msgid "Choose a game and a friend."
+msgstr "اختر لعبة وصديقًا."
+
+msgid "This message can no longer be changed."
+msgstr "لم يعد من الممكن تغيير هذه الرسالة."
+
+msgid "Choose a file to send."
+msgstr "اختر ملفًا لإرساله."
+
+msgid "Files can be up to 10 MB, and photos up to 5 MB."
+msgstr "يمكن أن يصل حجم الملفات إلى 10 ميغابايت والصور إلى 5 ميغابايت."
+
+msgid "This type of file can't be sent."
+msgstr "لا يمكن إرسال هذا النوع من الملفات."
+
+msgid "Choose a video."
+msgstr "اختر فيديو."
+
+msgid "Videos can be up to 50 MB."
+msgstr "يمكن أن يصل حجم الفيديو إلى 50 ميغابايت."
+
+msgid "Use an MP4 or WebM video."
+msgstr "استخدم فيديو بصيغة MP4 أو WebM."

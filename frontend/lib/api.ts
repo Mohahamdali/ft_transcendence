@@ -62,6 +62,7 @@ export async function apiPostMultipart<T = Record<string, unknown>>(
   path: string,
   body: FormData,
   onUploadProgress?: (progress: number) => void,
+  method: "POST" | "PATCH" = "POST",
 ): Promise<ApiResult<T>> {
   const csrfController = new AbortController();
   const csrfTimeout = window.setTimeout(() => csrfController.abort(), 15000);
@@ -74,7 +75,7 @@ export async function apiPostMultipart<T = Record<string, unknown>>(
 
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open("POST", path);
+    request.open(method, path);
     request.withCredentials = true;
     request.timeout = 120000;
     request.setRequestHeader("X-CSRFToken", csrfToken);

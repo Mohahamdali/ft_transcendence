@@ -12,6 +12,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from ..throttles import TwoFactorThrottle
+from .account import SensitiveThrottle, issue_recovery_codes, use_recovery_code
 from .emails import notify_new_login
 User = get_user_model()
 
@@ -90,6 +91,7 @@ def two_factor_setup(request):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([SensitiveThrottle])
 def two_factor_enable(request):
     user = request.user
     code = _read_code(request)
@@ -101,11 +103,12 @@ def two_factor_enable(request):
 
     user.two_factor_enabled = True
     user.save(update_fields=["two_factor_enabled"])
-    return Response({"message": "2FA enabled."}, status=200)
+    return Response({"message": "2FA enabled.", "recovery_codes": issue_recovery_codes(user)}, status=200)
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([SensitiveThrottle])
 def two_factor_disable(request):
     user = request.user
     if not user.two_factor_enabled:
@@ -122,7 +125,19 @@ def two_factor_disable(request):
     user.totp_secret = ""
     user.totp_last_step = None
     user.save(update_fields=["two_factor_enabled", "totp_secret", "totp_last_step"])
+    user.recovery_codes.all().delete()
     return Response({"message": "2FA disabled."}, status=200)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@throttle_classes([SensitiveThrottle])
+def recovery_codes(request):
+    user = request.user
+    code = _read_code(request)
+    if not user.two_factor_enabled or code is None or not _code_is_valid(user, code):
+        return Response({"error": gettext("Invalid code")}, status=400)
+    return Response({"recovery_codes": issue_recovery_codes(user)})
 
 
 @api_view(["POST"])
@@ -142,12 +157,16 @@ def two_factor_verify(request):
         _clear_pending(request)
         return Response({"error": gettext("Too many attempts. Login again")}, status=401)
 
+    recovery_code = request.data.get("recovery_code") if isinstance(request.data, dict) else None
     code = _read_code(request)
-    if code is None:
+    if code is None and not (isinstance(recovery_code, str) and recovery_code.strip()):
         return Response({"error": gettext("Invalid input")}, status=400)
 
     user = User.objects.filter(pk=user_id, is_active=True).first()
-    if user is None or not _code_is_valid(user, code):
+    accepted = user is not None and (
+        _code_is_valid(user, code) if code is not None else use_recovery_code(user, recovery_code)
+    )
+    if not accepted:
         if tries >= MAX_TRIES:
             _clear_pending(request)
             return Response({"error": gettext("Too many attempts. Login again")}, status=401)

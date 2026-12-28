@@ -6,6 +6,7 @@ from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from apps.users.models import UserSettings
 from redis.asyncio import Redis
 from redis import Redis as SyncRedis
 
@@ -53,9 +54,10 @@ def force_offline(user_id):
         SyncRedis.from_url(settings.REDIS_URL).delete(presence_key(user_id))
     except Exception:
         pass
-    get_user_model().objects.filter(pk=user_id).update(
-        is_online=False, last_seen=timezone.now()
-    )
+    if UserSettings.of(user_id).show_online:
+        get_user_model().objects.filter(pk=user_id).update(
+            is_online=False, last_seen=timezone.now()
+        )
     channel_layer = get_channel_layer()
     if channel_layer is not None:
         async_to_sync(channel_layer.group_send)(

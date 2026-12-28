@@ -31,6 +31,8 @@ export default function LoginForm() {
     searchParams.get("step") === "2fa" ? "code" : "password",
   );
   const [code, setCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(
     oauthFailed
@@ -116,7 +118,7 @@ export default function LoginForm() {
   async function handleVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (requestPending.current) return;
-    if (code.length !== 6) {
+    if (useRecovery ? !recoveryCode.trim() : code.length !== 6) {
       setFeedback({ type: "error", message: "auth.codeRequired" });
       return;
     }
@@ -126,7 +128,10 @@ export default function LoginForm() {
     setFeedback(null);
 
     try {
-      const { status, data, retryAfter } = await apiPost("/api/users/2fa/verify/", { code });
+      const { status, data, retryAfter } = await apiPost(
+        "/api/users/2fa/verify/",
+        useRecovery ? { recovery_code: recoveryCode } : { code },
+      );
 
       if (status === 200) {
         notifyAuthChanged();
@@ -210,20 +215,44 @@ export default function LoginForm() {
         }
       >
         <form onSubmit={handleVerify} aria-busy={isSubmitting} className="space-y-5">
-          <TwoFactorCodeInput
-            id="login-2fa-code"
-            value={code}
-            onChange={(value) => {
-              setCode(value);
-              if (feedback?.type === "error") setFeedback(null);
-            }}
-            disabled={isSubmitting}
-            autoFocus
-          />
+          {useRecovery ? (
+            <Field
+              id="login-recovery-code"
+              label={t("auth.recoveryCode")}
+              icon={<LockIcon />}
+              dir="ltr"
+              autoComplete="off"
+              autoFocus
+              value={recoveryCode}
+              onChange={(event) => setRecoveryCode(event.target.value)}
+              disabled={isSubmitting}
+            />
+          ) : (
+            <TwoFactorCodeInput
+              id="login-2fa-code"
+              value={code}
+              onChange={(value) => {
+                setCode(value);
+                if (feedback?.type === "error") setFeedback(null);
+              }}
+              disabled={isSubmitting}
+              autoFocus
+            />
+          )}
           <Notice feedback={feedback} />
           <SubmitButton loading={isSubmitting} loadingText={t("auth.verifying")}>
             {t("auth.verify")}
           </SubmitButton>
+          <button
+            type="button"
+            onClick={() => {
+              setUseRecovery((value) => !value);
+              setFeedback(null);
+            }}
+            className="w-full text-center text-sm font-semibold text-brand-600 hover:underline"
+          >
+            {t(useRecovery ? "auth.useApp" : "auth.useRecovery")}
+          </button>
         </form>
       </AuthCard>
     );

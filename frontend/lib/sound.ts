@@ -64,6 +64,17 @@ export function playMessageSound() {
   );
 }
 
+export function playRingtone() {
+  playTones(
+    [0, 0.2, 0.4, 0.6].map((at, index) => ({ freq: index % 2 ? 784 : 988, at, length: 0.18 })),
+    0.3,
+  );
+}
+
+export function playRingback() {
+  playTones([{ freq: 440, at: 0, length: 1 }], 0.08);
+}
+
 export function badgeLabel(count: number): string {
   return count > 99 ? "99+" : `+${count}`;
 }

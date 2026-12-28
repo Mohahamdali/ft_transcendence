@@ -8,7 +8,17 @@ export type Profile = {
   date_of_birth: string | null;
   location: string;
   is_online?: boolean | null;
+  first_name?: string;
+  last_name?: string;
+  date_joined?: string;
+  posts_count?: number;
+  /** True when this person keeps their birthday and city from the viewer. */
+  details_hidden?: boolean;
 };
+
+export function displayName(profile: Profile) {
+  return `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || profile.username;
+}
 
 export const ALLOWED_PROFILE_IMAGE_TYPES = [
   "image/jpeg",
@@ -34,6 +44,8 @@ export function validateProfileImageFile(file: File): string | null {
 }
 
 export type ProfileUpdate = {
+  first_name?: string;
+  last_name?: string;
   bio?: string;
   date_of_birth?: string | null;
   location?: string;

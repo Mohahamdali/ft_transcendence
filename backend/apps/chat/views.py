@@ -9,19 +9,27 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework import generics, permissions
 from rest_framework import status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification
 from apps.profiles.models import Profile
-from .models import ChatBlock
+from .attachments import prepare_attachment
+from .models import ChatBlock, GroupRead, Message
 from .serializers import ConversationSerializer, MessageSerializer
 from .services import (
+    VOICE_MAX_BYTES,
+    VOICE_MAX_SECONDS,
+    broadcast_message,
     chat_block_status,
+    create_message,
     direct_room_name,
     get_conversation_for_room,
     other_user_id_from_room,
+    voice_extension,
 )
 
 User = get_user_model()
@@ -38,6 +46,7 @@ class ChatContactsListView(APIView):
                 last_message_at=Max("messages__created_at"),
                 unread_count=Count(
                     "messages",
+                    distinct=True,
                     filter=Q(messages__read_at__isnull=True)
                     & ~Q(messages__sender=request.user),
                 ),
@@ -48,7 +57,11 @@ class ChatContactsListView(APIView):
         )
 
         conversation_users = []
+        groups = []
         for conversation in conversations:
+            if conversation.is_group:
+                groups.append(self.group_contact(request, conversation))
+                continue
             other_id = other_user_id_from_room(conversation.name, request.user.pk)
             if (
                 other_id is not None
@@ -99,6 +112,9 @@ class ChatContactsListView(APIView):
                     "last_message": (
                         {
                             "content": last_message.content,
+                            "is_audio": bool(last_message.audio),
+                            "kind": last_message.kind,
+                            "sent_at": last_message.created_at.isoformat(),
                             "time": last_message.created_at.strftime("%H:%M"),
                             "is_me": last_message.sender_id == request.user.id,
                         }
@@ -108,10 +124,48 @@ class ChatContactsListView(APIView):
                     "unread_count": 0 if is_blocked else conversation.unread_count,
                     "blocked_by_me": other_id in blocked_by_me,
                     "blocked_me": other_id in blocked_me,
+                    "is_group": False,
+                    "last_activity": conversation.last_message_at or conversation.created_at,
                 }
             )
 
+        contacts += groups
+        contacts.sort(key=lambda contact: contact["last_activity"], reverse=True)
         return Response(contacts)
+
+    def group_contact(self, request, conversation):
+        last_message = conversation.messages.select_related("sender").order_by("-created_at").first()
+        read = GroupRead.objects.filter(conversation=conversation, user=request.user).first()
+        return {
+            "id": None,
+            "username": conversation.title,
+            "display_name": conversation.title,
+            "avatar": None,
+            "is_online": False,
+            "last_seen": None,
+            "room_name": conversation.name,
+            "last_message": (
+                {
+                    "content": last_message.content,
+                    "is_audio": bool(last_message.audio),
+                    "kind": last_message.kind,
+                    "sent_at": last_message.created_at.isoformat(),
+                    "time": last_message.created_at.strftime("%H:%M"),
+                    "is_me": last_message.sender_id == request.user.pk,
+                    "sender": last_message.sender.username,
+                }
+                if last_message
+                else None
+            ),
+            "unread_count": Message.objects.filter(
+                conversation=conversation, pk__gt=read.last_message_id if read else 0
+            ).exclude(sender=request.user).count(),
+            "blocked_by_me": False,
+            "blocked_me": False,
+            "is_group": True,
+            "member_count": conversation.participants.count(),
+            "last_activity": conversation.last_message_at or conversation.created_at,
+        }
 
 
 class ConversationListCreateView(generics.ListCreateAPIView):
@@ -149,6 +203,103 @@ class MessageListView(generics.ListAPIView):
         if conversation is None:
             raise Http404
         return conversation.messages.select_related("sender").order_by("created_at")
+
+
+def reply_id(request):
+    """Multipart forms carry the id of the answered message as text."""
+    value = str(request.data.get("reply_to", ""))
+    return int(value) if value.isdecimal() and len(value) < 19 else None
+
+
+class VoiceMessageThrottle(UserRateThrottle):
+    scope = "voice_message"
+    rate = "30/min"
+
+
+class VoiceMessageView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser]
+    throttle_classes = [VoiceMessageThrottle]
+
+    def post(self, request, room_name):
+        conversation = get_conversation_for_room(request.user, room_name, create=False)
+        if conversation is None:
+            raise Http404
+
+        audio = request.FILES.get("audio")
+        if audio is None or audio.size == 0:
+            return Response({"error": gettext("A voice recording is required.")}, status=status.HTTP_400_BAD_REQUEST)
+        if audio.size > VOICE_MAX_BYTES:
+            return Response({"error": gettext("The voice message is too large.")}, status=status.HTTP_400_BAD_REQUEST)
+        extension = voice_extension(audio)
+        if extension is None:
+            return Response({"error": gettext("Unsupported audio format.")}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            duration = int(request.data.get("duration", ""))
+        except (TypeError, ValueError):
+            duration = 0
+        if not 1 <= duration <= VOICE_MAX_SECONDS:
+            return Response({"error": gettext("Invalid voice message duration.")}, status=status.HTTP_400_BAD_REQUEST)
+
+        audio.name = f"voice{extension}"
+        message = create_message(
+            conversation.pk,
+            request.user,
+            other_user_id_from_room(room_name, request.user.pk),
+            reply_to_id=reply_id(request),
+            audio=audio,
+            audio_duration=duration,
+        )
+        if message is None:
+            raise Http404
+
+        return Response(broadcast_message(room_name, message), status=status.HTTP_201_CREATED)
+
+
+class AttachmentThrottle(UserRateThrottle):
+    scope = "chat_attachment"
+    rate = "30/min"
+
+
+class AttachmentView(APIView):
+    """Sends one file, with an optional caption."""
+
+    parser_classes = [MultiPartParser]
+    throttle_classes = [AttachmentThrottle]
+
+    def post(self, request, room_name):
+        conversation = get_conversation_for_room(request.user, room_name, create=False)
+        if conversation is None:
+            raise Http404
+        upload = request.FILES.get("file")
+        caption = str(request.data.get("message", "")).strip()
+        if upload is None:
+            return Response({"error": gettext("Choose a file to send.")}, status=status.HTTP_400_BAD_REQUEST)
+        if len(caption) > 2000:
+            return Response(
+                {"error": gettext("Messages must be %(limit)d characters or fewer.") % {"limit": 2000}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            fields = prepare_attachment(upload)
+        except ValueError as error:
+            message = (
+                gettext("Files can be up to 10 MB, and photos up to 5 MB.")
+                if str(error) == "size"
+                else gettext("This type of file can't be sent.")
+            )
+            return Response({"error": message}, status=status.HTTP_400_BAD_REQUEST)
+        message = create_message(
+            conversation.pk,
+            request.user,
+            other_user_id_from_room(room_name, request.user.pk),
+            content=caption,
+            reply_to_id=reply_id(request),
+            **fields,
+        )
+        if message is None:
+            raise Http404
+        return Response(broadcast_message(room_name, message), status=status.HTTP_201_CREATED)
 
 
 class UserSearchView(APIView):
@@ -202,6 +353,12 @@ class UserSearchView(APIView):
                 for user in users
             ]
         )
+
+
+class ChatBlockListView(APIView):
+    def get(self, request):
+        blocks = ChatBlock.objects.filter(blocker=request.user).select_related("blocked").order_by("-created_at")
+        return Response([{"id": block.blocked_id, "username": block.blocked.username} for block in blocks])
 
 
 class ChatBlockView(APIView):

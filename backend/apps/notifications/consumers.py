@@ -3,8 +3,10 @@ import json
 
 from channels.generic.websocket import AsyncWebsocketConsumer
 
+from apps.users.sessions import RevocableSocketMixin
 
-class NotificationConsumer(AsyncWebsocketConsumer):
+
+class NotificationConsumer(RevocableSocketMixin, AsyncWebsocketConsumer):
     async def connect(self):
         user = self.scope.get("user")
         if not user or not user.is_authenticated:
@@ -13,9 +15,11 @@ class NotificationConsumer(AsyncWebsocketConsumer):
 
         self.group_name = f"notifications_{user.pk}"
         await self.channel_layer.group_add(self.group_name, self.channel_name)
+        await self.join_session_group()
         await self.accept()
 
     async def disconnect(self, close_code):
+        await self.leave_session_group()
         if hasattr(self, "group_name"):
             await self.channel_layer.group_discard(self.group_name, self.channel_name)
 

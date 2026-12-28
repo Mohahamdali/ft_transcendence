@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 
@@ -39,6 +40,11 @@ INSTALLED_APPS = [
     'apps.notifications.apps.NotificationsConfig',
     'apps.search.apps.SearchConfig',
     'apps.public_api.apps.PublicApiConfig',
+    'apps.calls.apps.CallsConfig',
+    'apps.groups.apps.GroupsConfig',
+    'apps.games.apps.GamesConfig',
+    'apps.marketplace.apps.MarketplaceConfig',
+    'apps.reels.apps.ReelsConfig',
 ]
 
 REST_FRAMEWORK = {
@@ -79,6 +85,14 @@ BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", "")
 BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME") or "Connecta"
 
 SESSION_COOKIE_SAMESITE = "Lax"
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+X_FRAME_OPTIONS = "DENY"
+
+# Servers that help two browsers find a route for a call. STUN is enough on most
+# networks; strict firewalls also need a TURN server, set here with its credentials.
+ICE_SERVERS = json.loads(
+    os.environ.get("ICE_SERVERS") or '[{"urls": "stun:stun.l.google.com:19302"}]'
+)
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -87,6 +101,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'apps.users.sessions.SessionActivityMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]

@@ -8,7 +8,7 @@ ARGS ?=
 DJANGO = $(COMPOSE) exec -T backend python manage.py
 
 .PHONY: all help init up build down clean stop restart re logs ps health check test \
-        makemigrations migrate superuser manage shell dbshell fclean
+        demo demo-remove makemigrations migrate superuser manage shell dbshell fclean
 
 all: up 
 
@@ -76,6 +76,12 @@ makemigrations:
 
 migrate: 
 	$(DJANGO) migrate $(ARGS)
+
+demo:
+	$(DJANGO) seed_demo
+
+demo-remove:
+	$(DJANGO) seed_demo --remove
 
 superuser: 
 	$(DJANGO) createsuperuser

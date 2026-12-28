@@ -54,6 +54,10 @@ Environment variables are read from `.env` (never committed). `.env.example` lis
 
 Stop without deleting data: `make down`. Reset stored data **permanently**: `make fclean` (only when intentionally resetting your development environment).
 
+### Demo content
+
+`make demo` fills the running site with eight invented people, their posts, groups, chats and items for sale, and prints a login for them. `make demo-remove` deletes all of it and leaves real accounts alone. The photos are CC0 (`backend/demo/images/CREDITS.md`).
+
 ## Team Information
 
 | Login | Student | Assigned role(s) | Responsibilities |
@@ -114,7 +118,7 @@ Connecta uses its own small design system, built with Tailwind CSS. Every page u
 | `FriendCard` | `frontend/components/friends/FriendCard.tsx` | A person with the right friend action (add, accept, message) |
 | `NotificationBell` | `frontend/components/notifications/NotificationBell.tsx` | Bell with unread count and real-time updates |
 | `ProfileHeader`, `ImageCropModal`, `CityInput` | `frontend/components/profile/` | Profile cover and avatar, image cropping before upload, city picker |
-| Icons | `frontend/components/icons.tsx` | 14 SVG icons drawn for the project (see below) |
+| Icons | `frontend/components/icons.tsx` | 25 SVG icons drawn for the project (see below) |
 
 ### Color palette
 
@@ -122,20 +126,20 @@ Defined once in `frontend/app/globals.css` (`@theme`) and used as Tailwind class
 
 | Token | Value | Used for |
 |---|---|---|
-| `brand-50` | `#f3f4fe` | Hover and soft backgrounds |
-| `brand-100` | `#e6e8fd` | Borders and rings around cards |
-| `brand-200` | `#c9cdfb` | Hover borders |
-| `brand-400` | `#7c6cf2` | Focus outline (35 % opacity) |
-| `brand-500` | `#2f5ef0` | Focus ring of inputs and buttons |
-| `brand-600` | `#1f4fe0` | Primary buttons and links |
-| `brand-700` | `#1a40bd` | Primary button hover |
-| `brand-900` | `#141a5c` | Main text color |
+| `brand-50` | `#f0f7ff` | Hover and soft backgrounds |
+| `brand-100` | `#e0efff` | Borders and rings around cards |
+| `brand-200` | `#b8dcff` | Hover borders |
+| `brand-400` | `#5e5ce6` | Secondary accent |
+| `brand-500` | `#0077ed` | Focus ring of inputs and buttons |
+| `brand-600` | `#0071e3` | Primary buttons and links |
+| `brand-700` | `#0058b0` | Primary button hover |
+| `brand-900` | `#1d1d1f` | Main text color |
 
 Neutral greys come from Tailwind `slate` (page background `slate-50`, borders `slate-200`, secondary text `slate-500`). Messages use `emerald` for success and `red` for errors.
 
 ### Typography
 
-- Font: the system sans-serif stack (`--font-sans: ui-sans-serif, system-ui, sans-serif`), so Latin and Arabic text both render with the device's native font.
+- Font: the system sans-serif stack (`--font-sans: -apple-system, …, system-ui, sans-serif`; San Francisco on Apple devices), so Latin and Arabic text both render with the device's native font.
 - Sizes: Tailwind scale; `text-sm` for body text and forms, `text-xl` / `text-2xl` with `font-bold` for titles, `font-semibold` for buttons.
 - Every focusable element gets the same visible focus outline (`globals.css`).
 
@@ -151,15 +155,30 @@ PostgreSQL, accessed only through the Django ORM. Full field list, relations and
 |---|---|---|
 | `users_user` (`User`) | `username` (varchar 150, unique), `email` (varchar 254, unique), `password` (salted PBKDF2 hash), `email_verified` (bool), `bio` (text, 250), `is_online` (bool), `last_seen` (datetime, null), `intra_id` (int, unique, null), `totp_secret` (varchar 32), `two_factor_enabled` (bool), `totp_last_step` (bigint, null) | Author of posts, likes, comments, messages; side of friendships, blocks, notifications |
 | `profiles_profile` (`Profile`) | `avatar`, `cover` (image, null), `date_of_birth` (date, null), `location` (varchar 100) | One-to-one with `User` (cascade) |
-| `posts_post` (`Post`) | `content` (text), `created_at`, `updated_at` | `author` → `User` (cascade) |
+| `posts_post` (`Post`) | `content` (text), `created_at`, `updated_at` | `author` → `User`, `group` → `Group` (null; cascade) |
 | `posts_postattachment` (`PostAttachment`) | `file`, `file_name` (varchar 255), `file_type` (varchar 100), `file_size` (int) | `post` → `Post` (cascade) |
 | `posts_like` (`Like`) | `reaction` (liked / haha / sad / angry) | `user` → `User`, `post` → `Post` (cascade); unique per user and post |
-| `posts_comment` (`Comment`) | `content` (text) | `user` → `User`, `post` → `Post` (cascade) |
+| `posts_comment` (`Comment`) | `content` (text) | `user` → `User`, `post` → `Post`, `parent` → `Comment` (null; cascade) |
+| `posts_commentlike` (`CommentLike`) | `created_at` | `user` → `User`, `comment` → `Comment` (cascade); one like per user |
+| `posts_savedpost` (`SavedPost`) | `created_at` | `user` → `User`, `post` → `Post` (cascade); saved once per user |
 | `friends_friendship` (`Friendship`) | `status` (pending / accepted / rejected) | `sender`, `receiver` → `User` (cascade); unique per direction, no self-request |
-| `chat_conversation` (`Conversation`) | `name` (varchar 255, unique, `dm_<id>_<id>`), `explicitly_started` (bool) | Many-to-many `participants` ↔ `User` |
-| `chat_message` (`Message`) | `content` (text, 2000), `read_at` (datetime, null) | `conversation` → `Conversation`, `sender` → `User` (cascade) |
+| `chat_conversation` (`Conversation`) | `name` (varchar 255, unique, `dm_<id>_<id>` or `grp_<random>`), `explicitly_started`, `is_group` (bool), `title` | Many-to-many `participants` ↔ `User`; `owner` → `User` (set null) |
+| `chat_message` (`Message`) | `content` (text, 2000), `audio` (file), `audio_duration` (seconds, null), `attachment` (file, name, size, kind), `deleted_at`, `read_at` (datetime, null) | `conversation` → `Conversation`, `sender` → `User`, `game` → `Game` (cascade); `reply_to` → `Message` (set null) |
+| `chat_messagereaction` (`MessageReaction`) | `emoji` | `message` → `Message`, `user` → `User` (cascade); unique pair |
+| `games_game` (`Game`) | `kind`, `status`, `board`, `turn`, `winner`, `resigned`, `move_count` | `player1`, `player2` → `User` (cascade) |
 | `chat_chatblock` (`ChatBlock`) | `created_at` | `blocker`, `blocked` → `User` (cascade); unique pair, no self-block |
-| `notifications_notification` (`Notification`) | `event_type` (17 types), `message` (varchar 300), `target_url`, `is_read` (bool) | `recipient` → `User` (cascade), `actor` → `User` (set null) |
+| `chat_groupread` (`GroupRead`) | `last_message_id` (bigint) | `conversation` → `Conversation`, `user` → `User` (cascade) |
+| `calls_call` (`Call`) | `video` (bool), `status` (ringing / active / ended / declined / missed), `answered_at`, `ended_at` | `caller`, `callee` → `User` (cascade) |
+| `groups_group` (`Group`) | `name` (varchar 80), `description`, `cover`, `privacy` (public / private) | Members through `Membership` |
+| `groups_membership` (`Membership`) | `role` (owner / admin / member / pending) | `group` → `Group`, `user` → `User` (cascade); unique pair |
+| `marketplace_listing` (`Listing`) | `title`, `description`, `price` (decimal), `currency`, `category`, `condition`, `location`, `is_sold` | `seller` → `User` (cascade); pictures in `ListingImage` |
+| `reels_reel` (`Reel`) | `video` (file), `caption` (varchar 300) | `author` → `User` (cascade) |
+| `reels_reellike` (`ReelLike`), `reels_reelview` (`ReelView`) | `created_at` | `reel` → `Reel`, `user` → `User` (cascade); unique pair |
+| `reels_reelcomment` (`ReelComment`) | `content` (varchar 500) | `reel` → `Reel`, `user` → `User` (cascade) |
+| `users_usersettings` (`UserSettings`) | who may message, call and see details; online status; login alerts; notification choices | One-to-one with `User` (cascade) |
+| `users_usersession` (`UserSession`) | `session_key` (unique), `user_agent`, `ip_address`, `last_used` | `user` → `User` (cascade) |
+| `users_recoverycode` (`RecoveryCode`) | `code_hash` (HMAC-SHA256), `used_at` | `user` → `User` (cascade) |
+| `notifications_notification` (`Notification`) | `event_type` (26 types), `message` (varchar 300), `target_url`, `is_read` (bool) | `recipient` → `User` (cascade), `actor` → `User` (set null) |
 | `public_api_apikey` (`ApiKey`) | `name` (varchar 50), `prefix` (varchar 16, unique), `key_hash` (varchar 64, HMAC-SHA256), `last_used_at`, `revoked_at` (datetime, null) | `owner` → `User` (cascade) |
 
 Online presence connections and open chat rooms are temporary Redis data; `User.is_online` and `last_seen` are stored in PostgreSQL.
@@ -172,9 +191,18 @@ Online presence connections and open chat rooms are temporary Redis data; `User.
 | OAuth 42 and 2FA | 42 authorization redirect and callback code; full external sign-in not verified. TOTP 2FA with QR code, enable, login with code, reused code refused, disable | S1 |
 | Profile and avatar | Edit bio, location, birth date (checked on both sides); avatar and cover with crop; default avatar | S4 (+ S1) |
 | Friends and presence | Send, accept, decline, cancel requests; remove friends; friends list with online status | S4 (+ S3) |
-| Posts, reactions and comments | Create, edit, delete posts with images and PDFs (progress bar, preview, remove one file); 4 reactions; comments | S2 |
-| Chat | Real-time direct messages with history, typing indicator, read receipts | S3 |
+| Posts, reactions and comments | Create, edit, delete posts with images and PDFs (progress bar, preview, remove one file); 4 reactions; comments with replies and likes; Everyone / Friends / Saved feeds; saved posts; sharing | S2 |
+| Chat | Real-time direct messages and voice messages (up to 5 minutes) with history, typing indicator, read receipts | S3 |
 | Advanced chat (feature, not claimed as a module) | Blocking, profile access from the chat, history, typing and read receipts | S3 |
+| Group chats | Up to 50 friends in one conversation; the owner renames it, adds and removes people | |
+| Chat files and message tools | Photos, videos and documents (up to 10 MB) with drag and drop, replies, emoji reactions, unsending, emoji picker | |
+| Games | Tic-tac-toe, four in a row and Reversi against a friend, live, with invitations in the chat, rematch and results; every move is checked by the server | |
+| Audio and video calls | One-to-one calls between browsers (WebRTC): ring, answer, decline, mute, camera off, minimize; missed-call notification | |
+| Groups | Public and private groups with their own posts; join requests, admins, ownership passed on when the owner leaves | |
+| Marketplace | Listings with up to 6 photos; search, filters and sorting; message the seller; mark as sold. No payment inside the app | |
+| Reels | Short vertical videos (MP4 or WebM, up to 90 seconds and 50 MB) in a swipeable feed: autoplay, sound, likes (button or double click), comments, views, link sharing | |
+| Account security | Password change, signed-in devices with remote log-out, 2FA recovery codes, lockout after repeated wrong passwords, content security policy | |
+| Settings | Account, security, privacy (messages, calls, details, online status, blocked people), notifications, developer | |
 | Notifications | Real-time bell for posts, comments, reactions, friends, chat messages, profile updates and blocks | S5 (+ S3) |
 | Search | People and posts with filters (online, author), sorting and pagination | S5 (+ S2) |
 | Uploads | Type, size and count checked in the browser and on the server; files only for logged-in users | S2 (+ S4) |
@@ -209,7 +237,7 @@ Online presence connections and open chat rooms are temporary Redis data; `User.
 
 Point check: Major 5 × 2 = 10, Minor 10 × 1 = 10, total **20 selected**; 42 evaluation confirmed **20/20**.
 
-**Not claimed:** *Advanced chat features* (Gaming and UX, minor). Four of its six bullets work (blocking, profile access from the chat, history, typing indicators and read receipts), but "Invite users to play games directly from chat" and "Game/tournament notifications in chat" need a game, and this project has no game. Every bullet is required, so the module is not claimed; the chat features stay in the Features List.
+**Not claimed:** *Advanced chat features* (Gaming and UX, minor). Four of its six bullets work (blocking, profile access from the chat, history, typing indicators and read receipts), and game invitations with live results in the chat were added after the evaluation. The module was not part of the evaluated selection, so it is not claimed; the features stay in the Features List.
 
 ### Justification and implementation
 
@@ -218,7 +246,7 @@ Point check: Major 5 × 2 = 10, Minor 10 × 1 = 10, total **20 selected**; 42 ev
 3. **User interaction (2 pts).** The core of a social network. *Implementation:* a basic chat (send and receive messages), a profile page, and a friends system (add, remove, list).
 4. **Standard user management (2 pts).** *Implementation:* profile update, avatar upload with a default avatar, friends with online status, profile pages, session-based authentication with CSRF protection.
 5. **ORM (1 pt).** The Django ORM handles all database access, with migrations versioned in Git.
-6. **Notifications (1 pt).** Users must learn about activity concerning them. *Implementation:* a `Notification` model with 17 event types covering create, update and delete actions on posts, comments, reactions, friends, chat messages, profiles and blocks, delivered in real time through the same Channels layer as the chat.
+6. **Notifications (1 pt).** Users must learn about activity concerning them. *Implementation:* a `Notification` model with 23 event types covering create, update and delete actions on posts, comments, reactions, friends, chat messages, profiles and blocks, delivered in real time through the same Channels layer as the chat.
 7. **File upload (1 pt).** Posts and avatars use images and documents. *Implementation:* client-side and server-side validation of type, size and format, storage served only to logged-in users (Django session check + Nginx `X-Accel-Redirect`), preview, progress indicator, and deletion of a single file or of a whole post.
 8. **Advanced search (1 pt).** Large feeds are unusable without search. *Implementation:* filters, sorting and pagination on users and posts, with a separate page for each list.
 9. **Design system (1 pt).** *Implementation:* a shared palette, typography, icons and more than 10 reusable components; see the Design System section.
@@ -344,3 +372,5 @@ All team members participated in project integration, debugging, testing and cod
 ## Known limitations and security warning
 
 This is a **development setup**: the TLS certificate is self-signed and the legal pages describe known data practices but require team and legal review before real users are enabled. Do not deploy it publicly or store real personal data. Features and modules that are not working at the time of the evaluation are listed as such and are not claimed.
+
+**Calls** connect the two browsers directly. By default only a public STUN server helps them find each other, so a call can fail when one side is behind a strict firewall; set a TURN server in `ICE_SERVERS` (see `.env.example`) to cover that case. **HSTS** is not sent, because on `localhost` it would force HTTPS on every other local project; add it in Nginx when the site gets a real domain and certificate.

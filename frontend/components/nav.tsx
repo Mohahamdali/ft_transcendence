@@ -12,7 +12,7 @@ import { Avatar } from "./ui";
 import { useCurrentUser } from "./use-current-user";
 import { useI18n } from "@/lib/i18n";
 
-function LanguageSelector() {
+export function LanguageSelector() {
   const { locale, setLocale, t } = useI18n();
 
   return (
@@ -233,38 +233,15 @@ export default function Nav() {
   }, [user?.id]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-black/10 bg-white/75 backdrop-blur-xl backdrop-saturate-150">
       <div className="mx-auto flex w-full flex-wrap items-center gap-3 px-3 py-2.5 sm:px-6 lg:px-8">
         <Logo />
         {loading ? null : user ? (
           <>
-            <GlobalSearch />
+            <div className="hidden min-w-0 flex-1 sm:block">
+              <GlobalSearch />
+            </div>
             <nav className="ms-auto flex items-center gap-1 sm:gap-2" aria-label={t("navigation.main")}>
-              <Link
-                href="/"
-                aria-current={pathname === "/" ? "page" : undefined}
-                className={`inline-flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold transition hover:bg-brand-50 sm:px-3 ${
-                  pathname === "/" ? "bg-brand-50 text-brand-700" : "text-slate-600"
-                }`}
-              >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" strokeLinejoin="round" />
-                </svg>
-                <span className="hidden lg:inline">{t("navigation.home")}</span>
-              </Link>
-              <Link
-                href="/friends"
-                aria-current={pathname === "/friends" ? "page" : undefined}
-                className={`inline-flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold transition hover:bg-brand-50 sm:px-3 ${
-                  pathname.startsWith("/friends") ? "bg-brand-50 text-brand-700" : "text-slate-600"
-                }`}
-              >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <circle cx="9" cy="8" r="3.5" />
-                  <path d="M2.5 20c1.2-3.1 3.5-4.7 6.5-4.7s5.3 1.6 6.5 4.7M16 5.2a3.3 3.3 0 0 1 0 6.3m1.3 3c2 .5 3.4 1.8 4.2 4" strokeLinecap="round" />
-                </svg>
-                <span className="hidden lg:inline">{t("navigation.friends")}</span>
-              </Link>
               <MessengerPanel />
               <Link
                 href="/notification"
@@ -289,7 +266,7 @@ export default function Nav() {
                 <span className="hidden lg:inline">{t("navigation.notifications")}</span>
               </Link>
               <LanguageSelector />
-              <details className="relative ms-1">
+              <details key={pathname} className="relative ms-1">
                 <summary
                   aria-label={t("navigation.accountMenu", { username: user.username })}
                   title={isOnline ? t("common.online") : t("common.offline")}
@@ -304,6 +281,24 @@ export default function Nav() {
                   >
                     {t("navigation.profileFor", { username: user.username })}
                   </Link>
+                  {(
+                    [
+                      ["/reels", "navigation.reels"],
+                      ["/groups", "navigation.groups"],
+                      ["/games", "navigation.games"],
+                      ["/marketplace", "navigation.marketplace"],
+                      ["/search", "navigation.search"],
+                      ["/settings", "navigation.settings"],
+                    ] as const
+                  ).map(([href, key]) => (
+                    <Link
+                      key={href}
+                      href={href}
+                      className="block rounded-xl px-3 py-2 text-sm font-medium text-brand-900 transition hover:bg-brand-50 lg:hidden"
+                    >
+                      {t(key)}
+                    </Link>
+                  ))}
                   <LogoutButton className="mt-1 w-full justify-center" />
                 </div>
               </details>

@@ -12,6 +12,7 @@ import { REACTIONS } from "./types";
 import { useI18n } from "@/lib/i18n";
 import type {
 	Comment,
+	FeedFilter,
 	PaginatedPosts,
 	Post,
 	Reaction,
@@ -38,6 +39,8 @@ export type UsePostsFeedOptions = {
 	authorId?: string | number;
 	authorUsername?: string;
 	postId?: string | number;
+	groupId?: number;
+	filter?: FeedFilter;
 };
 
 export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
@@ -45,6 +48,10 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 	const authorId = options?.authorId;
 	const authorUsername = options?.authorUsername;
 	const postId = options?.postId;
+	const groupId = options?.groupId;
+	const filter = options?.filter ?? "all";
+	const [reloadKey, setReloadKey] = useState(0);
+	const feedVersion = useRef(0);
 	const uploadStartedAt = useRef<number | null>(null);
 	const uploadProgressTimer = useRef<ReturnType<typeof setTimeout> | null>(
 		null,
@@ -152,7 +159,9 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 				const endpoint =
 					authorId !== undefined
 						? `/api/posts/?author=${encodeURIComponent(String(authorId))}`
-						: "/api/posts/";
+						: groupId !== undefined
+							? `/api/posts/?group=${groupId}`
+							: `/api/posts/?feed=${filter}`;
 				const response = await fetch(endpoint, {
 					credentials: "same-origin",
 					cache: "no-store",
@@ -187,14 +196,17 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 			}
 		}
 
+		feedVersion.current += 1;
+		setError(null);
 		setLoadingPosts(true);
 		loadPosts();
 		return () => controller.abort();
-	}, [user.id, authorId, authorUsername, postId, t]);
+	}, [user.id, authorId, authorUsername, postId, groupId, filter, reloadKey, t]);
 
 	async function loadMorePosts() {
 		if (!nextPageUrl || loadingMore) return;
 
+		const version = feedVersion.current;
 		setLoadingMore(true);
 		setError(null);
 		try {
@@ -213,9 +225,14 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 			const filteredResults = authorUsername
 				? data.results.filter((post) => post.author === authorUsername)
 				: data.results;
-			setPosts((current) => [...current, ...filteredResults]);
+			if (version !== feedVersion.current) return;
+			setPosts((current) => {
+				const known = new Set(current.map((post) => post.id));
+				return [...current, ...filteredResults.filter((post) => !known.has(post.id))];
+			});
 			setNextPageUrl(data.next);
 		} catch (loadError) {
+			if (version !== feedVersion.current) return;
 			setError(
 				loadError instanceof Error
 					? loadError.message
@@ -255,6 +272,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		try {
 			const formData = new FormData();
 			formData.append("content", text);
+			if (groupId !== undefined) formData.append("group", String(groupId));
 			selectedFiles.forEach((file) => formData.append("attachments", file));
 
 			const result = await apiPostMultipart<Post>(
@@ -372,6 +390,24 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		}
 	}
 
+	function updatePost(postId: number, update: (post: Post) => Partial<Post>) {
+		setPosts((current) =>
+			current.map((post) => (post.id === postId ? { ...post, ...update(post) } : post)),
+		);
+	}
+
+	async function toggleSaved(post: Post) {
+		const saved = !post.is_saved;
+		updatePost(post.id, () => ({ is_saved: saved }));
+		setError(null);
+		const path = `/api/posts/${post.id}/save/`;
+		const result = await (saved ? apiPost(path) : apiDelete(path)).catch(() => null);
+		if (!result?.ok) {
+			updatePost(post.id, () => ({ is_saved: !saved }));
+			setError(t("errors.savePost"));
+		}
+	}
+
 	async function toggleComments(postId: number) {
 		if (expandedCommentPostIds.includes(postId)) {
 			setExpandedCommentPostIds((current) =>
@@ -400,6 +436,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 				...current,
 				[postId]: data as Comment[],
 			}));
+			updatePost(postId, () => ({ comment_count: data.length }));
 		} catch (loadError) {
 			setError(
 				loadError instanceof Error
@@ -436,6 +473,7 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 				...current,
 				[postId]: [...(current[postId] ?? []), result.data!],
 			}));
+			updatePost(postId, (post) => ({ comment_count: post.comment_count + 1 }));
 			setCommentContentByPost((current) => ({ ...current, [postId]: "" }));
 		} catch (publishError) {
 			setError(
@@ -447,6 +485,46 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 			setSubmittingCommentPostIds((current) =>
 				current.filter((id) => id !== postId),
 			);
+		}
+	}
+
+	async function publishReply(postId: number, parentId: number, content: string) {
+		setError(null);
+		const result = await apiPost<Comment>(`/api/posts/${postId}/comments/`, {
+			content,
+			parent: parentId,
+		}).catch(() => null);
+		const reply = result?.status === 201 ? result.data : null;
+		if (!reply) {
+			setError(t("errors.postsComment"));
+			return false;
+		}
+		setCommentsByPost((current) => ({
+			...current,
+			[postId]: [...(current[postId] ?? []), reply],
+		}));
+		updatePost(postId, (post) => ({ comment_count: post.comment_count + 1 }));
+		return true;
+	}
+
+	async function toggleCommentLike(postId: number, comment: Comment) {
+		const apply = (liked: boolean, count: number) =>
+			setCommentsByPost((current) => ({
+				...current,
+				[postId]: (current[postId] ?? []).map((item) =>
+					item.id === comment.id ? { ...item, is_liked: liked, like_count: count } : item,
+				),
+			}));
+		const liked = !comment.is_liked;
+		apply(liked, Math.max(0, comment.like_count + (liked ? 1 : -1)));
+		setError(null);
+		const path = `/api/posts/${postId}/comments/${comment.id}/like/`;
+		const result = await (liked ? apiPost(path) : apiDelete(path)).catch(() => null);
+		if (result?.ok && typeof result.data?.like_count === "number") {
+			apply(liked, result.data.like_count);
+		} else {
+			apply(comment.is_liked, comment.like_count);
+			setError(t("errors.likeComment"));
 		}
 	}
 
@@ -488,8 +566,14 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 			setCommentsByPost((current) => ({
 				...current,
 				[postId]: (current[postId] ?? []).filter(
-					(comment) => comment.id !== commentId,
+					(comment) => comment.id !== commentId && comment.parent !== commentId,
 				),
+			}));
+			const removed = (commentsByPost[postId] ?? []).filter(
+				(comment) => comment.id === commentId || comment.parent === commentId,
+			).length;
+			updatePost(postId, (post) => ({
+				comment_count: Math.max(0, post.comment_count - removed),
 			}));
 		} catch (deleteError) {
 			setError(
@@ -627,6 +711,10 @@ export function usePostsFeed(user: CurrentUser, options?: UsePostsFeedOptions) {
 		toggleReaction,
 		toggleComments,
 		publishComment,
+		publishReply,
+		toggleCommentLike,
+		toggleSaved,
+		reload: () => setReloadKey((key) => key + 1),
 		deletePost,
 		deleteComment,
 		deleteAttachment,

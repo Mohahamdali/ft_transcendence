@@ -9,8 +9,11 @@ from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 
+from apps.calls.models import Call
 from apps.chat.models import Conversation, Message
 from apps.friends.models import Friendship
+from apps.groups.models import Group, Membership
+from apps.marketplace.models import Listing
 from apps.posts.models import Comment, Like, Post, PostAttachment
 from apps.profiles.models import Profile
 
@@ -191,3 +194,34 @@ class DeleteConversationsTests(UsersTestCase):
         self.delete_account(self.alice)
         self.delete_account(self.bob)
         self.assertTrue(Conversation.objects.filter(pk=other.pk).exists())
+
+
+class NewFeatureDataTests(UsersTestCase):
+    def setUp(self):
+        super().setUp()
+        self.user = make_user()
+        self.friend = make_user(username="bob", email="bob@example.com")
+        self.group = Group.objects.create(name="Climbers")
+        Membership.objects.create(group=self.group, user=self.user, role="owner")
+        Membership.objects.create(group=self.group, user=self.friend)
+        self.room = Conversation.objects.create(name="grp_" + "a" * 32, title="Team", is_group=True, owner=self.user)
+        self.room.participants.add(self.user, self.friend)
+        Listing.objects.create(seller=self.user, title="Old bike", price=10)
+        Call.objects.create(caller=self.user, callee=self.friend)
+        self.client.force_login(self.user)
+
+    def test_export_includes_groups_listings_calls_and_sessions(self):
+        data = json.loads(self.post(EXPORT_URL).content.decode())
+        self.assertEqual(data["groups"][0]["group"], "Climbers")
+        self.assertEqual(data["marketplace_listings"][0]["title"], "Old bike")
+        self.assertEqual(data["calls"][0]["callee"], "bob")
+        self.assertEqual(len(data["sessions"]), 1)
+        self.assertNotIn("session_key", data["sessions"][0])
+        self.assertIn("call_privacy", data["settings"])
+
+    def test_deleting_the_account_hands_groups_over(self):
+        self.assertEqual(self.post(DELETE_URL, {"password": PASSWORD}).status_code, 200)
+        self.assertEqual(self.group.memberships.get().role, "owner")
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.owner, self.friend)
+        self.assertFalse(Listing.objects.exists())

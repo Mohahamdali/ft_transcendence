@@ -4,13 +4,40 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import transaction
 
+from apps.users.models import UserSettings
+
 from .models import Notification
 
 logger = logging.getLogger(__name__)
 
+PREFERENCE_BY_PREFIX = {
+    "post_created": "notify_posts",
+    "post_updated": "notify_posts",
+    "post_deleted": "notify_posts",
+    "post_": "notify_reactions",
+    "comment_liked": "notify_reactions",
+    "comment_": "notify_comments",
+    "reel_liked": "notify_reactions",
+    "reel_commented": "notify_comments",
+    "friend_": "notify_friends",
+    "profile_": "notify_friends",
+    "message_": "notify_messages",
+    "call_": "notify_messages",
+    "group_": "notify_groups",
+}
+
+
+def wants_notification(recipient_id, event_type):
+    preference = next(
+        (name for prefix, name in PREFERENCE_BY_PREFIX.items() if str(event_type).startswith(prefix)), None
+    )
+    return preference is None or getattr(UserSettings.of(recipient_id), preference)
+
 
 def create_notification(*, recipient, actor, event_type, message, target_url=""):
     if recipient.pk == getattr(actor, "pk", None):
+        return None
+    if not wants_notification(recipient.pk, event_type):
         return None
 
     notification = Notification.objects.create(

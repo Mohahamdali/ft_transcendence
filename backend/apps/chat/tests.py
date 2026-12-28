@@ -1,3 +1,4 @@
+import tempfile
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -5,8 +6,11 @@ from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.utils import timezone
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -234,6 +238,18 @@ class ChatRestApiTests(TestCase):
         res = self.client.post(f"/api/chat/blocks/{self.alice.pk}/")
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_unread_count_ignores_messages_already_read(self):
+        reader = User.objects.create_user("count_reader", "count_reader@example.com", "x")
+        writer = User.objects.create_user("count_writer", "count_writer@example.com", "x")
+        room = Conversation.objects.create(name=direct_room_name(reader.pk, writer.pk), explicitly_started=True)
+        room.participants.add(reader, writer)
+        Message.objects.create(conversation=room, sender=writer, content="old", read_at=timezone.now())
+        Message.objects.create(conversation=room, sender=reader, content="answer", read_at=timezone.now())
+        Message.objects.create(conversation=room, sender=writer, content="new")
+        self.client.force_login(reader)
+        contacts = self.client.get("/api/chat/contacts/").json()
+        self.assertEqual([item["unread_count"] for item in contacts], [1])
+
 
 class ChatConsumerUnitTests(TransactionTestCase):
     def setUp(self):
@@ -417,3 +433,68 @@ class ChatConsumerUnitTests(TransactionTestCase):
             "Should not be delivered",
         )
         self.assertIsNone(saved)
+
+
+WEBM = b"\x1a\x45\xdf\xa3" + b"\x00" * 64
+
+
+class VoiceMessageTests(TestCase):
+    def setUp(self):
+        self.media = tempfile.TemporaryDirectory()
+        self.addCleanup(self.media.cleanup)
+        settings = override_settings(
+            MEDIA_ROOT=self.media.name,
+            CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+        )
+        settings.enable()
+        self.addCleanup(settings.disable)
+        cache.clear()
+        self.alice, self.bob, self.charlie = (
+            User.objects.create_user(username=name, email=f"{name}@voice.com", password="pw")
+            for name in ("alice", "bob", "charlie")
+        )
+        self.room = direct_room_name(self.alice.pk, self.bob.pk)
+        self.conv = Conversation.objects.create(name=self.room)
+        self.conv.participants.add(self.alice, self.bob)
+        self.client = APIClient()
+        self.client.force_authenticate(self.alice)
+
+    def send(self, content=WEBM, duration=5, name="evil.html"):
+        return self.client.post(
+            f"/api/chat/messages/{self.room}/voice/",
+            {"audio": SimpleUploadedFile(name, content, "text/html"), "duration": duration},
+            format="multipart",
+        )
+
+    def test_voice_message_is_saved_and_listed(self):
+        res = self.send()
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertRegex(res.data["audio_url"], r"^/media/chat/voice/[0-9a-f]{32}\.webm$")
+        self.assertEqual(res.data["audio_duration"], 5)
+        listed = self.client.get(f"/api/chat/messages/{self.room}/").data[0]
+        self.assertEqual(listed["audio_url"], res.data["audio_url"])
+        self.assertTrue(self.client.get("/api/chat/contacts/").data[0]["last_message"]["is_audio"])
+        self.assertEqual(self.bob.notifications.get().event_type, "message_received")
+
+    def test_only_participants_can_open_the_recording(self):
+        url = self.send().data["audio_url"]
+        for user, expected in ((self.alice, 200), (self.bob, 200), (self.charlie, 404)):
+            browser = Client()
+            browser.force_login(user)
+            self.assertEqual(browser.get(url).status_code, expected)
+            self.assertEqual(browser.get(url.replace("/media/", "/media/posts/../")).status_code, expected)
+        self.assertEqual(Client().get(url).status_code, 401)
+
+    def test_invalid_recordings_are_rejected(self):
+        self.assertEqual(self.send(content=b"<html></html>").status_code, 400)
+        self.assertEqual(self.send(content=WEBM + b"0" * (4 * 1024 * 1024)).status_code, 400)
+        for duration in (0, 301, "abc"):
+            self.assertEqual(self.send(duration=duration).status_code, 400)
+        self.assertEqual(self.conv.messages.count(), 0)
+
+    def test_strangers_and_blocked_users_cannot_send(self):
+        self.client.force_authenticate(self.charlie)
+        self.assertEqual(self.send().status_code, 404)
+        ChatBlock.objects.create(blocker=self.bob, blocked=self.alice)
+        self.client.force_authenticate(self.alice)
+        self.assertEqual(self.send().status_code, 404)

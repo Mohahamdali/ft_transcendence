@@ -71,8 +71,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const t = useCallback(
     (key: string, values?: Record<string, string | number>) => {
+      // "{count} members" may have a singular text under "<key>_one".
+      const singular = values?.count === 1 ? dictionaries[locale][`${key}_one`] : undefined;
       let message =
-        dictionaries[locale][key] ?? dictionaries.en[key] ?? key;
+        singular ?? dictionaries[locale][key] ?? dictionaries.en[key] ?? key;
       if (values) {
         for (const [name, value] of Object.entries(values)) {
           message = message.replaceAll(`{${name}}`, String(value));

@@ -11,4 +11,6 @@ urlpatterns = [
     path("<int:pk>/translate/", views.post_translate, name="post-translate"),
     path("<int:pk>/comments/", views.post_comments, name="post-comments"),
     path( "<int:pk>/comments/<int:comment_id>/", views.comment_detail, name="comment-detail"),
+    path("<int:pk>/comments/<int:comment_id>/like/", views.comment_like, name="comment-like"),
+    path("<int:pk>/save/", views.post_save, name="post-save"),
 ]

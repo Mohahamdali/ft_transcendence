@@ -12,6 +12,10 @@ urlpatterns = [
     path("api/profile/", include("apps.profiles.urls")),
     path("api/notifications/", include("apps.notifications.urls")),
     path("api/search/", include("apps.search.urls")),
+    path("api/groups/", include("apps.groups.urls")),
+    path("api/games/", include("apps.games.urls")),
+    path("api/marketplace/", include("apps.marketplace.urls")),
+    path("api/reels/", include("apps.reels.urls")),
     path("api/public/", include("apps.public_api.urls")),
     re_path(r"^media/(?P<path>.*)$", protected_media, name="protected-media"),
 ]

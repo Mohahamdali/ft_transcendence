@@ -50,6 +50,10 @@ class ProfileSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(source="user.id", read_only=True)
     username = serializers.CharField(source="user.username", read_only=True)
 
+    first_name = serializers.CharField(source="user.first_name", required=False, allow_blank=True, max_length=60)
+    last_name = serializers.CharField(source="user.last_name", required=False, allow_blank=True, max_length=60)
+    date_joined = serializers.DateTimeField(source="user.date_joined", read_only=True)
+
     bio = serializers.CharField(
         source="user.bio",
         required=False,
@@ -65,6 +69,9 @@ class ProfileSerializer(serializers.ModelSerializer):
             "id",
             "user_id",
             "username",
+            "first_name",
+            "last_name",
+            "date_joined",
             "bio",
             "avatar",
             "cover",
@@ -90,7 +97,6 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         user_data = validated_data.pop("user", {})
-        bio = user_data.get("bio")
 
         old_avatar_name = instance.avatar.name if instance.avatar else None
         old_cover_name = instance.cover.name if instance.cover else None
@@ -102,9 +108,10 @@ class ProfileSerializer(serializers.ModelSerializer):
 
         profile = super().update(instance, validated_data)
 
-        if bio is not None:
-            profile.user.bio = bio
-            profile.user.save(update_fields=["bio"])
+        if user_data:
+            for field, value in user_data.items():
+                setattr(profile.user, field, value.strip())
+            profile.user.save(update_fields=list(user_data))
 
         if avatar_updated and old_avatar_name:
             new_avatar_name = profile.avatar.name if profile.avatar else None

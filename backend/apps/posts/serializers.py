@@ -2,7 +2,13 @@ from PIL import Image
 from django.db.models import Count
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.groups.services import is_staff
 from .models import Comment, Like, Post, PostAttachment
+
+
+def can_delete_post(user, post):
+    """The author, and the people who run the group the post is in."""
+    return post.author_id == user.pk or (post.group_id is not None and is_staff(post.group_id, user))
 
 
 ALLOWED_ATTACHMENT_TYPES = { "image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf",}
@@ -51,12 +57,16 @@ class PostSerializer(serializers.ModelSerializer):
     author_avatar = serializers.SerializerMethodField()
     reaction_counts = serializers.SerializerMethodField()
     my_reaction = serializers.SerializerMethodField()
+    comment_count = serializers.IntegerField(source="comments.count", read_only=True)
+    is_saved = serializers.SerializerMethodField()
+    group = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
     attachments = PostAttachmentSerializer(many=True, read_only=True)
 
     class Meta:
         model = Post
-        fields = [ "id", "author", "author_avatar", "content", "created_at", "updated_at", "attachments", "reaction_counts", "my_reaction",]
-        read_only_fields = [ "id", "author", "author_avatar", "created_at", "updated_at", "reaction_counts", "my_reaction",]
+        fields = [ "id", "author", "author_id", "author_avatar", "content", "created_at", "updated_at", "attachments", "reaction_counts", "my_reaction", "comment_count", "is_saved", "group", "can_delete",]
+        read_only_fields = [ "id", "author", "author_id", "author_avatar", "created_at", "updated_at", "reaction_counts", "my_reaction",]
 
     def get_author_avatar(self, obj):
         profile = getattr(obj.author, "profile", None)
@@ -87,10 +97,34 @@ class PostSerializer(serializers.ModelSerializer):
             return obj.likes.filter(user=request.user).values_list("reaction", flat=True).first()
         return None
 
+    def get_group(self, obj):
+        return {"id": obj.group_id, "name": obj.group.name} if obj.group_id else None
+
+    def get_can_delete(self, obj):
+        request = self.context.get("request")
+        return bool(request and can_delete_post(request.user, obj))
+
+    def get_is_saved(self, obj):
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            return obj.saves.filter(user=request.user).exists()
+        return False
+
 
 class CommentSerializer(serializers.ModelSerializer):
     user = serializers.ReadOnlyField(source="user.username")
     user_avatar = serializers.SerializerMethodField()
+    like_count = serializers.SerializerMethodField()
+    is_liked = serializers.SerializerMethodField()
+
+    def get_like_count(self, obj):
+        return len(obj.likes.all())
+
+    def get_is_liked(self, obj):
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            return any(like.user_id == request.user.pk for like in obj.likes.all())
+        return False
 
     def get_user_avatar(self, obj):
         profile = getattr(obj.user, "profile", None)
@@ -113,5 +147,5 @@ class CommentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Comment
-        fields = ["id", "user", "user_avatar", "content", "created_at", ]
-        read_only_fields = ["id", "user", "created_at",]
+        fields = ["id", "user", "user_id", "user_avatar", "parent", "content", "created_at", "like_count", "is_liked", ]
+        read_only_fields = ["id", "user", "user_id", "parent", "created_at",]

@@ -13,6 +13,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .emails import send_password_reset_email
+from ..sessions import revoke_sessions
 from ..throttles import PasswordResetEmailThrottle, PasswordResetThrottle
 
 User = get_user_model()
@@ -37,6 +38,7 @@ def password_reset_request(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([PasswordResetThrottle])
 def password_reset_confirm(request):
     data = request.data if isinstance(request.data, dict) else {}
     uid = str(data.get("uid", ""))
@@ -61,4 +63,5 @@ def password_reset_confirm(request):
     user.set_password(new_password)
     user.email_verified = True
     user.save()
+    revoke_sessions(user.login_sessions.all())
     return Response({"message": gettext("Password changed. You can log in now.")})

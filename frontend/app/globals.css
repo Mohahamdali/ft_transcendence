@@ -1,34 +1,209 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-50: #f3f4fe;
-  --color-brand-100: #e6e8fd;
-  --color-brand-200: #c9cdfb;
-  --color-brand-400: #7c6cf2;
-  --color-brand-500: #2f5ef0;
-  --color-brand-600: #1f4fe0;
-  --color-brand-700: #1a40bd;
-  --color-brand-900: #141a5c;
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --color-brand-50: #f0f7ff;
+  --color-brand-100: #e0efff;
+  --color-brand-200: #b8dcff;
+  --color-brand-400: #5e5ce6;
+  --color-brand-500: #0077ed;
+  --color-brand-600: #0071e3;
+  --color-brand-700: #0058b0;
+  --color-brand-900: #1d1d1f;
+  --color-slate-50: #f5f5f7;
+  --color-slate-100: #efeff1;
+  --color-slate-200: #dcdce0;
+  --color-slate-400: #7c7c82;
+  --color-slate-500: #6a6a70;
+  --color-slate-600: #515154;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
 }
 
 :root {
   color-scheme: light;
+  --surface: #ffffff;
+  --ink: #1d1d1f;
+  --ink-soft: #6a6a70;
+  --ink-faint: #a1a1a6;
+  --fill: #f2f2f4;
+  --fill-strong: #e5e5ea;
+  --hairline: rgb(60 60 67 / 0.16);
+  --danger: #d70015;
+  --card-radius: 1.125rem;
+  --card-shadow: 0 0 0 1px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.04);
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 body {
   margin: 0;
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
   box-sizing: border-box;
 }
 
-button, input, textarea, select {
-  font: inherit;
+/* iOS zooms the page when a focused field uses text smaller than 16px. */
+@media (pointer: coarse) {
+  input, textarea, select {
+    font-size: 16px !important;
+  }
+}
+
+.voice-range {
+  height: 1rem;
+  appearance: none;
+  background: transparent;
+}
+
+.voice-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, currentColor var(--progress), color-mix(in srgb, currentColor 30%, transparent) var(--progress));
+}
+
+.voice-range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  appearance: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.voice-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, currentColor var(--progress), color-mix(in srgb, currentColor 30%, transparent) var(--progress));
+}
+
+.voice-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+.rise {
+  animation: rise 0.5s var(--ease-spring) backwards;
+}
+
+@keyframes call-pulse {
+  70%, 100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+.call-pulse::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 25%);
+  content: "";
+  animation: call-pulse 2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
-  outline: 3px solid rgb(124 108 242 / 35%);
+  outline: 3px solid rgb(0 113 227 / 40%);
   outline-offset: 2px;
+}
+
+@keyframes game-drop {
+  from {
+    transform: translateY(-300%);
+  }
+}
+
+@keyframes game-pop {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+.game-drop {
+  animation: game-drop 0.35s cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+
+.game-pop {
+  animation: game-pop 0.25s var(--ease-spring);
+}
+
+@keyframes typing {
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+.typing-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-soft);
+  opacity: 0.5;
+  animation: typing 1.2s infinite;
+}
+
+.typing-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.reel-scroller {
+  scrollbar-width: none;
+}
+
+.reel-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes reel-heart {
+  0% {
+    transform: scale(0.3) rotate(-12deg);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(1.15) rotate(-8deg);
+    opacity: 1;
+  }
+  65% {
+    transform: scale(1) rotate(-8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-3rem) scale(1.1) rotate(-8deg);
+    opacity: 0;
+  }
+}
+
+.reel-heart {
+  animation: reel-heart 0.9s var(--ease-spring) both;
+}
+
+@keyframes reel-sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.reel-sheet {
+  animation: reel-sheet 0.35s var(--ease-spring);
 }

@@ -9,6 +9,7 @@ export default function PrivacyPage() {
       <h1 className="text-3xl font-bold text-brand-900">{t("policy.privacyTitle")}</h1>
       <p>{t("policy.privacyParagraph1")}</p>
       <p>{t("policy.privacyParagraph2")}</p>
+      <p>{t("policy.privacyParagraph4")}</p>
       <p>{t("policy.privacyParagraph3")}</p>
     </article>
   );

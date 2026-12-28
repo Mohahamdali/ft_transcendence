@@ -104,7 +104,7 @@ export function PrivacySection({ username }: { username: string }) {
 
   return (
     <>
-      <section className={`${cardClass} space-y-4 p-6 sm:p-8`} aria-labelledby="export-title">
+      <section className={`${cardClass} space-y-4 p-5 sm:p-6`} aria-labelledby="export-title">
         <div>
           <h2 id="export-title" className="text-lg font-semibold text-brand-900">
             {t("privacy.downloadTitle")}
@@ -120,7 +120,7 @@ export function PrivacySection({ username }: { username: string }) {
       </section>
 
       <section
-        className="space-y-4 rounded-2xl border border-red-200 bg-white p-6 sm:p-8"
+        className="space-y-4 rounded-2xl border border-red-200 bg-white p-5 sm:p-6"
         aria-labelledby="delete-title"
       >
         <div>

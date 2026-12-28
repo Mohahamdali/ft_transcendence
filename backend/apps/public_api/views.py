@@ -76,7 +76,7 @@ def api_index(request):
 @public_endpoint(["GET", "POST"])
 def posts(request):
     if request.method == "GET":
-        queryset = Post.objects.select_related("author__profile").order_by("-created_at")
+        queryset = Post.objects.visible_to(request.user).select_related("author__profile", "group").order_by("-created_at")
         author = request.query_params.get("author")
         if author:
             if not author.isdigit():
@@ -107,7 +107,7 @@ def posts(request):
 
 @public_endpoint(["GET", "PUT", "DELETE"])
 def post_detail(request, pk):
-    post = get_object_or_404(Post, pk=pk)
+    post = get_object_or_404(Post.objects.visible_to(request.user), pk=pk)
     if request.method == "GET":
         return Response(PostSerializer(post, context={"request": request}).data)
 

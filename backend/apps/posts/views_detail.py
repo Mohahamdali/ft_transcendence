@@ -8,18 +8,19 @@ from apps.users.permissions import check_owner
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_post_interactors
 from .models import Post, PostAttachment
-from .serializers import PostSerializer
+from .serializers import PostSerializer, can_delete_post
 
 
 @api_view(["GET", "PATCH", "DELETE"])
 @permission_classes([IsAuthenticated])
 def post_detail(request, pk):
-    post = get_object_or_404(Post, pk=pk)
+    post = get_object_or_404(Post.objects.visible_to(request.user), pk=pk)
 
     if request.method == "GET":
         return Response( PostSerializer(post, context={"request": request}).data)
 
-    check_owner(request, post)
+    if request.method != "DELETE" or not can_delete_post(request.user, post):
+        check_owner(request, post)
 
     if request.method == "PATCH":
         serializer = PostSerializer(post, data=request.data, partial=True, context={"request": request},)
@@ -42,7 +43,7 @@ def post_detail(request, pk):
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def post_attachment_detail(request, pk, attachment_id):
-    post = get_object_or_404(Post, pk=pk)
+    post = get_object_or_404(Post.objects.visible_to(request.user), pk=pk)
     check_owner(request, post)
     attachment = get_object_or_404(PostAttachment, pk=attachment_id, post=post)
     if not post.content.strip() and post.attachments.count() == 1:

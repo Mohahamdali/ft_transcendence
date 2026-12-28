@@ -1,30 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { MessageCircleIcon } from "@/components/icons";
+import { BookmarkIcon, MessageCircleIcon, ShareIcon } from "@/components/icons";
 import { Avatar } from "@/components/ui";
 import { apiPost, type CurrentUser } from "@/lib/api";
 import { avatarSrc } from "@/lib/profile";
+import { Comments } from "./comments";
+import { Lightbox } from "./lightbox";
+import { timeAgo } from "./time-ago";
 import { REACTIONS, type Comment, type Post, type Reaction } from "./types";
 import styles from "./post-card.module.css";
 import { useI18n } from "@/lib/i18n";
-
-function timeAgo(value: string, locale: string): string {
-	const seconds = Math.round((new Date(value).getTime() - Date.now()) / 1000);
-	const units: [Intl.RelativeTimeFormatUnit, number][] = [
-		["year", 31536000],
-		["month", 2592000],
-		["week", 604800],
-		["day", 86400],
-		["hour", 3600],
-		["minute", 60],
-	];
-	const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" });
-	for (const [unit, size] of units) {
-		if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
-	}
-	return format.format(0, "second");
-}
 
 type Props = {
 	post: Post;
@@ -55,6 +42,9 @@ type Props = {
 	onSubmitComment: (event: FormEvent<HTMLFormElement>) => void;
 	onDeleteComment: (commentId: number) => void;
 	onDeleteAttachment: (attachmentId: number) => void;
+	onReply: (parentId: number, content: string) => Promise<boolean>;
+	onLikeComment: (comment: Comment) => void;
+	onToggleSaved: () => void;
 };
 
 export function PostCard({
@@ -86,6 +76,9 @@ export function PostCard({
 	onSubmitComment,
 	onDeleteComment,
 	onDeleteAttachment,
+	onReply,
+	onLikeComment,
+	onToggleSaved,
 }: Props) {
 	const [translatedText, setTranslatedText] = useState<{
 		content: string;
@@ -110,6 +103,8 @@ export function PostCard({
 	const reactionLabel = (reaction: Reaction) => t(`posts.reaction.${reaction}`);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const menuRef = useRef<HTMLDivElement>(null);
+	const [openImage, setOpenImage] = useState<number | null>(null);
+	const [shareStatus, setShareStatus] = useState<string | null>(null);
 	const isOwner = post.author === user.username;
 	const activeReactions = REACTIONS.filter(({ value }) => post.reaction_counts[value] > 0);
 	const imageAttachments = post.attachments.filter((attachment) =>
@@ -140,6 +135,28 @@ export function PostCard({
 			document.removeEventListener("keydown", close);
 		};
 	}, [menuOpen]);
+
+	useEffect(() => {
+		if (!shareStatus) return;
+		const timer = setTimeout(() => setShareStatus(null), 2500);
+		return () => clearTimeout(timer);
+	}, [shareStatus]);
+
+	async function sharePost() {
+		const url = `${window.location.origin}/posts/${post.id}`;
+		try {
+			if (navigator.share) {
+				await navigator.share({ url });
+			} else {
+				await navigator.clipboard.writeText(url);
+				setShareStatus(t("posts.linkCopied"));
+			}
+		} catch (error) {
+			// Closing the system share sheet is not an error.
+			if (error instanceof DOMException && error.name === "AbortError") return;
+			setShareStatus(t("errors.sharePost"));
+		}
+	}
 
 	async function handleToggleTranslate() {
 		if (currentTranslation) {
@@ -197,16 +214,27 @@ export function PostCard({
 					className={styles.avatar}
 				/>
 				<div className={styles.identity}>
-					<p className={styles.author}>{post.author}</p>
-					<time
-						className={styles.date}
-						dateTime={post.created_at}
-						title={new Date(post.created_at).toLocaleString(locale)}
-					>
-						{timeAgo(post.created_at, locale)}
-					</time>
+					<Link href={`/profile/${post.author_id}`} className={styles.author}>
+						{post.author}
+					</Link>
+					<span className={styles.date}>
+						{post.group && (
+							<>
+								<Link href={`/groups/${post.group.id}`} className="font-medium hover:underline">
+									<bdi>{post.group.name}</bdi>
+								</Link>
+								{" · "}
+							</>
+						)}
+						<time
+							dateTime={post.created_at}
+							title={new Date(post.created_at).toLocaleString(locale)}
+						>
+							{timeAgo(post.created_at, locale)}
+						</time>
+					</span>
 				</div>
-				{isOwner && !editing && (
+				{(isOwner || post.can_delete) && !editing && (
 					<div className={styles.menu} ref={menuRef}>
 						<button
 							type="button"
@@ -224,17 +252,19 @@ export function PostCard({
 						</button>
 						{menuOpen && (
 							<div className={styles.menuList} role="menu">
-								<button
-									type="button"
-									role="menuitem"
-									onClick={() => {
-										setMenuOpen(false);
-										onStartEdit(post);
-									}}
-									className={styles.menuItem}
-								>
-									{t("posts.edit")}
-								</button>
+								{isOwner && (
+									<button
+										type="button"
+										role="menuitem"
+										onClick={() => {
+											setMenuOpen(false);
+											onStartEdit(post);
+										}}
+										className={styles.menuItem}
+									>
+										{t("posts.edit")}
+									</button>
+								)}
 								<button
 									type="button"
 									role="menuitem"
@@ -339,20 +369,26 @@ export function PostCard({
 									className={styles.imageGallery}
 									data-count={Math.min(imageAttachments.length, 4)}
 								>
-									{imageAttachments.map((attachment) => (
-										<a
-										key={attachment.id}
-										href={attachment.url}
-										target="_blank"
-										rel="noreferrer"
-										className={styles.imageGalleryItem}
-									>
-										<img
-											src={attachment.url}
-											alt={attachment.file_name}
-											className={styles.image}
-										/>
-									</a>
+									{imageAttachments.slice(0, 4).map((attachment, index) => (
+										<button
+											type="button"
+											key={attachment.id}
+											onClick={() => setOpenImage(index)}
+											aria-label={t("posts.openPhoto", { number: index + 1 })}
+											className={styles.imageGalleryItem}
+										>
+											<img
+												src={attachment.url}
+												alt={attachment.file_name}
+												loading="lazy"
+												className={styles.image}
+											/>
+											{index === 3 && imageAttachments.length > 4 && (
+												<span className={styles.moreImages}>
+													+{imageAttachments.length - 4}
+												</span>
+											)}
+										</button>
 									))}
 								</div>
 							)}
@@ -391,6 +427,7 @@ export function PostCard({
 						type="button"
 						onClick={() => onReaction(post, post.my_reaction ?? "liked")}
 						disabled={liking}
+						aria-label={post.my_reaction ? reactionLabel(post.my_reaction) : t("posts.like")}
 						aria-pressed={post.my_reaction !== null}
 						className={`${styles.actionButton} ${
 							post.my_reaction ? styles.reactionSelected : ""
@@ -405,7 +442,9 @@ export function PostCard({
 								<path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3Zm0 0 4-7a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.3 8A2 2 0 0 1 17.4 21H7" />
 							</svg>
 						)}
-						{post.my_reaction ? reactionLabel(post.my_reaction) : t("posts.like")}
+						<span className={styles.actionLabel}>
+							{post.my_reaction ? reactionLabel(post.my_reaction) : t("posts.like")}
+						</span>
 					</button>
 					<button
 						type="button"
@@ -455,90 +494,53 @@ export function PostCard({
 					className={`${styles.actionButton} ${commentsExpanded ? styles.actionButtonActive : ""}`}
 				>
 					<MessageCircleIcon className="h-5 w-5" />
-					{t("posts.comment")}
+					<span className={styles.actionLabel}>{t("posts.comment")}</span>
+					{post.comment_count > 0 && <span>{post.comment_count}</span>}
+				</button>
+				<button type="button" onClick={() => void sharePost()} aria-label={t("posts.share")} className={styles.actionButton}>
+					<ShareIcon />
+					<span className={styles.actionLabel}>{t("posts.share")}</span>
+				</button>
+				<button
+					type="button"
+					onClick={onToggleSaved}
+					aria-pressed={post.is_saved}
+					aria-label={post.is_saved ? t("posts.unsavePost") : t("posts.savePost")}
+					title={post.is_saved ? t("posts.unsavePost") : t("posts.savePost")}
+					className={`${styles.actionButton} ${styles.saveAction}`}
+				>
+					<BookmarkIcon />
 				</button>
 			</div>
 
-			{commentsExpanded && (
-				<section className={styles.comments} aria-label={t("posts.comments")}>
-					{commentsLoading ? (
-						<p className={styles.commentStatus}>{t("posts.loadingComments")}</p>
-					) : (
-						<>
-							{comments.length === 0 ? (
-								<p className={styles.commentStatus}>
-									No comments yet. Start the conversation!
-								</p>
-							) : (
-								<div className={styles.commentList}>
-									{comments.map((comment) => (
-										<article className={styles.comment} key={comment.id}>
-											<Avatar
-												name={comment.user}
-												src={comment.user_avatar}
-												className={styles.commentAvatar}
-											/>
-											<div className="min-w-0">
-												<div className={styles.commentBubble}>
-													<p className={styles.commentAuthor}>{comment.user}</p>
-													<p className={styles.commentContent} dir="auto">
-														{comment.content}
-													</p>
-												</div>
-												<div className={styles.commentMeta}>
-													<time
-														dateTime={comment.created_at}
-														title={new Date(comment.created_at).toLocaleString(locale)}
-													>
-														{timeAgo(comment.created_at, locale)}
-													</time>
-													{comment.user === user.username && (
-														<button
-															type="button"
-															onClick={() => onDeleteComment(comment.id)}
-															disabled={deletingCommentIds.includes(comment.id)}
-														>
-															{deletingCommentIds.includes(comment.id)
-																? t("posts.deleting")
-																: t("posts.delete")}
-														</button>
-													)}
-												</div>
-											</div>
-										</article>
-									))}
-								</div>
-							)}
+			<p role="status" className={shareStatus ? styles.shareStatus : "sr-only"}>
+				{shareStatus}
+			</p>
 
-							<form onSubmit={onSubmitComment} className={styles.commentForm}>
-								<Avatar
-									name={user.username}
-									src={avatarUrl}
-									className={styles.commentAvatar}
-								/>
-								<div className={styles.commentInput}>
-									<textarea
-										value={commentContent}
-										onChange={(event) => onCommentContentChange(event.target.value)}
-										placeholder={t("posts.writeComment")}
-										aria-label={t("posts.writeComment")}
-										maxLength={5000}
-										rows={1}
-										disabled={submittingComment}
-										className={styles.commentTextarea}
-									/>
-									<button
-										type="submit"
-										disabled={!commentContent.trim() || submittingComment}
-										className={styles.commentSubmit}
-									>
-										{submittingComment ? t("posts.commenting") : t("posts.comment")}
-									</button>
-								</div>
-							</form>
-						</>
-					)}
-				</section>
+			{commentsExpanded && (
+				<Comments
+					user={user}
+					avatarUrl={avatarUrl}
+					comments={comments}
+					loading={commentsLoading}
+					content={commentContent}
+					submitting={submittingComment}
+					deletingIds={deletingCommentIds}
+					onContentChange={onCommentContentChange}
+					onSubmit={onSubmitComment}
+					onReply={onReply}
+					onLike={onLikeComment}
+					onDelete={onDeleteComment}
+				/>
+			)}
+
+			{openImage !== null && imageAttachments[openImage] && (
+				<Lightbox
+					images={imageAttachments}
+					index={openImage}
+					onIndexChange={setOpenImage}
+					onClose={() => setOpenImage(null)}
+				/>
 			)}
 		</article>
 	);

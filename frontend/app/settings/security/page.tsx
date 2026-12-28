@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
-import { DeveloperSection } from "@/components/settings/DeveloperSection";
-import { PrivacySection } from "@/components/settings/PrivacySection";
+import { useState, type FormEvent } from "react";
+import { PasswordSection } from "@/components/settings/PasswordSection";
+import { RecoveryCodes } from "@/components/settings/RecoveryCodes";
+import { SessionsSection } from "@/components/settings/SessionsSection";
+import { useSettings } from "@/components/settings/settings-context";
 import { TwoFactorCodeInput } from "@/components/two-factor-code-input";
 import {
   Notice,
-  PageLoading,
   cardClass,
   primaryButtonClass,
   secondaryButtonClass,
@@ -20,33 +20,21 @@ type Setup = { qr_code: string; secret: string };
 
 export default function SecuritySettingsPage() {
   const { t } = useI18n();
-  const [loading, setLoading] = useState(true);
-  const [signedIn, setSignedIn] = useState(false);
-  const [username, setUsername] = useState("");
-  const [enabled, setEnabled] = useState(false);
+  const { settings, reload } = useSettings();
+  const enabled = settings.account.two_factor_enabled;
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [renewing, setRenewing] = useState(false);
+  const [sessionsVersion, setSessionsVersion] = useState(0);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [disabling, setDisabling] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
 
-  useEffect(() => {
-    fetch("/api/users/session/", { credentials: "same-origin", cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const data = await response.json();
-        if (data?.is_authenticated !== true) return;
-        setSignedIn(true);
-        setUsername(typeof data?.username === "string" ? data.username : "");
-        setEnabled(data?.two_factor_enabled === true);
-      })
-      .catch(() => setFeedback({ type: "error", message: "settings.connectionError" }))
-      .finally(() => setLoading(false));
-  }, []);
-
   function resetFlow() {
     setSetup(null);
     setDisabling(false);
+    setRenewing(false);
     setCode("");
   }
 
@@ -78,13 +66,15 @@ export default function SecuritySettingsPage() {
     setBusy(true);
     setFeedback(null);
     try {
-      const { ok, status, data, retryAfter } = await apiPost(
-        turningOn ? "/api/users/2fa/enable/" : "/api/users/2fa/disable/",
+      const { ok, status, data, retryAfter } = await apiPost<{ recovery_codes?: string[] }>(
+        `/api/users/2fa/${renewing ? "recovery-codes" : turningOn ? "enable" : "disable"}/`,
         { code },
       );
       if (ok) {
-        setEnabled(turningOn);
+        setCodes(data?.recovery_codes ?? null);
         resetFlow();
+        reload();
+        if (renewing) return;
         setFeedback({
           type: "success",
           message: turningOn
@@ -112,33 +102,13 @@ export default function SecuritySettingsPage() {
     }
   }
 
-  if (loading) return <PageLoading label={t("settings.loading")} />;
-
-  if (!signedIn) {
-    return (
-      <div className="mx-auto w-full max-w-md space-y-4 px-4 text-center">
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
-          {t("settings.loginRequired")}
-        </p>
-        <Link href="/login" className={primaryButtonClass}>
-          {t("auth.login")}
-        </Link>
-      </div>
-    );
-  }
-
-  const showCodeForm = setup !== null || disabling;
+  const showCodeForm = setup !== null || disabling || renewing;
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-5 sm:px-6 sm:py-8">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-brand-900">{t("settings.title")}</h1>
-        <Link href="/profile/me" className={secondaryButtonClass}>
-          {t("settings.backToProfile")}
-        </Link>
-      </div>
+    <>
+      <PasswordSection onChanged={() => setSessionsVersion((version) => version + 1)} />
 
-      <section className={`${cardClass} space-y-5 p-6 sm:p-8`} aria-labelledby="twofa-title">
+      <section className={`${cardClass} space-y-5 p-5 sm:p-6`} aria-labelledby="twofa-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="twofa-title" className="text-lg font-semibold text-brand-900">
@@ -187,6 +157,10 @@ export default function SecuritySettingsPage() {
           </div>
         )}
 
+        {codes && <RecoveryCodes codes={codes} onDone={() => setCodes(null)} />}
+
+        {renewing && <p className="text-sm text-slate-600">{t("settings.enterCodeToRenew")}</p>}
+
         {disabling && (
           <p className="text-sm text-slate-600">
             {t("settings.enterCodeToDisable")}
@@ -208,7 +182,7 @@ export default function SecuritySettingsPage() {
             <Notice feedback={feedback} />
             <div className="flex flex-wrap gap-3">
               <button type="submit" disabled={busy} className={primaryButtonClass}>
-                {busy ? t("settings.checking") : setup ? t("settings.turnOn") : t("settings.turnOff")}
+                {busy ? t("settings.checking") : setup ? t("settings.turnOn") : renewing ? t("settings.newCodes") : t("settings.turnOff")}
               </button>
               <button
                 type="button"
@@ -227,16 +201,35 @@ export default function SecuritySettingsPage() {
           <>
             <Notice feedback={feedback} />
             {enabled ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setDisabling(true);
-                  setFeedback(null);
-                }}
-                className={secondaryButtonClass}
-              >
-                {t("settings.turnOff")}
-              </button>
+              <>
+                <p className="text-sm text-slate-600">
+                  {t("settings.codesLeft", { count: settings.account.recovery_codes_left })}
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenewing(true);
+                      setCodes(null);
+                      setFeedback(null);
+                    }}
+                    className={secondaryButtonClass}
+                  >
+                    {t("settings.newCodes")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDisabling(true);
+                      setCodes(null);
+                      setFeedback(null);
+                    }}
+                    className={secondaryButtonClass}
+                  >
+                    {t("settings.turnOff")}
+                  </button>
+                </div>
+              </>
             ) : (
               <button type="button" onClick={startSetup} disabled={busy} className={primaryButtonClass}>
                 {busy ? t("settings.preparing") : t("settings.setup2fa")}
@@ -246,9 +239,7 @@ export default function SecuritySettingsPage() {
         )}
       </section>
 
-      <DeveloperSection />
-
-      <PrivacySection username={username} />
-    </div>
+      <SessionsSection key={sessionsVersion} />
+    </>
   );
 }

@@ -3,12 +3,11 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.75rem;
-	border-radius: 0.5rem;
-	padding: 0.75rem 1rem 0.625rem;
-	background: #fff;
-	box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
-	color: #050505;
-	font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	border-radius: var(--card-radius);
+	padding: 1rem 1rem 0.75rem;
+	background: var(--surface);
+	box-shadow: var(--card-shadow);
+	color: var(--ink);
 }
 
 .heading {
@@ -32,8 +31,8 @@
 	border-radius: 1.25rem;
 	padding: 0.5625rem 0.875rem;
 	outline: none;
-	background: #f0f2f5;
-	color: #050505;
+	background: var(--fill);
+	color: var(--ink);
 	font-size: 1.0625rem;
 	line-height: 1.3;
 	transition: background-color 150ms ease;
@@ -47,15 +46,15 @@
 }
 
 .textarea:hover {
-	background: #e4e6eb;
+	background: var(--fill-strong);
 }
 
 .textarea:focus {
-	background: #f0f2f5;
+	background: var(--fill);
 }
 
 .textarea::placeholder {
-	color: #65676b;
+	color: var(--ink-soft);
 }
 
 .textarea:disabled {
@@ -67,7 +66,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.75rem;
-	border-top: 1px solid #ced0d4;
+	border-top: 1px solid var(--hairline);
 	padding-top: 0.5rem;
 }
 
@@ -85,18 +84,18 @@
 	overflow: hidden;
 	border-radius: 0.5rem;
 	padding: 0.5rem 0.75rem;
-	color: #65676b;
+	color: var(--ink-soft);
 	font-size: 0.9375rem;
 	font-weight: 600;
 	cursor: pointer;
 }
 
 .fileButton svg {
-	color: #45bd62;
+	color: #34c759;
 }
 
 .fileButton:hover {
-	background: #f0f2f5;
+	background: var(--fill);
 }
 
 .fileButton:has(input:disabled) {
@@ -105,7 +104,7 @@
 }
 
 .fileButton:focus-within {
-	outline: 2px solid #1f4fe0;
+	outline: 2px solid var(--color-brand-600);
 	outline-offset: 2px;
 }
 
@@ -130,29 +129,29 @@
 }
 
 .characterCount {
-	color: #65676b;
+	color: var(--ink-soft);
 	font-size: 0.8125rem;
 	font-variant-numeric: tabular-nums;
 }
 
 .publishButton {
 	border: 0;
-	border-radius: 0.375rem;
+	border-radius: 999px;
 	padding: 0.5rem 1.25rem;
-	background: #1f4fe0;
-	color: #fff;
+	background: var(--color-brand-600);
+	color: white;
 	font-size: 0.9375rem;
 	font-weight: 600;
 	cursor: pointer;
 }
 
 .publishButton:hover:not(:disabled) {
-	background: #1a40bd;
+	background: var(--color-brand-700);
 }
 
 .publishButton:disabled {
-	background: #e4e6eb;
-	color: #bcc0c4;
+	background: var(--fill-strong);
+	color: var(--ink-faint);
 	cursor: not-allowed;
 }
 
@@ -172,16 +171,16 @@
 	max-width: 100%;
 	align-items: center;
 	gap: 0.5rem;
-	border: 1px solid #e4e6eb;
+	border: 1px solid var(--fill-strong);
 	border-radius: 0.5rem;
 	padding: 0.375rem 0.375rem 0.375rem 0.625rem;
-	background: #f7f8fa;
-	color: #050505;
+	background: var(--fill);
+	color: var(--ink);
 	font-size: 0.875rem;
 }
 
 .fileIcon {
-	color: #65676b;
+	color: var(--ink-soft);
 	font-size: 0.75rem;
 	font-weight: 700;
 }
@@ -201,14 +200,14 @@
 	place-items: center;
 	border: 0;
 	border-radius: 50%;
-	background: #e4e6eb;
-	color: #65676b;
+	background: var(--fill-strong);
+	color: var(--ink-soft);
 	cursor: pointer;
 }
 
 .removeFile:hover {
-	background: #d8dadf;
-	color: #050505;
+	background: var(--fill-strong);
+	color: var(--ink);
 }
 
 
@@ -224,7 +223,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 1rem;
-	color: #65676b;
+	color: var(--ink-soft);
 	font-size: 0.8125rem;
 	font-weight: 600;
 }
@@ -233,14 +232,14 @@
 	height: 0.375rem;
 	overflow: hidden;
 	border-radius: 999px;
-	background: #e4e6eb;
+	background: var(--fill-strong);
 }
 
 .progressBar {
 	display: block;
 	height: 100%;
 	border-radius: inherit;
-	background: #1f4fe0;
+	background: var(--color-brand-600);
 	transition: width 180ms ease;
 }
 

@@ -70,7 +70,7 @@ class SearchView(APIView):
                 )
             ).order_by("search_rank", "username", "pk")
 
-        posts = Post.objects.filter(content__icontains=query).select_related("author")
+        posts = Post.objects.visible_to(request.user).filter(content__icontains=query).select_related("author")
         if "author" in values:
             posts = posts.filter(author__username__iexact=values["author"])
         if sort == "newest":

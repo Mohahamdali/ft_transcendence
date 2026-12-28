@@ -16,7 +16,9 @@ from rest_framework.throttling import UserRateThrottle
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification
 from apps.friends.models import Friendship
-from .models import Comment, Like, Post, PostAttachment
+from apps.groups.models import Group, Membership
+from apps.groups.services import is_member
+from .models import Comment, CommentLike, Like, Post, PostAttachment, SavedPost
 from .serializers import (
     ALLOWED_ATTACHMENT_EXTENSIONS,
     ALLOWED_ATTACHMENT_TYPES,
@@ -58,6 +60,11 @@ def publish_post_reaction(post_id, user_id, reaction, reaction_counts):
         logger.exception("Could not broadcast reaction update for post %s", post_id)
 
 
+def accepted_friend_ids(user):
+    pairs = Friendship.objects.filter(status=Friendship.Status.ACCEPTED,).filter(models.Q(sender=user) | models.Q(receiver=user)).values_list("sender_id", "receiver_id")
+    return {receiver_id if sender_id == user.pk else sender_id for sender_id, receiver_id in pairs}
+
+
 class PostsPagination(PageNumberPagination):
     page_size = 10
 
@@ -66,7 +73,7 @@ class PostsPagination(PageNumberPagination):
 @permission_classes([IsAuthenticated])
 def posts_list(request):
     if request.method == "GET":
-        queryset = Post.objects.select_related("author__profile").order_by( "-created_at")
+        queryset = Post.objects.visible_to(request.user).select_related("author__profile", "group").order_by( "-created_at")
         author_id = request.query_params.get("author")
         if author_id is not None and author_id != "":
             try:
@@ -75,6 +82,22 @@ def posts_list(request):
                 return Response({"author": gettext("Invalid author id.")}, status=status.HTTP_400_BAD_REQUEST,)
             queryset = queryset.filter(author_id=author_pk)
 
+        group_id = request.query_params.get("group")
+        if group_id:
+            if not group_id.isdigit() or len(group_id) > 18:
+                return Response({"group": gettext("Group not found.")}, status=status.HTTP_400_BAD_REQUEST,)
+            queryset = queryset.filter(group_id=int(group_id))
+        elif author_id in (None, "") and request.query_params.get("feed") != "saved":
+            queryset = queryset.in_feed_of(request.user)
+
+        feed = request.query_params.get("feed") or "all"
+        if feed == "friends":
+            queryset = queryset.filter(author_id__in=accepted_friend_ids(request.user) | {request.user.pk})
+        elif feed == "saved":
+            queryset = queryset.filter(saves__user=request.user).order_by("-saves__created_at", "-pk")
+        elif feed != "all":
+            return Response({"feed": gettext("Choose all, friends or saved.")}, status=status.HTTP_400_BAD_REQUEST,)
+
         paginator = PostsPagination()
         posts = paginator.paginate_queryset(queryset, request,)
         serializer = PostSerializer(posts, many=True, context={"request": request},)
@@ -82,6 +105,12 @@ def posts_list(request):
 
     attachments = request.FILES.getlist("attachments")
     content = request.data.get("content", "").strip()
+
+    group = None
+    if request.data.get("group"):
+        group = Group.objects.filter(pk=request.data["group"]).first() if str(request.data["group"]).isdigit() else None
+        if group is None or not is_member(group.pk, request.user):
+            return Response({"group": gettext("Join the group before posting in it.")}, status=status.HTTP_403_FORBIDDEN,)
 
     if not content and not attachments:
         return Response({"content": gettext("Post must contain text or at least one attachment.")}, status=status.HTTP_400_BAD_REQUEST,)
@@ -103,15 +132,14 @@ def posts_list(request):
     serializer.is_valid(raise_exception=True)
 
     with transaction.atomic():
-        post = serializer.save(author=request.user)
+        post = serializer.save(author=request.user, group=group)
         for uploaded_file in attachments:
             post.attachments.create(file=uploaded_file, file_name=uploaded_file.name, file_type=uploaded_file.content_type, file_size=uploaded_file.size,)
 
-        friendship_pairs = Friendship.objects.filter(status=Friendship.Status.ACCEPTED,).filter(models.Q(sender=request.user) | models.Q(receiver=request.user)).values_list("sender_id", "receiver_id")
-        accepted_friend_ids = set()
-        for sender_id, receiver_id in friendship_pairs:
-            accepted_friend_ids.add(receiver_id if sender_id == request.user.pk else sender_id)
-        for recipient in request.user.__class__.objects.filter(pk__in=accepted_friend_ids):
+        recipients = User.objects.filter(pk__in=accepted_friend_ids(request.user))
+        if group is not None:
+            recipients = recipients.filter(group_memberships__in=group.memberships.exclude(role=Membership.Role.PENDING))
+        for recipient in recipients:
             create_notification(recipient=recipient, actor=request.user, event_type=Notification.EventType.POST_CREATED, message=f"{request.user.username} created a post.", target_url=f"/posts/{post.pk}",)
 
     return Response( PostSerializer(post, context={"request": request}).data, status=status.HTTP_201_CREATED,)
@@ -122,7 +150,7 @@ def posts_list(request):
 @transaction.atomic
 def post_like_toggle(request, pk):
     try:
-        post = Post.objects.select_for_update().get(pk=pk)
+        post = Post.objects.visible_to(request.user).select_for_update(of=("self",)).get(pk=pk)
     except Post.DoesNotExist:
         return Response({"error": gettext("Post not found.")}, status=status.HTTP_404_NOT_FOUND,)
 
@@ -164,7 +192,9 @@ def post_like_toggle(request, pk):
     reaction_counts = {reaction: 0 for reaction in Like.Reaction.values}
     for item in post.likes.values("reaction").annotate(count=Count("id")):
         reaction_counts[item["reaction"]] = item["count"]
-    transaction.on_commit(lambda: publish_post_reaction( post.pk, request.user.pk, current_reaction, reaction_counts))
+    # This update goes to everyone online, so private group activity is left out.
+    if post.group_id is None or post.group.privacy == Group.Privacy.PUBLIC:
+        transaction.on_commit(lambda: publish_post_reaction( post.pk, request.user.pk, current_reaction, reaction_counts))
 
     return Response({ "reaction": current_reaction, "reaction_counts": reaction_counts,}, status=status.HTTP_200_OK,)
 
@@ -173,18 +203,30 @@ def post_like_toggle(request, pk):
 @permission_classes([IsAuthenticated])
 def post_comments(request, pk):
     try:
-        post = Post.objects.get(pk=pk)
+        post = Post.objects.visible_to(request.user).get(pk=pk)
     except Post.DoesNotExist:
         return Response({"error": gettext("Post not found.")}, status=status.HTTP_404_NOT_FOUND,)
 
     if request.method == "GET":
-        comments = post.comments.order_by("created_at")
+        comments = post.comments.select_related("user__profile").prefetch_related("likes").order_by("created_at", "pk")
         return Response(CommentSerializer(comments, many=True, context={"request": request},).data)
 
     serializer = CommentSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    comment = serializer.save(user=request.user, post=post)
-    create_notification(recipient=post.author, actor=request.user, event_type=Notification.EventType.COMMENT_CREATED, message=f"{request.user.username} commented on your post.", target_url=f"/posts/{post.pk}",)
+    replied_to = None
+    parent_id = request.data.get("parent")
+    if parent_id is not None:
+        try:
+            replied_to = post.comments.select_related("user", "parent").get(pk=parent_id)
+        except (Comment.DoesNotExist, TypeError, ValueError, OverflowError):
+            return Response({"parent": gettext("Comment not found.")}, status=status.HTTP_400_BAD_REQUEST,)
+    # Threads are one level deep: a reply to a reply joins the same thread.
+    parent = (replied_to.parent or replied_to) if replied_to else None
+    comment = serializer.save(user=request.user, post=post, parent=parent)
+    if replied_to is not None:
+        create_notification(recipient=replied_to.user, actor=request.user, event_type=Notification.EventType.COMMENT_REPLIED, message=f"{request.user.username} replied to your comment.", target_url=f"/posts/{post.pk}",)
+    if replied_to is None or replied_to.user_id != post.author_id:
+        create_notification(recipient=post.author, actor=request.user, event_type=Notification.EventType.COMMENT_CREATED, message=f"{request.user.username} commented on your post.", target_url=f"/posts/{post.pk}",)
     return Response(CommentSerializer(comment, context={"request": request}).data, status=status.HTTP_201_CREATED,)
 
 
@@ -206,11 +248,35 @@ def comment_detail(request, pk, comment_id):
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@api_view(["POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def comment_like(request, pk, comment_id):
+    comment = get_object_or_404(Comment.objects.select_related("user").filter(post__in=Post.objects.visible_to(request.user)), pk=comment_id, post_id=pk)
+    if request.method == "POST":
+        _, created = CommentLike.objects.get_or_create(user=request.user, comment=comment)
+        if created:
+            create_notification(recipient=comment.user, actor=request.user, event_type=Notification.EventType.COMMENT_LIKED, message=f"{request.user.username} liked your comment.", target_url=f"/posts/{pk}",)
+    else:
+        CommentLike.objects.filter(user=request.user, comment=comment).delete()
+    return Response({"is_liked": request.method == "POST", "like_count": comment.likes.count()})
+
+
+@api_view(["POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def post_save(request, pk):
+    post = get_object_or_404(Post.objects.visible_to(request.user), pk=pk)
+    if request.method == "POST":
+        SavedPost.objects.get_or_create(user=request.user, post=post)
+    else:
+        SavedPost.objects.filter(user=request.user, post=post).delete()
+    return Response({"is_saved": request.method == "POST"})
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def user_photos(request, user_id):
     get_object_or_404(User, pk=user_id)
-    attachments = PostAttachment.objects.filter(post__author_id=user_id, file_type__startswith="image/",).order_by("-created_at")
+    attachments = PostAttachment.objects.filter(post__in=Post.objects.visible_to(request.user), post__author_id=user_id, file_type__startswith="image/",).order_by("-created_at")
     serializer = PostAttachmentSerializer(attachments, many=True, context={"request": request},)
     return Response(serializer.data)
 
@@ -246,7 +312,7 @@ def post_translate(request, pk):
     import urllib.parse
     import urllib.request
 
-    post = get_object_or_404(Post, pk=pk)
+    post = get_object_or_404(Post.objects.visible_to(request.user), pk=pk)
     text = (post.content or "").strip()
     if not text:
         return Response({"error": gettext("There is no text to translate.")}, status=400)

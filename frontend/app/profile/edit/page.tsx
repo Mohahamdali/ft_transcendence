@@ -36,6 +36,8 @@ export default function EditProfilePage() {
   const router = useRouter();
   const { t } = useI18n();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [bio, setBio] = useState("");
   const [location, setLocation] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
@@ -65,6 +67,8 @@ export default function EditProfilePage() {
     fetchMyProfile()
       .then((data) => {
         setProfile(data);
+        setFirstName(data.first_name || "");
+        setLastName(data.last_name || "");
         setBio(data.bio || "");
         setLocation(data.location || "");
         setDateOfBirth(data.date_of_birth || "");
@@ -86,6 +90,8 @@ export default function EditProfilePage() {
     setMessage("");
     try {
       await updateMyProfile({
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
         bio,
         location,
         date_of_birth: dateOfBirth || null,
@@ -355,6 +361,35 @@ export default function EditProfilePage() {
               disabled
               className={inputClass}
             />
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="first-name" className={labelClass}>
+                {t("profile.firstName")}
+              </label>
+              <input
+                id="first-name"
+                value={firstName}
+                onChange={(event) => setFirstName(event.target.value)}
+                maxLength={60}
+                autoComplete="given-name"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="last-name" className={labelClass}>
+                {t("profile.lastName")}
+              </label>
+              <input
+                id="last-name"
+                value={lastName}
+                onChange={(event) => setLastName(event.target.value)}
+                maxLength={60}
+                autoComplete="family-name"
+                className={inputClass}
+              />
+            </div>
           </div>
 
           <div>
