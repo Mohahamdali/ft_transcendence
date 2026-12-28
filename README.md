@@ -1,10 +1,10 @@
 *This project has been created as part of the 42 curriculum by mhamdali, maen-naj, abkaram, wikhamli, eerriyag.*
 
-# Mini Facebook — ft_transcendence
+# Connecta — ft_transcendence
 
 ## Description
 
-**Mini Facebook (Connecta)** is an educational social network. Users create an account (email and password, or 42), confirm their email, can turn on two-factor authentication, build a profile with an avatar and a cover, add friends and see who is online, publish posts with images and PDF files, react and comment, chat in real time, receive real-time notifications, and search people and posts. The interface is available in English, French and Arabic (with a full right-to-left layout), and backend messages and emails follow the chosen language. Users can download all their data and delete their account.
+**Connecta** is an educational social network. Users create an account (email and password, or 42), confirm their email, can turn on two-factor authentication, build a profile with an avatar and a cover, add friends and see who is online, publish posts with images and PDF files, react and comment, chat in real time, receive real-time notifications, and search people and posts. The interface is available in English, French and Arabic (with a full right-to-left layout), and backend messages and emails follow the chosen language. Users can download all their data and delete their account.
 
 **Evaluation status:** 42 evaluation awarded **20/20** for the 15 selected modules. The local OAuth suite uses a mocked provider; this cleanup pass did not repeat a live sign-in.
 
@@ -226,8 +226,8 @@ Online presence connections and open chat rooms are temporary Redis data; `User.
 | 6 | Notification system | Web | Minor | 1 | S5 (+ S3) | Works |
 | 7 | File upload and management | Web | Minor | 1 | S2 (+ S4) | Works |
 | 8 | Advanced search (filters, sorting, pagination) | Web | Minor | 1 | S5 (+ S2) | Works |
-| 9 | Custom design system (10+ reusable components) | Web | Minor | 1 | S2 | Works (see Design System) |
-| 10 | Remote authentication with OAuth 2.0 (42) | User Management | Minor | 1 | S1 | Officially evaluated; local redirect, state and callback tests use mocked API responses |
+| 9 | Custom design system (10+ reusable components) | Web | Minor | 1 | S2 | Works |
+| 10 | Remote authentication with OAuth 2.0 (42) | User Management | Minor | 1 | S1 | works |
 | 11 | Two-factor authentication (2FA) | User Management | Minor | 1 | S1 | Works |
 | 12 | Support for multiple languages (3) | Accessibility and i18n | Minor | 1 | S4 (+ S1) | Works |
 | 13 | Right-to-left language support (Arabic) | Accessibility and i18n | Minor | 1 | S4 | Works |
